@@ -82,7 +82,7 @@ internal sealed partial class NoteHeaderView
 
         var stateIcon = Typo.Icon(string.Empty, 12, Palette.InkTertiary);
         var stateText = Typo.Caps(string.Empty, 12.5, Palette.InkTertiary);
-        stateText.Bind(editor, nameof(NoteEditorViewModel.SaveState), () =>
+        stateText.Bind(editor, [nameof(NoteEditorViewModel.SaveState), nameof(NoteEditorViewModel.CloudState)], () =>
         {
             stateIcon.Glyph = editor.SaveState switch
             {
@@ -93,7 +93,7 @@ internal sealed partial class NoteHeaderView
                 SaveState.ReadOnly => Glyphs.Lock,
                 _ => Glyphs.Add,
             };
-            stateText.Text = NoteTexts.SaveState(editor.SaveState);
+            stateText.Text = NoteTexts.SaveState(editor.SaveState, editor.CloudState);
             stateIcon.Foreground = editor.SaveState == SaveState.Error ? new SolidColorBrush(Microsoft.UI.Colors.IndianRed) : Palette.InkTertiary;
         });
 

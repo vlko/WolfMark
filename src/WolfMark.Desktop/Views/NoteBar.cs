@@ -32,7 +32,7 @@ internal sealed class NoteBar : UserControl
         stateText.VerticalAlignment = VerticalAlignment.Center;
         var state = Ui.HStack(6, stateIcon, stateText);
         state.VerticalAlignment = VerticalAlignment.Center;
-        Ui.Bind(note, nameof(NoteEditorViewModel.SaveState), () =>
+        Ui.Bind(note, [nameof(NoteEditorViewModel.SaveState), nameof(NoteEditorViewModel.CloudState)], () =>
         {
             var icon = note.SaveState switch
             {
@@ -43,7 +43,7 @@ internal sealed class NoteBar : UserControl
                 _ => Icons.Plus,
             };
             stateIcon.Content = icon is null ? null : Icons.Create(icon, 12, Palette.InkTertiary);
-            stateText.Text = NoteTexts.SaveState(note.SaveState);
+            stateText.Text = NoteTexts.SaveState(note.SaveState, note.CloudState);
             stateText.Foreground = note.SaveState == SaveState.Error ? Brushes.IndianRed : Palette.InkTertiary;
         });
 

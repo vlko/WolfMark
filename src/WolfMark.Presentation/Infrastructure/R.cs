@@ -28,6 +28,8 @@ internal static class R
     public const string Save_Error = nameof(Save_Error);
     public const string Save_New = nameof(Save_New);
     public const string Save_ReadOnly = nameof(Save_ReadOnly);
+    public const string Save_CloudPending = nameof(Save_CloudPending);
+    public const string Save_CloudSynced = nameof(Save_CloudSynced);
     public const string Editor_Placeholder = nameof(Editor_Placeholder);
     public const string ReadOnly_ClaudeTitle = nameof(ReadOnly_ClaudeTitle);
     public const string ReadOnly_ClaudeMessage = nameof(ReadOnly_ClaudeMessage);

@@ -57,6 +57,7 @@ internal sealed partial class AppHost : IAsyncDisposable
             ? new WindowsRecycleBin()
             : null;
         OneDrive = RootDirectoryResolver.FindOneDrive(Root);
+        CloudSync = OneDrive is not null && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 16299) ? new WindowsCloudSyncProbe() : null;
         Engine = new DirectoryEngine(Root, Trash, Hub, SelfWrites, loggers.CreateLogger<DirectoryEngine>());
         Tags = new TagStore(Root, SelfWrites, loggers.CreateLogger<TagStore>());
         Db = new IndexDatabase(paths.IndexDatabase, loggers.CreateLogger<IndexDatabase>());
@@ -82,6 +83,12 @@ internal sealed partial class AppHost : IAsyncDisposable
 
     /// <summary>The OneDrive folder the notes live in; null when they are elsewhere – then nothing about OneDrive shows.</summary>
     public OneDriveLocation? OneDrive { get; }
+
+    /// <summary>
+    /// Tells whether OneDrive has a file as it is on disk (M8-07); null where nothing can tell – notes outside
+    /// OneDrive, or not on Windows.
+    /// </summary>
+    public ICloudSyncProbe? CloudSync { get; }
 
     public NoteEventHub Hub { get; }
 

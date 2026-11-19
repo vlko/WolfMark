@@ -38,6 +38,17 @@ internal static class NoteTexts
         return (title.Length > 60 ? title[..60] + "…" : title) + " · " + note.CreatedAt.ToString("d", CultureInfo.CurrentCulture);
     }
 
+    /// <summary>
+    /// The save state next to the tag, in capitals. A saved note in OneDrive also tells whether OneDrive has it yet
+    /// (M8-07); while it is being edited or saved only the save state matters.
+    /// </summary>
+    public static string SaveState(SaveState state, WolfMark.Storage.CloudSyncState cloud) => (state, cloud) switch
+    {
+        (ViewModels.SaveState.Saved, WolfMark.Storage.CloudSyncState.Pending) => Strings.Get(R.Save_CloudPending).ToUpper(CultureInfo.CurrentCulture),
+        (ViewModels.SaveState.Saved, WolfMark.Storage.CloudSyncState.Synced) => Strings.Get(R.Save_CloudSynced).ToUpper(CultureInfo.CurrentCulture),
+        _ => SaveState(state),
+    };
+
     /// <summary>The save state next to the tag, in capitals.</summary>
     public static string SaveState(SaveState state) => Strings.Get(state switch
     {

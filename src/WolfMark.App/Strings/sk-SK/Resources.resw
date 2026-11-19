@@ -87,6 +87,12 @@
   <data name="Save_ReadOnly" xml:space="preserve">
     <value>Len na čítanie</value>
   </data>
+  <data name="Save_CloudPending" xml:space="preserve">
+    <value>Uložené · čaká na OneDrive</value>
+  </data>
+  <data name="Save_CloudSynced" xml:space="preserve">
+    <value>Uložené · v OneDrive</value>
+  </data>
   <data name="Editor_Placeholder" xml:space="preserve">
     <value>Začni písať…</value>
   </data>

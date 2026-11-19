@@ -31,6 +31,8 @@ internal static partial class DesktopStrings
         [R.Save_Error] = "Chyba ukladania",
         [R.Save_New] = "Nová – vznikne prvým znakom",
         [R.Save_ReadOnly] = "Len na čítanie",
+        [R.Save_CloudPending] = "Uložené · čaká na OneDrive",
+        [R.Save_CloudSynced] = "Uložené · v OneDrive",
         [R.Editor_Placeholder] = "Začni písať…",
         [R.ReadOnly_ClaudeTitle] = "Importované z Claude Code",
         [R.ReadOnly_ClaudeMessage] = "Poznámku prepisuje synchronizácia, preto je len na čítanie.",

@@ -180,7 +180,8 @@ rename that fails part-way renames the files back.
   last 7 days are compared with the index whenever you return to the window.
 - With the notes in OneDrive, **Settings → General → OneDrive** shows which OneDrive it is, how many notes are
   online only, conflict copies and when the folder was last checked, and *Check the folder* compares every note
-  with the index without rebuilding it.
+  with the index without rebuilding it. On Windows the open note also tells, next to *Saved*, whether OneDrive
+  already has it (*waiting for OneDrive* / *in OneDrive*).
 
 **What stays on the machine.** `%LOCALAPPDATA%\WolfMark` holds the SQLite index (WAL mode, single writer, FTS5), downscaled image previews (`cache\previews`), logs, window placement and the list of Markdown
 files you opened from outside the notes folder (`settings.json`). It is a cache – delete `index.db` and WolfMark

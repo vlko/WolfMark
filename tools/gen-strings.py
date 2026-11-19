@@ -28,6 +28,8 @@ S = {
  "Save_Error": ("Save failed", "Chyba ukladania"),
  "Save_New": ("New – created on first keystroke", "Nová – vznikne prvým znakom"),
  "Save_ReadOnly": ("Read only", "Len na čítanie"),
+ "Save_CloudPending": ("Saved · waiting for OneDrive", "Uložené · čaká na OneDrive"),
+ "Save_CloudSynced": ("Saved · in OneDrive", "Uložené · v OneDrive"),
  "Editor_Placeholder": ("Start writing…", "Začni písať…"),
  "ReadOnly_ClaudeTitle": ("Imported from Claude Code", "Importované z Claude Code"),
  "ReadOnly_ClaudeMessage": ("The sync regenerates this note, so it is read-only.", "Poznámku prepisuje synchronizácia, preto je len na čítanie."),

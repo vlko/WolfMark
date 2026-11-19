@@ -33,6 +33,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
     private readonly Debouncer _autosave = new(AutosaveDelay);
     private readonly Debouncer _settingsSave = new(TimeSpan.FromSeconds(2));
     private readonly SemaphoreSlim _saveLock = new(1, 1);
+    private readonly CloudSyncTracker _cloud;
     private bool _dirty;
     private bool _useCrLf;
 
@@ -43,6 +44,14 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
     {
         _host = host;
         _logger = host.Loggers.CreateLogger<NoteEditorViewModel>();
+        _cloud = new CloudSyncTracker(host.CloudSync, host.Time);
+        _cloud.Changed += (generation, state) => UiThread.Post(() =>
+        {
+            if (generation == _cloud.Generation)
+            {
+                CloudState = state;
+            }
+        });
         Mode = host.Settings.Current.DefaultEditorMode;
     }
 
@@ -76,6 +85,13 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
 
     [ObservableProperty]
     public partial SaveState SaveState { get; private set; } = SaveState.New;
+
+    /// <summary>
+    /// Whether OneDrive has the note's file as it is on disk (M8-07). Unknown where nothing can tell: notes outside
+    /// OneDrive, not on Windows, a note not saved yet.
+    /// </summary>
+    [ObservableProperty]
+    public partial WolfMark.Storage.CloudSyncState CloudState { get; private set; }
 
     [ObservableProperty]
     public partial bool IsReadOnly { get; private set; }
@@ -140,6 +156,27 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
         LoadRequested?.Invoke(this, new LoadRequest(Text, caretToEnd && line is null, line is { } l ? TaskLines.LineStart(Text, l) : null));
         PathChanged?.Invoke(this, EventArgs.Empty);
         RememberLastNote();
+        TrackCloud();
+    }
+
+    /// <summary>Asks anew whether OneDrive has the note's file: another note is open, or this one was just written.</summary>
+    /// <param name="sameFile">
+    /// The same file was written again: what is shown stays until the answer comes, so the text next to the tag does
+    /// not blink with every autosave.
+    /// </param>
+    private void TrackCloud(bool sameFile = false)
+    {
+        if (!_cloud.IsAvailable)
+        {
+            return;
+        }
+
+        if (!sameFile)
+        {
+            CloudState = WolfMark.Storage.CloudSyncState.Unknown;
+        }
+
+        _cloud.Track(IsPersisted && Path is { } path ? _host.Engine.GetFullPath(path) : null);
     }
 
     /// <summary>New note in today's folder; the file is created on the first typed character (M4-09).</summary>
@@ -163,6 +200,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
         Text = initialText;
         _dirty = initialText.Length > 0;
         SaveState = SaveState.New;
+        TrackCloud();
         LoadRequested?.Invoke(this, new LoadRequest(initialText, true));
         PathChanged?.Invoke(this, EventArgs.Empty);
         if (_dirty)
@@ -303,6 +341,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
             _dirty = !ReferenceEquals(text, Text) && !string.Equals(text, Text, StringComparison.Ordinal);
             IsDeletedExternally = false;
             SaveState = _dirty ? SaveState.Pending : SaveState.Saved;
+            TrackCloud(sameFile: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -384,6 +423,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
             Tag = Path.Tag;
             PathChanged?.Invoke(this, EventArgs.Empty);
             RememberLastNote();
+            TrackCloud(); // the file has another name now
         }
         catch (IOException ex)
         {
@@ -448,6 +488,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
             Tag = local.NewPath.Tag;
             PathChanged?.Invoke(this, EventArgs.Empty);
             RememberLastNote();
+            TrackCloud(); // the file has another name now
             return;
         }
 
@@ -476,6 +517,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
                 Tag = r.NewPath.Tag;
                 PathChanged?.Invoke(this, EventArgs.Empty);
                 RememberLastNote();
+                TrackCloud(); // the file has another name now
                 break;
             case NoteDeleted d when IsSame(d.Path) && IsPersisted:
                 IsDeletedExternally = true;

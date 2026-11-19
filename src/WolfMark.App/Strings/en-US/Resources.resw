@@ -87,6 +87,12 @@
   <data name="Save_ReadOnly" xml:space="preserve">
     <value>Read only</value>
   </data>
+  <data name="Save_CloudPending" xml:space="preserve">
+    <value>Saved · waiting for OneDrive</value>
+  </data>
+  <data name="Save_CloudSynced" xml:space="preserve">
+    <value>Saved · in OneDrive</value>
+  </data>
   <data name="Editor_Placeholder" xml:space="preserve">
     <value>Start writing…</value>
   </data>
