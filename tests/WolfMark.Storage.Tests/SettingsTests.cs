@@ -27,6 +27,45 @@ public sealed class SettingsTests
     }
 
     [Theory]
+    [InlineData("/od/WolfMark", "/od", OneDriveAccount.Personal)]
+    [InlineData("/od", "/od", OneDriveAccount.Personal)]
+    [InlineData("/od-business/Notes/WolfMark", "/od-business", OneDriveAccount.Business)]
+    [InlineData("/home/me/Library/CloudStorage/OneDrive-Personal/WolfMark", "/home/me/Library/CloudStorage/OneDrive-Personal", OneDriveAccount.Personal)]
+    [InlineData("/home/me/Library/CloudStorage/OneDrive-Contoso/WolfMark", "/home/me/Library/CloudStorage/OneDrive-Contoso", OneDriveAccount.Business)]
+    public void Notes_in_onedrive_know_their_onedrive(string notes, string root, OneDriveAccount account)
+    {
+        var env = new Dictionary<string, string?> { ["OneDrive"] = "/od", ["OneDriveConsumer"] = "/od", ["OneDriveCommercial"] = "/od-business" };
+
+        var found = RootDirectoryResolver.FindOneDrive(notes, k => env.GetValueOrDefault(k), "/home/me");
+
+        Assert.Equal(new OneDriveLocation(Path.GetFullPath(root), account), found);
+    }
+
+    [Theory]
+    [InlineData("/docs/WolfMark")]
+    [InlineData("/od-old/WolfMark")] // a folder that only starts like the OneDrive one
+    [InlineData("/home/me/Library/CloudStorage/Dropbox/WolfMark")]
+    [InlineData("/home/me/Library/CloudStorage")]
+    public void Notes_elsewhere_are_not_in_onedrive(string notes)
+    {
+        var env = new Dictionary<string, string?> { ["OneDrive"] = "/od", ["OneDriveCommercial"] = " " };
+
+        Assert.Null(RootDirectoryResolver.FindOneDrive(notes, k => env.GetValueOrDefault(k), "/home/me"));
+        Assert.Null(RootDirectoryResolver.FindOneDrive(notes, _ => null, macHome: null));
+    }
+
+    [Fact]
+    public void Onedrive_named_only_by_the_common_variable_is_the_work_one_when_it_says_so()
+    {
+        // Windows with a work account alone: "OneDrive" and "OneDriveCommercial" are the same folder.
+        var env = new Dictionary<string, string?> { ["OneDrive"] = "/od-business", ["OneDriveCommercial"] = "/od-business" };
+
+        var found = RootDirectoryResolver.FindOneDrive("/od-business/WolfMark", k => env.GetValueOrDefault(k), macHome: null);
+
+        Assert.Equal(OneDriveAccount.Business, found?.Account);
+    }
+
+    [Theory]
     [InlineData(15, 1, 16)]
     [InlineData(15, -1, 14)]
     [InlineData(14.5, 1, 15)] // a size typed in Settings rounds to a whole step

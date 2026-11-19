@@ -495,6 +495,42 @@
   <data name="Settings_IndexRebuild" xml:space="preserve">
     <value>Rebuild index</value>
   </data>
+  <data name="Settings_OneDrive" xml:space="preserve">
+    <value>OneDrive</value>
+  </data>
+  <data name="Settings_OneDrivePersonal" xml:space="preserve">
+    <value>Personal OneDrive: {0}</value>
+  </data>
+  <data name="Settings_OneDriveBusiness" xml:space="preserve">
+    <value>Work or school OneDrive: {0}</value>
+  </data>
+  <data name="Settings_OneDriveNotes" xml:space="preserve">
+    <value>Notes: {0}, online only: {1}</value>
+  </data>
+  <data name="Settings_OneDriveConflicts" xml:space="preserve">
+    <value>Conflict copies: {0}</value>
+  </data>
+  <data name="Settings_OneDriveKept" xml:space="preserve">
+    <value>The notes folder is always kept on this device.</value>
+  </data>
+  <data name="Settings_OneDriveOnDemand" xml:space="preserve">
+    <value>Files On-Demand: OneDrive may keep notes online only.</value>
+  </data>
+  <data name="Settings_OneDriveFullScan" xml:space="preserve">
+    <value>Whole folder checked: {0}</value>
+  </data>
+  <data name="Settings_OneDriveRecentScan" xml:space="preserve">
+    <value>Last days checked: {0}</value>
+  </data>
+  <data name="Settings_OneDriveNever" xml:space="preserve">
+    <value>not yet</value>
+  </data>
+  <data name="Settings_OneDriveCheck" xml:space="preserve">
+    <value>Check the folder</value>
+  </data>
+  <data name="Settings_OneDriveCheckHint" xml:space="preserve">
+    <value>Compares every note in the folder with the index – for when something OneDrive brought does not show up. The last days are checked on their own whenever you return to the window.</value>
+  </data>
   <data name="Settings_IndexSemanticOn" xml:space="preserve">
     <value>Semantic search: on</value>
   </data>

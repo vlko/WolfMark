@@ -56,6 +56,7 @@ internal sealed partial class AppHost : IAsyncDisposable
             && WindowsRecycleBin.CanRecycle(Root)
             ? new WindowsRecycleBin()
             : null;
+        OneDrive = RootDirectoryResolver.FindOneDrive(Root);
         Engine = new DirectoryEngine(Root, Trash, Hub, SelfWrites, loggers.CreateLogger<DirectoryEngine>());
         Tags = new TagStore(Root, SelfWrites, loggers.CreateLogger<TagStore>());
         Db = new IndexDatabase(paths.IndexDatabase, loggers.CreateLogger<IndexDatabase>());
@@ -78,6 +79,9 @@ internal sealed partial class AppHost : IAsyncDisposable
     public BackgroundRunner Background { get; }
 
     public string Root { get; }
+
+    /// <summary>The OneDrive folder the notes live in; null when they are elsewhere – then nothing about OneDrive shows.</summary>
+    public OneDriveLocation? OneDrive { get; }
 
     public NoteEventHub Hub { get; }
 
@@ -452,6 +456,55 @@ internal sealed partial class AppHost : IAsyncDisposable
             _recentScan.End(completed);
         }
     });
+
+    /// <summary>What Settings → OneDrive shows; null when the notes are not in OneDrive.</summary>
+    public async Task<Infrastructure.OneDriveInfo?> LoadOneDriveInfoAsync(CancellationToken ct) =>
+        OneDrive is { } location ? await LoadOneDriveInfoAsync(location, ct).ConfigureAwait(true) : null;
+
+    internal Task<Infrastructure.OneDriveInfo> LoadOneDriveInfoAsync(OneDriveLocation location, CancellationToken ct) => Task.Run(
+        async () =>
+        {
+            await DatabaseReady.WaitAsync(ct).ConfigureAwait(false);
+            var stats = await History.GetStatsAsync(ct).ConfigureAwait(false);
+            bool? kept = null;
+            if (OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    kept = (File.GetAttributes(Root) & CloudFileAttributes.Pinned) != 0;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // The folder is away for a moment; the line is left out.
+                }
+            }
+
+            return new Infrastructure.OneDriveInfo(location, stats, kept, LastRecentScan);
+        },
+        ct);
+
+    /// <summary>
+    /// Settings → OneDrive → "Check the folder": every note on disk is compared with the index, like at start – the
+    /// index is kept, unlike <see cref="RebuildIndexAsync"/>. Progress goes to <see cref="IndexProgressChanged"/>.
+    /// </summary>
+    public Task CheckFolderAsync() => Task.Run(async () =>
+    {
+        await DatabaseReady.WaitAsync(ShutdownToken).ConfigureAwait(false);
+        try
+        {
+            await Indexer.FullScanAsync(new DirectProgress(p => IndexProgressChanged?.Invoke(this, p)), ShutdownToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            IndexProgressChanged?.Invoke(this, new IndexProgress("done", 0, 0));
+        }
+    });
+
+    /// <summary>Reports on the calling thread, in order – "done" must come after the last step, not before it.</summary>
+    private sealed class DirectProgress(Action<IndexProgress> report) : IProgress<IndexProgress>
+    {
+        public void Report(IndexProgress value) => report(value);
+    }
 
     /// <summary>Rebuild index (M2-07): wipe and rescan; progress is reported via <see cref="IndexProgressChanged"/>.</summary>
     public Task RebuildIndexAsync() => Task.Run(async () =>

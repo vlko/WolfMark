@@ -75,7 +75,10 @@ public sealed partial class NoteIndexer
             {
                 seen.Add(file.Path.RelativePath);
                 known.TryGetValue(file.Path.RelativePath, out var k);
-                if (k is not null && k.Mtime == file.MtimeTicks && k.Size == file.Length && (k.Hash.Length > 0 || file.IsCloudPlaceholder))
+                // The "online only" flag is compared too: OneDrive downloads and frees up files without touching
+                // their time or size, and the cloud badge would stay wrong until the note is edited.
+                if (k is not null && k.Mtime == file.MtimeTicks && k.Size == file.Length && (k.Hash.Length > 0 || file.IsCloudPlaceholder)
+                    && k.IsPlaceholder == file.IsCloudPlaceholder)
                 {
                     continue; // unchanged
                 }
@@ -292,6 +295,12 @@ public sealed partial class NoteIndexer
     {
         if (file.IsCloudPlaceholder && !forceContent)
         {
+            if (known is { Hash.Length: > 0 } && known.Mtime == file.MtimeTicks && known.Size == file.Length)
+            {
+                // Only freed up ("Free up space"): the same file, so what the index knows of its text stays.
+                return new PreparedRow(file, null, known.Hash, TouchOnly: true);
+            }
+
             // Metadata only – the calendar needs just day + tag from the path. Content comes later.
             return new PreparedRow(file, null, string.Empty, TouchOnly: false);
         }
@@ -327,8 +336,8 @@ public sealed partial class NoteIndexer
     private static Dictionary<string, KnownNote> LoadKnown(SqliteConnection c, string? prefix)
     {
         using var cmd = c.Command(prefix is null
-            ? "SELECT rel_path, file_mtime, file_size, content_hash FROM notes;"
-            : "SELECT rel_path, file_mtime, file_size, content_hash FROM notes WHERE rel_path LIKE $p ESCAPE '\\';");
+            ? "SELECT rel_path, file_mtime, file_size, content_hash, is_placeholder FROM notes;"
+            : "SELECT rel_path, file_mtime, file_size, content_hash, is_placeholder FROM notes WHERE rel_path LIKE $p ESCAPE '\\';");
         if (prefix is not null)
         {
             cmd.With("$p", prefix.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%");
@@ -338,7 +347,7 @@ public sealed partial class NoteIndexer
         var map = new Dictionary<string, KnownNote>(StringComparer.OrdinalIgnoreCase);
         while (r.Read())
         {
-            map[r.GetString(0)] = new KnownNote(r.GetInt64(1), r.GetInt64(2), r.GetString(3));
+            map[r.GetString(0)] = new KnownNote(r.GetInt64(1), r.GetInt64(2), r.GetString(3), r.GetInt64(4) != 0);
         }
 
         return map;
@@ -609,7 +618,7 @@ public sealed partial class NoteIndexer
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read {Path}")]
     private partial void LogReadFailed(Exception ex, string path);
 
-    private sealed record KnownNote(long Mtime, long Size, string Hash);
+    private sealed record KnownNote(long Mtime, long Size, string Hash, bool IsPlaceholder);
 
     private sealed record PreparedRow(NoteFile File, NoteContentInfo? Info, string Hash, bool TouchOnly);
 }

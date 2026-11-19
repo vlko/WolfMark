@@ -397,6 +397,49 @@ internal sealed class SettingsWindow : Window
             rebuild.IsEnabled = true;
         };
 
+        // OneDrive: shown only when the notes live there. What the index and the folder tell, and a check of the
+        // whole folder for when something OneDrive brought does not show up.
+        var oneDriveText = new SelectableTextBlock { FontSize = 12.5, Foreground = Palette.InkSecondary, TextWrapping = TextWrapping.Wrap };
+        var oneDriveHint = Typo.Body(Strings.Get(R.Settings_OneDriveCheckHint), 12.5, Palette.InkTertiary);
+        oneDriveHint.TextWrapping = TextWrapping.Wrap;
+        var oneDriveCheck = Ui.FlatButton(Strings.Get(R.Settings_OneDriveCheck));
+        async Task LoadOneDriveAsync()
+        {
+            try
+            {
+                if (await host.LoadOneDriveInfoAsync(host.ShutdownToken) is { } info)
+                {
+                    oneDriveText.Text = info.Describe();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // The app is closing.
+            }
+        }
+
+        oneDriveCheck.Click += async (_, _) =>
+        {
+            oneDriveCheck.IsEnabled = false;
+            try
+            {
+                await host.CheckFolderAsync();
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException)
+            {
+                _vm.ErrorNotice = ex.Message;
+            }
+
+            await LoadOneDriveAsync();
+            oneDriveCheck.IsEnabled = true;
+        };
+        var oneDrivePanel = Ui.VStack(10, Section(Strings.Get(R.Settings_OneDrive)), oneDriveText, Ui.HStack(8, oneDriveCheck), oneDriveHint);
+        oneDrivePanel.IsVisible = host.OneDrive is not null;
+        if (host.OneDrive is not null)
+        {
+            Opened += async (_, _) => await LoadOneDriveAsync();
+        }
+
         var save = Ui.FlatButton(Strings.Get(R.Common_Save));
         save.Background = Palette.TodayFill;
         save.Foreground = Palette.TodayInk;
@@ -493,6 +536,7 @@ internal sealed class SettingsWindow : Window
                 time24,
                 autostart,
                 closeToTray,
+                oneDrivePanel,
                 Section(Strings.Get(R.Settings_QuickNote)),
                 quickNoteHint,
                 Ui.HStack(8, quickNoteCommand, quickNoteCopy),

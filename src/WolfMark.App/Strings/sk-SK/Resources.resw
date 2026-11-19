@@ -495,6 +495,42 @@
   <data name="Settings_IndexRebuild" xml:space="preserve">
     <value>Znovu postaviť index</value>
   </data>
+  <data name="Settings_OneDrive" xml:space="preserve">
+    <value>OneDrive</value>
+  </data>
+  <data name="Settings_OneDrivePersonal" xml:space="preserve">
+    <value>Osobný OneDrive: {0}</value>
+  </data>
+  <data name="Settings_OneDriveBusiness" xml:space="preserve">
+    <value>Pracovný alebo školský OneDrive: {0}</value>
+  </data>
+  <data name="Settings_OneDriveNotes" xml:space="preserve">
+    <value>Poznámky: {0}, z toho len online: {1}</value>
+  </data>
+  <data name="Settings_OneDriveConflicts" xml:space="preserve">
+    <value>Konfliktné kópie: {0}</value>
+  </data>
+  <data name="Settings_OneDriveKept" xml:space="preserve">
+    <value>Priečinok poznámok je vždy ponechaný na tomto zariadení.</value>
+  </data>
+  <data name="Settings_OneDriveOnDemand" xml:space="preserve">
+    <value>Súbory na požiadanie: OneDrive môže nechať poznámky len online.</value>
+  </data>
+  <data name="Settings_OneDriveFullScan" xml:space="preserve">
+    <value>Celý priečinok skontrolovaný: {0}</value>
+  </data>
+  <data name="Settings_OneDriveRecentScan" xml:space="preserve">
+    <value>Posledné dni skontrolované: {0}</value>
+  </data>
+  <data name="Settings_OneDriveNever" xml:space="preserve">
+    <value>zatiaľ nie</value>
+  </data>
+  <data name="Settings_OneDriveCheck" xml:space="preserve">
+    <value>Skontrolovať priečinok</value>
+  </data>
+  <data name="Settings_OneDriveCheckHint" xml:space="preserve">
+    <value>Porovná všetky poznámky v priečinku s indexom – keď sa neukázalo niečo, čo priniesol OneDrive. Posledné dni sa kontrolujú samy pri každom návrate do okna.</value>
+  </data>
   <data name="Settings_IndexSemanticOn" xml:space="preserve">
     <value>Sémantické vyhľadávanie: zapnuté</value>
   </data>

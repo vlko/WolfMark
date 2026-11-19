@@ -96,6 +96,24 @@ public sealed class HistoryService(IndexDatabase db)
             },
             ct);
 
+    /// <summary>What Settings → OneDrive shows: how much of the folder the index knows, and when it was last checked.</summary>
+    public Task<IndexStats> GetStatsAsync(CancellationToken ct) =>
+        db.ReadAsync(
+            c =>
+            {
+                using var counts = c.Command("SELECT count(*), coalesce(sum(is_placeholder), 0), coalesce(sum(is_conflict), 0) FROM notes;");
+                using var r = counts.ExecuteReader();
+                r.Read();
+                var (notes, onlineOnly, conflicts) = (r.GetInt32(0), r.GetInt32(1), r.GetInt32(2));
+                using var meta = c.Command("SELECT value FROM meta WHERE key = 'last_full_scan';");
+                var lastFullScan = meta.ExecuteScalar() is string text
+                    && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at)
+                    ? at
+                    : (DateTimeOffset?)null;
+                return new IndexStats(notes, onlineOnly, conflicts, lastFullScan);
+            },
+            ct);
+
     public Task<IReadOnlyList<NoteSummary>> GetConflictsAsync(CancellationToken ct) =>
         db.ReadAsync<IReadOnlyList<NoteSummary>>(
             c =>

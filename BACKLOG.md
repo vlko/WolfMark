@@ -285,6 +285,13 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   „24-hodinový čas“ (predvolene zapnutý, prebije 12-hodinový formát jazyka aj regiónu).
 - 🟨 **M8-07 – Indikátor OneDrive stavu** a UI pre konflikty.
   *Stav:* Čiastočne: konflikty v UI, ikona pre placeholdery; stav synchronizácie OneDrive nie.
+  Nastavenia → Všeobecné → OneDrive (len keď priečinok poznámok leží v OneDrive – `RootDirectoryResolver.FindOneDrive`:
+  premenné prostredia na Windows, `~/Library/CloudStorage/OneDrive-…` na macOS): ktorý OneDrive (osobný / pracovný),
+  počet poznámok a koľko je len online, konfliktné kópie, „Vždy ponechať na tomto zariadení“ (len Windows, len
+  informácia), čas poslednej kontroly celého priečinka a posledných dní (M11-16); tlačidlo „Skontrolovať priečinok“
+  = plný sken bez zmazania indexu (`AppHost.CheckFolderAsync`). Sken opraví aj príznak „len online“ pri súbore,
+  ktorý OneDrive stiahol alebo uvoľnil bez zmeny času a veľkosti. Testy: `SettingsTests`, `IndexerTests`,
+  `OneDriveInfoTests`. **Otvorené:** vzhľad sekcie a detekcia na Windows a macOS (z WSL len skompilované).
 - 🟨 **M8-08 – WolfMark ako predvolený editor `.md`** (Windows, macOS, Linux), ADR 0008.
   *Stav:* Implementované, čaká na overenie: súbor ako argument (aj presmerovaný bežiacej inštancii – jedna
   na dátový priečinok), súbor zo stromu prepne poznámku, mimo stromu vlastné okno (Uložiť, otázka pri

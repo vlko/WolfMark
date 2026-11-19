@@ -304,6 +304,52 @@ internal static class SettingsDialog
         associationHint.Visibility = isPortable ? Visibility.Collapsed : Visibility.Visible;
 
 
+        // OneDrive: shown only when the notes live there. What the index and the folder tell, and a check of the
+        // whole folder for when something OneDrive brought does not show up.
+        var oneDriveText = Typo.Body(string.Empty, 12.5, Palette.InkSecondary);
+        oneDriveText.TextWrapping = TextWrapping.Wrap;
+        oneDriveText.IsTextSelectionEnabled = true;
+        var oneDriveHint = Typo.Body(Strings.Get(R.Settings_OneDriveCheckHint), 12.5, Palette.InkTertiary);
+        oneDriveHint.TextWrapping = TextWrapping.Wrap;
+        async Task LoadOneDriveAsync()
+        {
+            try
+            {
+                if (await host.LoadOneDriveInfoAsync(host.ShutdownToken) is { } info)
+                {
+                    oneDriveText.Text = info.Describe();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // The app is closing.
+            }
+        }
+
+        var oneDriveCheck = Ui.Ui.TextButton(Strings.Get(R.Settings_OneDriveCheck));
+        oneDriveCheck.Click += async (_, _) =>
+        {
+            oneDriveCheck.IsEnabled = false;
+            try
+            {
+                await host.CheckFolderAsync();
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException)
+            {
+                vm.ErrorNotice = ex.Message;
+            }
+
+            await LoadOneDriveAsync();
+            oneDriveCheck.IsEnabled = true;
+        };
+        var oneDrivePanel = Ui.Ui.VStack(10, Section(Strings.Get(R.Settings_OneDrive)), oneDriveText, oneDriveCheck, oneDriveHint);
+        oneDrivePanel.Visibility = host.OneDrive is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (host.OneDrive is not null)
+        {
+            // Not awaited: the index may still be opening, and the dialog must not wait for it.
+            _ = LoadOneDriveAsync();
+        }
+
         var paths = Typo.Body($"{host.Paths.IndexDatabase}\n{host.Paths.LogsDirectory}", 11.5, Palette.InkTertiary);
         paths.TextWrapping = TextWrapping.Wrap;
         paths.IsTextSelectionEnabled = true;
@@ -341,6 +387,7 @@ internal static class SettingsDialog
                 Field(Strings.Get(R.Settings_Language), language),
                 dateFormats,
                 time24,
+                oneDrivePanel,
                 Section(Strings.Get(R.Settings_System)),
                 startWithWindows,
                 PortableUnavailable(),

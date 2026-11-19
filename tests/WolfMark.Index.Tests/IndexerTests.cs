@@ -197,6 +197,37 @@ public sealed class IndexerTests
     }
 
     [Fact]
+    public async Task A_scan_corrects_the_online_only_flag_of_an_unchanged_file()
+    {
+        // OneDrive downloads a file without touching its time or size: the index still says "online only".
+        await using var f = await IndexFixture.CreateAsync();
+        f.Write("2026/10/03/praca_0800.md", "# Stiahnutá");
+        f.Write("2026/10/04/praca_0900.md", "# Iná");
+        await f.Indexer.FullScanAsync(null, Ct);
+        await f.Db.WriteAsync(
+            c =>
+            {
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "UPDATE notes SET is_placeholder = 1 WHERE rel_path = '2026/10/03/praca_0800.md';";
+                return cmd.ExecuteNonQuery();
+            },
+            Ct);
+        Assert.Equal(1, (await f.History.GetStatsAsync(Ct)).OnlineOnly);
+        var changed = new List<IndexChangedEventArgs>();
+        f.Indexer.Changed += (_, e) => changed.Add(e);
+
+        await f.Indexer.ScanMonthAsync(2026, 10, Ct);
+
+        var stats = await f.History.GetStatsAsync(Ct);
+        Assert.Equal(new IndexStats(2, 0, 0, stats.LastFullScan), stats);
+        Assert.NotNull(stats.LastFullScan);
+        Assert.Equal([new DateOnly(2026, 10, 3)], Assert.Single(changed).Days);
+        var note = Assert.Single((await f.History.GetPageAsync(new HistoryQuery(Day: new DateOnly(2026, 10, 3)), Ct)).Items);
+        Assert.Equal("Stiahnutá", note.Title); // the text the index had is kept
+        Assert.False(note.IsPlaceholder);
+    }
+
+    [Fact]
     public async Task History_pages_with_keyset_cursor()
     {
         await using var f = await IndexFixture.CreateAsync();
