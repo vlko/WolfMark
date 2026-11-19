@@ -940,7 +940,12 @@ internal sealed partial class MainWindow : Window
             {
                 _ = _vm.Editor.FlushAsync();
             }
-            else if (SystemBackdrop is null)
+            else
+            {
+                _vm.OnActivated();
+            }
+
+            if (_isActive && SystemBackdrop is null)
             {
                 // Not a visible feature – the paper is opaque. Without a system backdrop, areas exposed
                 // while resizing flash black. Set only once the window is shown: assigned in the

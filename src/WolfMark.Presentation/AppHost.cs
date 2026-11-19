@@ -30,6 +30,8 @@ internal sealed partial class AppHost : IAsyncDisposable
     private NoteWatcher? _watcher;
     private ClaudeCodeSyncScheduler? _claudeScheduler;
     private ShareService? _share;
+    private readonly Infrastructure.RecentScan _recentScan;
+    private volatile bool _startupScanDone;
 
     private AppHost(LocalPaths paths, LocalSettingsStore settings, FileLoggerProvider fileLogger, ILoggerFactory loggers, bool isDemo)
     {
@@ -40,6 +42,7 @@ internal sealed partial class AppHost : IAsyncDisposable
         _logger = loggers.CreateLogger<AppHost>();
         Infrastructure.Debouncer.ErrorHandler = LogDebouncedFailed;
         Time = TimeProvider.System;
+        _recentScan = new Infrastructure.RecentScan(Time);
         Background = new BackgroundRunner(loggers.CreateLogger<BackgroundRunner>());
 
         Root = settings.ResolveRoot();
@@ -273,6 +276,7 @@ internal sealed partial class AppHost : IAsyncDisposable
 
             var progress = new Progress<IndexProgress>(p => IndexProgressChanged?.Invoke(this, p));
             await Indexer.FullScanAsync(progress, token).ConfigureAwait(false);
+            _startupScanDone = true;
             IndexProgressChanged?.Invoke(this, new IndexProgress("done", 0, 0));
 
             _ = Background.Run("index-events", t => Indexer.RunAsync(events, t), token);
@@ -405,6 +409,50 @@ internal sealed partial class AppHost : IAsyncDisposable
 
     public void TriggerClaudeSync() => _claudeScheduler?.Trigger();
 
+    /// <summary>When the folders of the last days were last compared with the index; null before the first time.</summary>
+    public DateTimeOffset? LastRecentScan => _recentScan.LastCompleted;
+
+    /// <summary>
+    /// The watcher's safety net (M11-16): compares the folders of the last <see cref="Infrastructure.RecentScan.Days"/>
+    /// days with the index – after sleep or a paused OneDrive the watcher may have stayed silent. Metadata only; a file
+    /// is read when its time or size changed. Does nothing before the start-up scan finished or when it ran a moment ago.
+    /// </summary>
+    /// <returns>True when the scan ran.</returns>
+    public Task<bool> RefreshRecentAsync(bool force = false) => Task.Run(async () =>
+    {
+        if (!_startupScanDone || ShutdownToken.IsCancellationRequested || !_recentScan.TryBegin(force))
+        {
+            return false;
+        }
+
+        var completed = false;
+        try
+        {
+            var today = DateOnly.FromDateTime(Time.GetLocalNow().DateTime);
+            foreach (var (year, month) in Infrastructure.RecentScan.Months(today, Infrastructure.RecentScan.Days))
+            {
+                await Indexer.ScanMonthAsync(year, month, ShutdownToken).ConfigureAwait(false);
+            }
+
+            completed = true;
+            return true;
+        }
+        catch (OperationCanceledException) when (ShutdownToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            // A safety net must not take anything down: the folder may be gone for a moment (OneDrive, a network drive).
+            LogRecentScanFailed(ex);
+            return false;
+        }
+        finally
+        {
+            _recentScan.End(completed);
+        }
+    });
+
     /// <summary>Rebuild index (M2-07): wipe and rescan; progress is reported via <see cref="IndexProgressChanged"/>.</summary>
     public Task RebuildIndexAsync() => Task.Run(async () =>
     {
@@ -501,6 +549,12 @@ internal sealed partial class AppHost : IAsyncDisposable
             await scheduler.DisposeAsync().ConfigureAwait(false);
         }
 
+        await StopWatcherAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Stops watching the notes folder; what changes there afterwards is found by a scan only.</summary>
+    internal async Task StopWatcherAsync()
+    {
         if (_watcher is { } watcher)
         {
             _watcher = null;
@@ -557,6 +611,9 @@ internal sealed partial class AppHost : IAsyncDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Trash: {Count} notes deleted more than {Days} days ago were removed")]
     private partial void LogTrashRetention(int count, int days);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scan of the last days failed")]
+    private partial void LogRecentScanFailed(Exception ex);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Shut down")]
     private partial void LogShutdown();

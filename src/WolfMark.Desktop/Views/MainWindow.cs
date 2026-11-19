@@ -522,6 +522,7 @@ internal sealed partial class MainWindow : Window
         _tick.Tick += (_, _) => _ = _vm.TickAsync();
         _tick.Start();
         Deactivated += (_, _) => _ = _vm.Editor.FlushAsync();
+        Activated += (_, _) => _vm.OnActivated();
         Closing += async (_, e) =>
         {
             if (_closing)

@@ -464,6 +464,15 @@ Z review 2026-11-17 (čítanie kódu, tri prieskumy). Poradie: najprv strata dá
   označené, §9 rozhodnuté. BACKLOG M2-02 podľa ADR 0010. `CLAUDE.md`: výnimka lexera (ADR 0007), dve aplikácie
   a postup overenia. ADR 0002 odkazuje na 0011. Nové ADR 0014 (zmena zvonka) a 0015 (kôš podľa disku).
   **Otvorené:** riadok „Stav“ v starších ADR, ADR k stratégii smoke testov a redakcii tajomstiev.
+- 🟨 **M11-16 – Poistka watcheru: kontrola posledných dní.** Watcher môže ostať ticho bez chyby (uspanie počítača,
+  pozastavený OneDrive) a okrem štartu disk s indexom nič neporovnávalo. Pri aktivácii okna a po prebudení
+  (minútový časovač mlčal aspoň 3 min) sa porovnajú priečinky posledných 7 dní – jeden mesiac, okolo prvého dva
+  (`AppHost.RefreshRecentAsync`, `RecentScan`, `NoteIndexer.ScanMonthAsync`). Len metadáta, obsah iba pri zmenenom
+  čase alebo veľkosti; najviac raz za 5 minút, až po štartovom skene, nikdy na UI vlákne. Platí aj mimo OneDrive.
+  *AK:* poznámka, ktorá pribudla alebo zmizla v posledných dňoch bez udalosti watcheru, sa po návrate do okna
+  prejaví v kalendári a histórii bez reštartu. *Stav:* `RecentScanTests` (výber mesiacov, interval, sken bez
+  watcheru). Starší mesiac nájde len watcher alebo štart – vedome. **Otvorené:** overenie na Windows
+  s pozastaveným OneDrive.
 
 Návrhy funkcií z review (mimo existujúcich M9): hľadanie a nahradenie v poznámke (Ctrl+F/H), obnova z koša v UI,
 záloha/verzie poznámok (SPEC §7), osnova dlhej poznámky, pripnuté poznámky.

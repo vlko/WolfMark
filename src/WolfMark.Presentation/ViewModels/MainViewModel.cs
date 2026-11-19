@@ -25,10 +25,12 @@ internal sealed partial class MainViewModel : ObservableObject
     private readonly Debouncer _externalSave = new(TimeSpan.FromSeconds(1));
     private readonly HashSet<DateOnly> _pendingDays = [];
     private bool _initialized;
+    private long _lastTick;
 
     public MainViewModel(AppHost host)
     {
         _host = host;
+        _lastTick = host.Time.GetTimestamp();
         _logger = host.Loggers.CreateLogger<MainViewModel>();
         Editor = new NoteEditorViewModel(host);
         Week = new WeekStripViewModel(host);
@@ -732,9 +734,23 @@ internal sealed partial class MainViewModel : ObservableObject
         CleanupWarning = null;
     }
 
+    /// <summary>
+    /// The window came to the front: the folders of the last days are checked against the index (M11-16). Cheap and
+    /// throttled, so it may be called on every activation.
+    /// </summary>
+    public void OnActivated() => _ = _host.RefreshRecentAsync();
+
     /// <summary>Called by a minute timer: the date changes at midnight.</summary>
     public async Task TickAsync()
     {
+        // The timer was silent for minutes: the computer slept, and the watcher may have missed what OneDrive brought.
+        var sinceLastTick = _host.Time.GetElapsedTime(_lastTick);
+        _lastTick = _host.Time.GetTimestamp();
+        if (sinceLastTick >= RecentScan.SleepGap)
+        {
+            _ = _host.RefreshRecentAsync();
+        }
+
         var today = DateOnly.FromDateTime(DateTime.Now);
         if (today == Today)
         {
