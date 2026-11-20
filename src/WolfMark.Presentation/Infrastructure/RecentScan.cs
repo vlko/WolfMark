@@ -59,6 +59,20 @@ internal sealed class RecentScan(TimeProvider time)
         }
     }
 
+    /// <summary>
+    /// The whole folder was just scanned (at start, or asked for in Settings): the last days were checked with it,
+    /// and the next check of them waits for the interval.
+    /// </summary>
+    public void Covered()
+    {
+        lock (_gate)
+        {
+            _everStarted = true;
+            _lastStarted = time.GetTimestamp();
+            LastCompleted = time.GetUtcNow();
+        }
+    }
+
     public void End(bool completed)
     {
         lock (_gate)

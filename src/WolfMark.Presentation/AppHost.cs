@@ -287,6 +287,7 @@ internal sealed partial class AppHost : IAsyncDisposable
 
             var progress = new Progress<IndexProgress>(p => IndexProgressChanged?.Invoke(this, p));
             await Indexer.FullScanAsync(progress, token).ConfigureAwait(false);
+            _recentScan.Covered();
             _startupScanDone = true;
             IndexProgressChanged?.Invoke(this, new IndexProgress("done", 0, 0));
 
@@ -420,7 +421,10 @@ internal sealed partial class AppHost : IAsyncDisposable
 
     public void TriggerClaudeSync() => _claudeScheduler?.Trigger();
 
-    /// <summary>When the folders of the last days were last compared with the index; null before the first time.</summary>
+    /// <summary>
+    /// When the folders of the last days were last compared with the index – on their own or with the whole folder;
+    /// null until the start-up scan finished.
+    /// </summary>
     public DateTimeOffset? LastRecentScan => _recentScan.LastCompleted;
 
     /// <summary>
@@ -500,6 +504,7 @@ internal sealed partial class AppHost : IAsyncDisposable
         try
         {
             await Indexer.FullScanAsync(new DirectProgress(p => IndexProgressChanged?.Invoke(this, p)), ShutdownToken).ConfigureAwait(false);
+            _recentScan.Covered();
         }
         finally
         {

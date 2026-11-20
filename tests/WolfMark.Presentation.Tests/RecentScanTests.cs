@@ -62,6 +62,13 @@ public sealed class RecentScanTests : IAsyncLifetime
 
         time.Advance(RecentScan.MinInterval);
         Assert.True(scan.TryBegin());
+        scan.End(completed: true);
+
+        // A scan of the whole folder counts as a check of the last days.
+        time.Advance(RecentScan.MinInterval);
+        scan.Covered();
+        Assert.Equal(time.GetUtcNow(), scan.LastCompleted);
+        Assert.False(scan.TryBegin());
     }
 
     [Fact]
@@ -78,7 +85,7 @@ public sealed class RecentScanTests : IAsyncLifetime
         var old = DateTime.Today.AddYears(-1).AddHours(9);
         var today = DateTime.Today.AddHours(8);
         var gone = await _host.Engine.CreateAsync(today, "praca", "# Zmizne", Ct);
-        await StartAsync(); // ends with the first scan of the last days; the next within the interval is refused
+        await StartAsync(); // the start-up scan covered the last days: the next check within the interval is refused
         await _host.StopWatcherAsync();
 
         var arrived = Write(today, "Share_0915.md", "# Z telefónu");
@@ -103,17 +110,12 @@ public sealed class RecentScanTests : IAsyncLifetime
     {
         _host.StartBackground();
         await _host.DatabaseReady.WaitAsync(TimeSpan.FromSeconds(30), Ct);
-        var ran = false;
-        for (var i = 0; i < 300 && !ran; i++)
+        for (var i = 0; i < 300 && _host.LastRecentScan is null; i++)
         {
-            ran = await _host.RefreshRecentAsync();
-            if (!ran)
-            {
-                await Task.Delay(50, Ct); // the start-up scan is still running
-            }
+            await Task.Delay(50, Ct); // the start-up scan is still running
         }
 
-        Assert.True(ran);
+        Assert.NotNull(_host.LastRecentScan);
     }
 
     private string Write(DateTime day, string name, string text)
