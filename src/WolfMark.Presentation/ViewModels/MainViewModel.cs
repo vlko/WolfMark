@@ -735,10 +735,14 @@ internal sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The window came to the front: the folders of the last days are checked against the index (M11-16). Cheap and
-    /// throttled, so it may be called on every activation.
+    /// The window came to the front: the folders of the last days are checked against the index (M11-16) and the open
+    /// note is asked about OneDrive again (M8-07). Cheap and throttled, so it may be called on every activation.
     /// </summary>
-    public void OnActivated() => _ = _host.RefreshRecentAsync();
+    public void OnActivated()
+    {
+        _ = _host.RefreshRecentAsync();
+        Editor.RefreshCloudState();
+    }
 
     /// <summary>Called by a minute timer: the date changes at midnight.</summary>
     public async Task TickAsync()

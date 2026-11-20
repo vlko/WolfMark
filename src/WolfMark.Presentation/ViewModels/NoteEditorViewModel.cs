@@ -160,6 +160,12 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
     }
 
     /// <summary>Asks anew whether OneDrive has the note's file: another note is open, or this one was just written.</summary>
+    /// <summary>
+    /// The window is back: OneDrive may have finished long after the last question (it was paused, the computer was
+    /// offline), so the open note is asked about once more.
+    /// </summary>
+    public void RefreshCloudState() => TrackCloud(sameFile: true);
+
     /// <param name="sameFile">
     /// The same file was written again: what is shown stays until the answer comes, so the text next to the tag does
     /// not blink with every autosave.

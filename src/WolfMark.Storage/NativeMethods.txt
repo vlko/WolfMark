@@ -1,6 +1,7 @@
 SHFileOperation
 FO_DELETE
 FILEOPERATION_FLAGS
-FindFirstFile
-FindClose
-CfGetPlaceholderStateFromAttributeTag
+CreateFile
+CloseHandle
+CfGetPlaceholderInfo
+CF_PLACEHOLDER_BASIC_INFO

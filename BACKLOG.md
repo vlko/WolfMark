@@ -293,9 +293,10 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   ktorý OneDrive stiahol alebo uvoľnil bez zmeny času a veľkosti. Testy: `SettingsTests`, `IndexerTests`,
   `OneDriveInfoTests`. **Otvorené:** vzhľad sekcie a detekcia na Windows a macOS (z WSL len skompilované).
   Stav otvorenej poznámky (len Windows, len v OneDrive): vedľa „Uložené“ sa ukáže „· čaká na OneDrive“ alebo
-  „· v OneDrive“. `WindowsCloudSyncProbe` číta príznak „in sync“ jedného súboru (`FindFirstFile` +
-  `CfGetPlaceholderStateFromAttributeTag`, CsWin32; režim maskovania placeholderov sa nemení), `CloudSyncTracker`
-  sa pýta po otvorení a po uložení a kým je stav „čaká“, ešte po 2, 5, 15 a 30 s – potom prestane. Testy:
+  „· v OneDrive“. `WindowsCloudSyncProbe` číta príznak „in sync“ jedného súboru cez handle (`CreateFile` len
+  na atribúty + `CfGetPlaceholderInfo`, CsWin32). Prvá verzia čítala reparse tag z `FindFirstFile` a na Windows
+  ukazovala „čaká“ natrvalo (2026-11-20) – Windows značku pred procesom zrejme maskuje. `CloudSyncTracker`
+  sa pýta po otvorení, po uložení a pri návrate do okna, a kým je stav „čaká“, ešte po 2, 5, 15 a 30 s. Testy:
   `CloudSyncTests` (falošná sonda, falošný čas). Stav celého priečinka („synchronizuje sa N súborov“) vedome nie.
   **Otvorené:** sonda je z WSL len skompilovaná – na Windows overiť, že po uložení príde „čaká“ a do pár sekúnd
   „v OneDrive“, a AOT publish (import `cldapi.dll`).

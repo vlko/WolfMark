@@ -1,5 +1,7 @@
 using System.Runtime.Versioning;
+using Microsoft.Extensions.Logging;
 using Windows.Win32;
+using Windows.Win32.Foundation;
 using Windows.Win32.Storage.CloudFilters;
 using Windows.Win32.Storage.FileSystem;
 
@@ -26,33 +28,71 @@ public interface ICloudSyncProbe
 
 /// <summary>
 /// Reads what Explorer shows as the green tick: the "in sync" state the sync engine (OneDrive) keeps on the file
-/// (Cloud Files API). A file OneDrive has not taken over yet is no placeholder at all – that is "pending" too.
-/// Processes see placeholders as they are unless Windows disguises them for compatibility; nothing is changed here.
+/// (Cloud Files API). A file OneDrive has not taken over yet is no cloud file at all – that is "pending" too.
+/// The filter is asked through a handle (<c>CfGetPlaceholderInfo</c>): the reparse tag in a directory listing says
+/// the same, but Windows hides it from processes it runs with disguised placeholders – then every file looked pending.
 /// </summary>
 [SupportedOSPlatform("windows10.0.16299")]
-public sealed class WindowsCloudSyncProbe : ICloudSyncProbe
+public sealed partial class WindowsCloudSyncProbe(ILogger<WindowsCloudSyncProbe> logger) : ICloudSyncProbe
 {
+    private const int NotACloudFile = unchecked((int)0x80070178); // ERROR_NOT_A_CLOUD_FILE
+    private const int MoreData = unchecked((int)0x800700EA);      // ERROR_MORE_DATA: the fixed part is filled in
+    private const uint FileReadAttributes = 0x80;
+
+    private int _lastUnexpected;
+
     public unsafe CloudSyncState Get(string fullPath)
     {
-        WIN32_FIND_DATAW data;
+        HANDLE handle;
         fixed (char* path = fullPath)
         {
-            var handle = PInvoke.FindFirstFile(path, &data);
-            if ((nint)handle.Value == -1) // INVALID_HANDLE_VALUE
-            {
-                return CloudSyncState.Unknown; // gone, or a path this call cannot take
-            }
-
-            PInvoke.FindClose(handle);
+            // Attributes only: this never downloads an online-only file, and shares everything with OneDrive.
+            handle = PInvoke.CreateFile(
+                path,
+                FileReadAttributes,
+                FILE_SHARE_MODE.FILE_SHARE_READ | FILE_SHARE_MODE.FILE_SHARE_WRITE | FILE_SHARE_MODE.FILE_SHARE_DELETE,
+                null,
+                FILE_CREATION_DISPOSITION.OPEN_EXISTING,
+                0,
+                default);
         }
 
-        // dwReserved0 holds the reparse tag when the file has a reparse point.
-        var state = PInvoke.CfGetPlaceholderStateFromAttributeTag(data.dwFileAttributes, data.dwReserved0);
-        if (state == CF_PLACEHOLDER_STATE.CF_PLACEHOLDER_STATE_INVALID)
+        if ((nint)handle.Value == -1) // INVALID_HANDLE_VALUE: gone, or not to be opened now
         {
             return CloudSyncState.Unknown;
         }
 
-        return (state & CF_PLACEHOLDER_STATE.CF_PLACEHOLDER_STATE_IN_SYNC) != 0 ? CloudSyncState.Synced : CloudSyncState.Pending;
+        try
+        {
+            // The file identity follows the fixed part; OneDrive's is short, and it is not needed anyway.
+            const int Size = 1024;
+            var buffer = stackalloc byte[Size];
+            uint returned;
+            var result = PInvoke.CfGetPlaceholderInfo(handle, CF_PLACEHOLDER_INFO_CLASS.CF_PLACEHOLDER_INFO_BASIC, buffer, Size, &returned);
+            if (result.Value == NotACloudFile)
+            {
+                return CloudSyncState.Pending;
+            }
+
+            if (result.Value < 0 && result.Value != MoreData)
+            {
+                if (Interlocked.Exchange(ref _lastUnexpected, result.Value) != result.Value)
+                {
+                    LogUnexpected(result.Value);
+                }
+
+                return CloudSyncState.Unknown;
+            }
+
+            var info = (CF_PLACEHOLDER_BASIC_INFO*)buffer;
+            return info->InSyncState == CF_IN_SYNC_STATE.CF_IN_SYNC_STATE_IN_SYNC ? CloudSyncState.Synced : CloudSyncState.Pending;
+        }
+        finally
+        {
+            PInvoke.CloseHandle(handle);
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "OneDrive state of the open note cannot be read (0x{Result:X8})")]
+    private partial void LogUnexpected(int result);
 }
