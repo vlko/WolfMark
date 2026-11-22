@@ -291,15 +291,14 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   informácia), čas poslednej kontroly celého priečinka a posledných dní (M11-16); tlačidlo „Skontrolovať priečinok“
   = plný sken bez zmazania indexu (`AppHost.CheckFolderAsync`). Sken opraví aj príznak „len online“ pri súbore,
   ktorý OneDrive stiahol alebo uvoľnil bez zmeny času a veľkosti. Testy: `SettingsTests`, `IndexerTests`,
-  `OneDriveInfoTests`. **Otvorené:** vzhľad sekcie a detekcia na Windows a macOS (z WSL len skompilované).
+  `OneDriveInfoTests`. Na Windows overené autorom (2026-11-22, osobný OneDrive). **Otvorené:** macOS (detekcia len podľa cesty, neoverené).
   Stav otvorenej poznámky (len Windows, len v OneDrive): vedľa „Uložené“ sa ukáže „· čaká na OneDrive“ alebo
   „· v OneDrive“. `WindowsCloudSyncProbe` číta príznak „in sync“ jedného súboru cez handle (`CreateFile` len
   na atribúty + `CfGetPlaceholderInfo`, CsWin32). Prvá verzia čítala reparse tag z `FindFirstFile` a na Windows
   ukazovala „čaká“ natrvalo (2026-11-20) – Windows značku pred procesom zrejme maskuje. `CloudSyncTracker`
   sa pýta po otvorení, po uložení a pri návrate do okna, a kým je stav „čaká“, ešte po 2, 5, 15 a 30 s. Testy:
   `CloudSyncTests` (falošná sonda, falošný čas). Stav celého priečinka („synchronizuje sa N súborov“) vedome nie.
-  **Otvorené:** sonda je z WSL len skompilovaná – na Windows overiť, že po uložení príde „čaká“ a do pár sekúnd
-  „v OneDrive“, a AOT publish (import `cldapi.dll`).
+  Na Windows overené autorom v AOT builde (2026-11-22).
 - 🟨 **M8-08 – WolfMark ako predvolený editor `.md`** (Windows, macOS, Linux), ADR 0008.
   *Stav:* Implementované, čaká na overenie: súbor ako argument (aj presmerovaný bežiacej inštancii – jedna
   na dátový priečinok), súbor zo stromu prepne poznámku, mimo stromu vlastné okno (Uložiť, otázka pri
@@ -479,15 +478,14 @@ Z review 2026-11-17 (čítanie kódu, tri prieskumy). Poradie: najprv strata dá
   označené, §9 rozhodnuté. BACKLOG M2-02 podľa ADR 0010. `CLAUDE.md`: výnimka lexera (ADR 0007), dve aplikácie
   a postup overenia. ADR 0002 odkazuje na 0011. Nové ADR 0014 (zmena zvonka) a 0015 (kôš podľa disku).
   **Otvorené:** riadok „Stav“ v starších ADR, ADR k stratégii smoke testov a redakcii tajomstiev.
-- 🟨 **M11-16 – Poistka watcheru: kontrola posledných dní.** Watcher môže ostať ticho bez chyby (uspanie počítača,
+- ✅ **M11-16 – Poistka watcheru: kontrola posledných dní.** Watcher môže ostať ticho bez chyby (uspanie počítača,
   pozastavený OneDrive) a okrem štartu disk s indexom nič neporovnávalo. Pri aktivácii okna a po prebudení
   (minútový časovač mlčal aspoň 3 min) sa porovnajú priečinky posledných 7 dní – jeden mesiac, okolo prvého dva
   (`AppHost.RefreshRecentAsync`, `RecentScan`, `NoteIndexer.ScanMonthAsync`). Len metadáta, obsah iba pri zmenenom
   čase alebo veľkosti; najviac raz za 5 minút, až po štartovom skene, nikdy na UI vlákne. Platí aj mimo OneDrive.
   *AK:* poznámka, ktorá pribudla alebo zmizla v posledných dňoch bez udalosti watcheru, sa po návrate do okna
   prejaví v kalendári a histórii bez reštartu. *Stav:* `RecentScanTests` (výber mesiacov, interval, sken bez
-  watcheru). Starší mesiac nájde len watcher alebo štart – vedome. **Otvorené:** overenie na Windows
-  s pozastaveným OneDrive.
+  watcheru). Starší mesiac nájde len watcher alebo štart – vedome. Na Windows overené autorom (2026-11-22).
 
 Návrhy funkcií z review (mimo existujúcich M9): hľadanie a nahradenie v poznámke (Ctrl+F/H), obnova z koša v UI,
 záloha/verzie poznámok (SPEC §7), osnova dlhej poznámky, pripnuté poznámky.
