@@ -589,5 +589,13 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   čítačkou, len na čítanie; koncept, kurzor ani režim úprav sa ním nekončia. Písanie priamo vo formátovanom
   pohľade vedome nie. *Stav:* test rozsahov v jadre, snímky (úpravy svetlá/tmavá, náhľad). **Otvorené – na
   telefóne:** plynulosť písania pri dlhej poznámke, Enter v zozname s rôznymi klávesnicami, návrat kurzora z náhľadu.
-- ⬜ **M12-14 – Menu pri označení textu.** Tučné, kurzíva, prečiarknuté, kód, odkaz, nadpis 1–3, zoznam, úloha, citát.
+- 🟨 **M12-14 – Menu pri označení textu.** Po označení textu v editore sa namiesto systémovej lišty ukáže vlastný
+  panel (`WithFormatMenu`, `FormatMenu`): hore systémové položky (vystrihnúť, kopírovať, vložiť, vybrať všetko),
+  pod nimi **B** *I* ~~S~~ `<>` odkaz a nadpis 1–3, zoznam, úloha, citát. Príkaz zmení označený text presne ako na
+  desktope (`MarkdownEditing.apply`, spoločné vektory z M12-12); blokové príkazy platia pre všetky riadky výberu
+  a druhé použitie ich vráti na odsek. Panel neberie fokus – klávesnica aj výber ostávajú. Compose 1.12 má nové
+  kontextové menu textu zapnuté predvolene (`LocalTextToolbar` sa už nepoužije), panel je preto jeho poskytovateľ
+  (`LocalTextContextMenuToolbarProvider`). Bez výberu sa menu neukáže – vedome. *Stav:* `FormatMenuTest` (označenie
+  slova dvojitým ťuknutím → panel so systémovými položkami → tučné / úloha, výber ostane), test príkazov v jadre,
+  snímka panelu. **Otvorené – na telefóne:** poloha panela pri výbere hore a dole, rúčky výberu, vloženie zo schránky.
 - ⬜ **M12-15 – Konflikt s rozdielom.** Riadkový rozdiel „moja / v OneDrive“ a tri rozhodnutia.

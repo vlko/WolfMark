@@ -171,7 +171,7 @@ fun NoteEditor(edit: EditSession, scale: Float, modifier: Modifier = Modifier) {
     val base = 15f * scale
     val covered = keyboardCover()
     val highlight = remember(p, base) { MarkdownColours(p, base) }
-    Box(modifier.then(covered.modifier).padding(bottom = covered.height)) {
+    WithFormatMenu(edit.field, modifier.then(covered.modifier).padding(bottom = covered.height)) {
         BasicTextField(
             state = edit.field,
             modifier = Modifier.fillMaxSize().padding(top = 6.dp, end = 8.dp).focusRequester(focus),

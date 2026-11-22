@@ -80,6 +80,26 @@ class MarkdownVectorsTest {
     }
 
     @Test
+    fun theMenuCommandsAreTheDesktopsCommands() {
+        fun run(command: FormatCommand, text: String, start: Int, length: Int) = MarkdownEditing.apply(command, text, start, length).applyTo(text)
+
+        assertEquals("a **word** b", run(FormatCommand.BOLD, "a word b", 2, 4))
+        assertEquals("a word b", run(FormatCommand.BOLD, "a **word** b", 4, 4))
+        assertEquals("a *word* b", run(FormatCommand.ITALIC, "a word b", 2, 4))
+        assertEquals("a ~~word~~ b", run(FormatCommand.STRIKETHROUGH, "a word b", 2, 4))
+        assertEquals("a `word` b", run(FormatCommand.CODE, "a word b", 2, 4))
+        assertEquals("```\na\nb\n```", run(FormatCommand.CODE, "a\nb", 0, 3))
+        assertEquals("see [docs](https://)", run(FormatCommand.LINK, "see docs", 4, 4))
+        assertEquals("## nadpis", run(FormatCommand.HEADING2, "nadpis", 0, 6))
+        assertEquals("nadpis", run(FormatCommand.HEADING2, "## nadpis", 3, 6))
+        assertEquals("# a\n# b", run(FormatCommand.HEADING1, "a\nb", 0, 3))
+        assertEquals("### a", run(FormatCommand.HEADING3, "# a", 2, 1))
+        assertEquals("- a\n- b", run(FormatCommand.BULLET, "a\nb", 0, 3))
+        assertEquals("- [ ] a\n- [x] b", run(FormatCommand.TASK, "a\n- [x] b", 0, 9))
+        assertEquals("> a", run(FormatCommand.QUOTE, "a", 0, 1))
+    }
+
+    @Test
     fun aWholeNoteIsColouredLineByLineWithTheStateCarriedOn() {
         val text = "---\ntitle: x\n---\n# Nadpis\n\n```\n# kód\n```\n- [x] hotovo **tučné**"
         val ranges = MarkdownHighlight.ranges(text)

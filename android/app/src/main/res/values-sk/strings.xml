@@ -92,4 +92,13 @@
     </plurals>
     <string name="mode_raw">Raw</string>
     <string name="mode_formatted">Formát</string>
+    <string name="format_bold">Tučné</string>
+    <string name="format_italic">Kurzíva</string>
+    <string name="format_strikethrough">Prečiarknuté</string>
+    <string name="format_code">Kód</string>
+    <string name="format_link">Odkaz</string>
+    <string name="format_heading">Nadpis %1$d</string>
+    <string name="format_list">Zoznam</string>
+    <string name="format_task">Úloha</string>
+    <string name="format_quote">Citát</string>
 </resources>

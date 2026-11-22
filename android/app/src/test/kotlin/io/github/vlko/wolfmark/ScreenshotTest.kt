@@ -1,14 +1,23 @@
 package io.github.vlko.wolfmark
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.vlko.wolfmark.core.CalendarModel
 import io.github.vlko.wolfmark.core.EditState
 import io.github.vlko.wolfmark.core.MirrorNote
 import io.github.vlko.wolfmark.core.NotePath
 import io.github.vlko.wolfmark.core.TagColors
+import io.github.vlko.wolfmark.ui.FormatMenu
 import io.github.vlko.wolfmark.ui.WolfMarkScreen
+import io.github.vlko.wolfmark.ui.WolfMarkTheme
+import io.github.vlko.wolfmark.ui.theme.LocalPalette
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -134,6 +143,20 @@ class ScreenshotTest {
 
     @Test
     fun editNoteOnly() = shot("edit-note-only", editing("light").copy(fullNote = true))
+
+    /** The menu over a selection, on its own: the system's items and the formatting under them. */
+    @Test
+    fun formatMenu() {
+        for ((name, theme) in listOf("format-menu" to "light", "format-menu-dark" to "dark")) {
+            captureRoboImage("build/outputs/roborazzi/$name.png") {
+                WolfMarkTheme(theme) {
+                    Box(Modifier.background(LocalPalette.current.window).padding(16.dp)) {
+                        FormatMenu(listOf("Cut", "Copy", "Paste", "Select all").map { TextContextMenuItem(it, it) {} }, {}, {})
+                    }
+                }
+            }
+        }
+    }
 
     @Test
     fun editFormatted() = shot("edit-formatted", editing("light").copy(editPreview = markdown))

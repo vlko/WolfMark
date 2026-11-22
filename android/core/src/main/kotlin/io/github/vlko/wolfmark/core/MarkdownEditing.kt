@@ -3,6 +3,9 @@ package io.github.vlko.wolfmark.core
 /** Block type of a line, changed from the editor's menu. */
 enum class BlockKind { PARAGRAPH, HEADING1, HEADING2, HEADING3, QUOTE, BULLET, NUMBERED, TASK }
 
+/** What the editor's menu on a selection can do to it. */
+enum class FormatCommand { BOLD, ITALIC, STRIKETHROUGH, CODE, LINK, HEADING1, HEADING2, HEADING3, BULLET, TASK, QUOTE }
+
 /**
  * A replacement of [length] characters at [start] with [insert], followed by a new selection.
  */
@@ -17,6 +20,24 @@ data class TextEdit(val start: Int, val length: Int, val insert: String, val sel
  */
 object MarkdownEditing {
     const val INDENT_UNIT = "  "
+
+    /**
+     * A command of the menu on the selection: marks around it (or off again), or the kind of block of every line
+     * it touches (or back to plain paragraphs when they all are that kind already).
+     */
+    fun apply(command: FormatCommand, text: String, selStart: Int, selLength: Int): TextEdit = when (command) {
+        FormatCommand.BOLD -> toggleWrap(text, selStart, selLength, "**")
+        FormatCommand.ITALIC -> toggleWrap(text, selStart, selLength, "*")
+        FormatCommand.STRIKETHROUGH -> toggleWrap(text, selStart, selLength, "~~")
+        FormatCommand.CODE -> toggleCode(text, selStart, selLength)
+        FormatCommand.LINK -> insertLink(text, selStart, selLength)
+        FormatCommand.HEADING1 -> toggleBlock(text, selStart, selLength, BlockKind.HEADING1)
+        FormatCommand.HEADING2 -> toggleBlock(text, selStart, selLength, BlockKind.HEADING2)
+        FormatCommand.HEADING3 -> toggleBlock(text, selStart, selLength, BlockKind.HEADING3)
+        FormatCommand.BULLET -> toggleBlock(text, selStart, selLength, BlockKind.BULLET)
+        FormatCommand.TASK -> toggleBlock(text, selStart, selLength, BlockKind.TASK)
+        FormatCommand.QUOTE -> toggleBlock(text, selStart, selLength, BlockKind.QUOTE)
+    }
 
     /** Bold / italic / strikethrough: wrap the selection in [marker], or unwrap it. */
     fun toggleWrap(text: String, selStart: Int, selLength: Int, marker: String): TextEdit {

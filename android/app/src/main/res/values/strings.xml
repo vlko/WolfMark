@@ -86,4 +86,13 @@
     </plurals>
     <string name="mode_raw">Raw</string>
     <string name="mode_formatted">Format</string>
+    <string name="format_bold">Bold</string>
+    <string name="format_italic">Italic</string>
+    <string name="format_strikethrough">Strikethrough</string>
+    <string name="format_code">Code</string>
+    <string name="format_link">Link</string>
+    <string name="format_heading">Heading %1$d</string>
+    <string name="format_list">List</string>
+    <string name="format_task">Task</string>
+    <string name="format_quote">Quote</string>
 </resources>
