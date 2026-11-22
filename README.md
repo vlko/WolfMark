@@ -178,7 +178,7 @@ rename that fails part-way renames the files back.
 - Changes made outside the app (another PC, a text editor) are picked up by a file watcher and re-indexed. As a
   safety net – a watcher can miss what arrived while the computer slept or OneDrive was paused – the folders of the
   last 7 days are compared with the index whenever you return to the window.
-- With the notes in OneDrive, **Settings → General → OneDrive** shows which OneDrive it is, how many notes are
+- With the notes in OneDrive, **Settings → OneDrive** shows which OneDrive it is, how many notes are
   online only, conflict copies and when the folder was last checked, and *Check the folder* compares every note
   with the index without rebuilding it. On Windows the open note also tells, next to *Saved*, whether OneDrive
   already has it (*waiting for OneDrive* / *in OneDrive*).

@@ -178,6 +178,7 @@ internal sealed partial class HistoryView : UserControl
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
+                RequestedTheme = Palette.CurrentTheme, // a dialog follows the system theme otherwise, not the app's
                 Title = Strings.Get(R.Delete_ConfirmTitle),
                 Content = row.Title,
                 PrimaryButtonText = Strings.Get(R.Menu_Delete),

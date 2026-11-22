@@ -342,8 +342,7 @@ internal static class SettingsDialog
             await LoadOneDriveAsync();
             oneDriveCheck.IsEnabled = true;
         };
-        var oneDrivePanel = Ui.Ui.VStack(10, Section(Strings.Get(R.Settings_OneDrive)), oneDriveText, oneDriveCheck, oneDriveHint);
-        oneDrivePanel.Visibility = host.OneDrive is not null ? Visibility.Visible : Visibility.Collapsed;
+        var oneDrivePage = Ui.Ui.VStack(10, oneDriveText, oneDriveCheck, oneDriveHint);
         if (host.OneDrive is not null)
         {
             // Not awaited: the index may still be opening, and the dialog must not wait for it.
@@ -387,7 +386,6 @@ internal static class SettingsDialog
                 Field(Strings.Get(R.Settings_Language), language),
                 dateFormats,
                 time24,
-                oneDrivePanel,
                 Section(Strings.Get(R.Settings_System)),
                 startWithWindows,
                 PortableUnavailable(),
@@ -423,6 +421,7 @@ internal static class SettingsDialog
                 Field(Strings.Get(R.Settings_DefaultMode), mode))),
             (Glyphs.Tag, Strings.Get(R.Settings_Tags), TagsPage(vm, () => { showNotesClose = true; dialogRef?.Hide(); })),
             (Glyphs.Delete, Strings.Get(R.Settings_Trash), TrashPage(vm)),
+            (Glyphs.Cloud, Strings.Get(R.Settings_OneDrive), oneDrivePage),
             (Glyphs.Code, Strings.Get(R.Settings_ClaudeCode), Ui.Ui.VStack(
                 10,
                 ccEnabled,
@@ -449,9 +448,18 @@ internal static class SettingsDialog
                 testNotice)),
         };
 
+        if (host.OneDrive is null)
+        {
+            // The page exists only for notes kept in OneDrive.
+            pages = [.. pages.Where(p => !ReferenceEquals(p.Page, oneDrivePage))];
+        }
+
         var dialog = new ContentDialog
         {
             XamlRoot = root,
+            // A dialog does not take the theme of the window's content: without this it follows the system, and
+            // the app's dark theme on a light system gave light ink on a light dialog.
+            RequestedTheme = Palette.CurrentTheme,
             Title = $"{Strings.Get(R.Settings_Title)} · {DiagnosticInfo.ShortVersion}{(isPortable ? " · " + Strings.Get(R.Settings_PortableTitle) : string.Empty)}",
             Content = Categories(pages, restartBar),
             PrimaryButtonText = Strings.Get(R.Common_Ok),
@@ -957,6 +965,7 @@ internal static class SettingsDialog
         var dialog = new ContentDialog
         {
             XamlRoot = root,
+            RequestedTheme = Palette.CurrentTheme,
             Title = Strings.Get(R.Settings_Title),
             Content = Strings.Get(R.Settings_RestartRequired),
             PrimaryButtonText = Strings.Get(R.Settings_Restart),

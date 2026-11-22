@@ -433,8 +433,7 @@ internal sealed class SettingsWindow : Window
             await LoadOneDriveAsync();
             oneDriveCheck.IsEnabled = true;
         };
-        var oneDrivePanel = Ui.VStack(10, Section(Strings.Get(R.Settings_OneDrive)), oneDriveText, Ui.HStack(8, oneDriveCheck), oneDriveHint);
-        oneDrivePanel.IsVisible = host.OneDrive is not null;
+        var oneDrivePage = Ui.VStack(10, oneDriveText, Ui.HStack(8, oneDriveCheck), oneDriveHint);
         if (host.OneDrive is not null)
         {
             Opened += async (_, _) => await LoadOneDriveAsync();
@@ -536,7 +535,6 @@ internal sealed class SettingsWindow : Window
                 time24,
                 autostart,
                 closeToTray,
-                oneDrivePanel,
                 Section(Strings.Get(R.Settings_QuickNote)),
                 quickNoteHint,
                 Ui.HStack(8, quickNoteCommand, quickNoteCopy),
@@ -567,6 +565,7 @@ internal sealed class SettingsWindow : Window
                 Field(Strings.Get(R.Settings_DefaultMode), mode))),
             (Icons.Tag, Strings.Get(R.Settings_Tags), TagsPage(vm, () => save.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)))),
             (Icons.Trash, Strings.Get(R.Settings_Trash), TrashPage(vm)),
+            (Icons.Cloud, Strings.Get(R.Settings_OneDrive), oneDrivePage),
             (Icons.Code, Strings.Get(R.Settings_ClaudeCode), Ui.VStack(
                 10,
                 ccEnabled,
@@ -592,6 +591,12 @@ internal sealed class SettingsWindow : Window
                 diagnosticText,
                 Ui.HStack(8, copyDiagnostics))),
         };
+        if (host.OneDrive is null)
+        {
+            // The page exists only for notes kept in OneDrive.
+            pages = [.. pages.Where(p => !ReferenceEquals(p.Page, oneDrivePage))];
+        }
+
         var buttons = Ui.HStack(8, restartRow, cancel, save);
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         buttons.Margin = new Thickness(24, 10);
