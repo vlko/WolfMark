@@ -569,8 +569,10 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   na telefóne rovnaký text aj výber ako na desktope. *Stav:* oba testy prechádzajú; v aplikácii sa zatiaľ
   nepoužíva (M12-14, M12-16).
 - 🟨 **M12-13 – Režim úprav.** Ceruzka v lište poznámky otvorí editor (`NoteEditor`, textové pole so stavom
-  `TextFieldState` – má vlastné späť); v lište číslo riadka kurzora „R 3/12“, späť a „hotovo“. Klávesnica je
-  vyňatá z okrajov okna: prekryje históriu a poznámka pri písaní zaberie celý priestor nad ňou (`keyboardCover`).
+  `TextFieldState` – má vlastné späť); v lište číslo riadka kurzora „R 3/12“, späť a „hotovo“. Režim úprav má
+  obrazovku pre seba ako „len poznámka“: kalendár, história ani záložky tagov nie sú vidno (upresnenie autora
+  2026-11-22; prvá verzia nechávala kalendár a históriu pod klávesnicou). Klávesnica je vyňatá z okrajov okna
+  a editor nechá voľnú tú svoju časť, ktorú prekrýva (`keyboardCover`). Po skončení úprav sa vráti predošlé zobrazenie.
   Rozpísaný text sa ukladá ako koncept sekundu po poslednom znaku a pri odchode aplikácie do pozadia; „hotovo“,
   Späť alebo prechod inam z neho spraví úpravu na odoslanie a poznámka sa hneď číta upravená. Rovnaký text ako
   predtým sa neposiela. Obnovenie zoznamu počas písania editor nezatvorí. Koncept je vidno na farbe ceruzky,

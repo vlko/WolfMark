@@ -131,7 +131,7 @@ class ScreenshotTest {
     @Test
     fun noteOnly() = shot("note-only", state.copy(theme = "light", fullNote = true, textScale = 1.3f))
 
-    /** The note being typed in: the caret's line, undo and "done" in its bar; an edit waiting below. */
+    /** The note being typed in, alone on the screen: the caret's line, undo and "done" in its bar; an edit waiting below. */
     private fun editing(theme: String) = state.copy(
         theme = theme,
         edit = EditSession(notes.first().path, "id1", "c:1", false, markdown, markdown, TextFieldState(markdown, TextRange(markdown.indexOf("## Done") + 3))),
@@ -143,9 +143,6 @@ class ScreenshotTest {
 
     @Test
     fun editDark() = shot("edit-dark", editing("dark"))
-
-    @Test
-    fun editNoteOnly() = shot("edit-note-only", editing("light").copy(fullNote = true))
 
     /** The menu over a selection, on its own: the system's items and the formatting under them. */
     @Test

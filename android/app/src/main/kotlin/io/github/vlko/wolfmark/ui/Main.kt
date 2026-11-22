@@ -108,7 +108,7 @@ fun WolfMarkScreen(state: UiState, a: Actions) {
             }
         }
         // One flat surface, as on the desktop: no cards, no shadows. The keyboard is left out of the insets: it
-        // comes up over the history and the note keeps its place (the editor asks how much of it is covered).
+        // comes up over the window instead of squeezing it (the editor asks how much of itself is covered).
         Box(Modifier.fillMaxSize().background(p.window).windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
             when (state.screen) {
                 Screen.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = p.accent) }
@@ -144,10 +144,13 @@ private fun Notes(state: UiState, a: Actions) {
             Spacer(Modifier.height(2.dp))
         }
         Row(Modifier.weight(1f)) {
-            Column(Modifier.weight(1f).padding(start = 16.dp, end = if (state.fullNote) 12.dp else 4.dp)) {
+            // Editing has the screen to itself, like "note only": no calendar, no history, no tag rail – the note
+            // above, the keyboard below. Leaving the editor brings back whatever was shown before.
+            val alone = state.fullNote || state.edit != null
+            Column(Modifier.weight(1f).padding(start = 16.dp, end = if (alone) 12.dp else 4.dp)) {
                 val open = state.open
                 when {
-                    state.fullNote && open != null -> {
+                    alone && open != null -> {
                         NoteBar(open, state, a)
                         NoteBody(open, state, a, Modifier.weight(1f))
                     }
@@ -163,7 +166,7 @@ private fun Notes(state: UiState, a: Actions) {
                     }
                 }
             }
-            if (!state.fullNote) TagRail(state.tags, state.colors, state.tagFilter, a::selectTag)
+            if (!alone) TagRail(state.tags, state.colors, state.tagFilter, a::selectTag)
         }
         StatusBar(state, a)
     }
@@ -182,11 +185,8 @@ private fun NoteAndHistory(state: UiState, a: Actions, modifier: Modifier = Modi
         val height = maxHeight
         val total = with(LocalDensity.current) { height.toPx() }
         val split = rememberUpdatedState(state.split)
-        // While typing the note takes everything above the keyboard: the keys lie over the history, not the text.
-        val covered = keyboardCover()
-        val noteHeight = if (state.edit != null && covered.height > 0.dp) (height - covered.height).coerceAtLeast(96.dp) else height * state.split
-        Column(Modifier.fillMaxSize().then(covered.modifier)) {
-            Column(Modifier.height(noteHeight)) {
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.height(height * state.split)) {
                 NoteBar(open, state, a, Modifier.padding(top = 2.dp))
                 NoteBody(open, state, a, Modifier.weight(1f))
             }

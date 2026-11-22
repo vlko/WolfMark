@@ -32,6 +32,9 @@ má len Graph – a jeho kópia môže byť hodiny stará.
   zapíše ako jeden koniec riadka (reláciou sa prázdny súbor nahrať nedá). Importy z Claude Code (tag `ClaudeCode`
   alebo `source: claudecode`) sa neupravujú – prepisuje ich synchronizácia.
 
+- **Režim úprav má obrazovku pre seba** (ako „len poznámka“): bez kalendára, histórie a záložiek tagov; po
+  skončení sa vráti predošlé zobrazenie.
+
 ## Dôsledky
 - Kontrola a zápis nie sú jedna atomická operácia (ako pri ADR 0014): medzi otvorením relácie a nahratím bajtov je
   okno v milisekundách. Stratu vtedy kryje história verzií OneDrive.

@@ -13,7 +13,8 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
   RAW mode, with the line of the caret shown beside undo and *done*. Enter continues a list. *Format* beside *Raw*
   shows what you typed the way it will read; you type in *Raw*. Select some text and the menu over it has, under
   cut, copy and paste, the formatting of the desktop's editor: bold, italic, strikethrough, code, link, headings,
-  list, task and quote. The keyboard comes up over the history – the note keeps the room above it. What you type is
+  list, task and quote. While you edit, the note has the screen to itself – no calendar, no history – with the
+  keyboard under it. What you type is
   kept on the phone as you go; *done* (or Back, or moving on to another note) sends it to OneDrive, later if there
   is no connection now. An edit is written **only over the version it started from**
   ([ADR 0018](../docs/adr/0018-android-editing.md)): when the note changed elsewhere meanwhile, nothing is
