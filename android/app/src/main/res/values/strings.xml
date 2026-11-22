@@ -6,7 +6,7 @@
     <string name="share_saved_sign_in">Saved. Sign in to WolfMark to send it.</string>
     <string name="share_nothing">Nothing WolfMark can store was shared</string>
     <string name="sign_in_title">Your notes live in OneDrive</string>
-    <string name="sign_in_text">Sign in with the Microsoft account that holds your WolfMark notes. The app reads the notes and adds what you share – it never changes or deletes a note.</string>
+    <string name="sign_in_text">Sign in with the Microsoft account that holds your WolfMark notes. The app reads the notes, adds what you share and saves what you edit – it never deletes a note, and never writes over a version it has not seen.</string>
     <string name="sign_in">Sign in to OneDrive</string>
     <string name="sign_in_failed">Sign-in failed: %1$s</string>
     <string name="not_configured">This build has no Microsoft app registration (wolfmark.msalClientId). See android/README.md.</string>
@@ -65,10 +65,23 @@
     <string name="settings_no_computers">None found. Switch on Settings → Sharing from the phone in WolfMark on the computer, then refresh here.</string>
     <string name="settings_computers_hint">On the same network a share goes straight to the computer; otherwise through OneDrive.</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_text">Reads your notes from OneDrive and adds what you share. It never changes or deletes a note.</string>
+    <string name="settings_about_text">Reads your notes from OneDrive, adds what you share and saves what you edit here. It never deletes a note, and never writes over a version it has not seen.</string>
     <plurals name="note_count">
         <item quantity="one">%1$d note</item>
         <item quantity="other">%1$d notes</item>
     </plurals>
     <string name="reset">Reset</string>
+    <string name="edit_note">Edit</string>
+    <string name="edit_done">Done</string>
+    <string name="edit_undo">Undo</string>
+    <string name="edit_conflict">This note changed elsewhere; your edit is waiting</string>
+    <string name="line_indicator">L %1$d/%2$d</string>
+    <plurals name="pending_edits">
+        <item quantity="one">%1$d edit is waiting to be sent</item>
+        <item quantity="other">%1$d edits are waiting to be sent</item>
+    </plurals>
+    <plurals name="edit_conflicts">
+        <item quantity="one">%1$d edit met another version</item>
+        <item quantity="other">%1$d edits met another version</item>
+    </plurals>
 </resources>

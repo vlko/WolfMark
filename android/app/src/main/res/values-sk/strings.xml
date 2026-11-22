@@ -4,7 +4,7 @@
     <string name="share_saved_sign_in">Uložené. Na odoslanie sa prihláste do WolfMarku.</string>
     <string name="share_nothing">Nebolo zdieľané nič, čo WolfMark vie uložiť</string>
     <string name="sign_in_title">Vaše poznámky sú v OneDrive</string>
-    <string name="sign_in_text">Prihláste sa účtom Microsoft, v ktorom máte poznámky z WolfMarku. Aplikácia poznámky číta a pridáva to, čo zdieľate – žiadnu poznámku nemení ani nemaže.</string>
+    <string name="sign_in_text">Prihláste sa účtom Microsoft, v ktorom máte poznámky z WolfMarku. Aplikácia poznámky číta, pridáva to, čo zdieľate, a ukladá to, čo upravíte – žiadnu poznámku nemaže a nikdy neprepíše verziu, ktorú nevidela.</string>
     <string name="sign_in">Prihlásiť sa do OneDrive</string>
     <string name="sign_in_failed">Prihlásenie zlyhalo: %1$s</string>
     <string name="not_configured">Tento build nemá registráciu aplikácie v Microsofte (wolfmark.msalClientId). Pozri android/README.md.</string>
@@ -65,7 +65,7 @@
     <string name="settings_no_computers">Žiadny sa nenašiel. Vo WolfMarku na počítači zapnite Nastavenia → Zdieľanie z telefónu a tu dajte Obnoviť.</string>
     <string name="settings_computers_hint">V tej istej sieti ide zdieľanie priamo do počítača, inak cez OneDrive.</string>
     <string name="settings_about">O aplikácii</string>
-    <string name="settings_about_text">Číta vaše poznámky z OneDrive a pridáva to, čo zdieľate. Žiadnu poznámku nemení ani nemaže.</string>
+    <string name="settings_about_text">Číta vaše poznámky z OneDrive, pridáva to, čo zdieľate, a ukladá to, čo tu upravíte. Žiadnu poznámku nemaže a nikdy neprepíše verziu, ktorú nevidela.</string>
     <plurals name="note_count">
         <item quantity="one">%1$d poznámka</item>
         <item quantity="few">%1$d poznámky</item>
@@ -73,4 +73,21 @@
         <item quantity="other">%1$d poznámok</item>
     </plurals>
     <string name="reset">Pôvodná</string>
+    <string name="edit_note">Upraviť</string>
+    <string name="edit_done">Hotovo</string>
+    <string name="edit_undo">Späť</string>
+    <string name="edit_conflict">Poznámka sa zmenila inde; vaša úprava čaká</string>
+    <string name="line_indicator">R %1$d/%2$d</string>
+    <plurals name="pending_edits">
+        <item quantity="one">%1$d úprava čaká na odoslanie</item>
+        <item quantity="few">%1$d úpravy čakajú na odoslanie</item>
+        <item quantity="many">%1$d úpravy čaká na odoslanie</item>
+        <item quantity="other">%1$d úprav čaká na odoslanie</item>
+    </plurals>
+    <plurals name="edit_conflicts">
+        <item quantity="one">%1$d úprava narazila na inú verziu</item>
+        <item quantity="few">%1$d úpravy narazili na inú verziu</item>
+        <item quantity="many">%1$d úpravy narazilo na inú verziu</item>
+        <item quantity="other">%1$d úprav narazilo na inú verziu</item>
+    </plurals>
 </resources>

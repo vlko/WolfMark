@@ -25,6 +25,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        model.onBackground()
+    }
+
     override fun onResume() {
         super.onResume()
         // Coming back from another app (often right after sharing from it): see what is new.

@@ -6,8 +6,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.snapshotFlow
 import io.github.vlko.wolfmark.core.CalendarModel
+import io.github.vlko.wolfmark.core.EditState
 import io.github.vlko.wolfmark.core.MirrorNote
+import io.github.vlko.wolfmark.core.NoteContent
 import io.github.vlko.wolfmark.core.NotePath
 import io.github.vlko.wolfmark.core.NoteText
 import io.github.vlko.wolfmark.core.TagColors
@@ -17,6 +21,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,7 +37,30 @@ enum class Screen { LOADING, SIGN_IN, FOLDER, NOTES, SETTINGS }
 /** The calendar above the history: the week band with the open note, or the whole month without it. */
 enum class CalendarView { WEEK, MONTH }
 
-data class OpenNote(val note: MirrorNote, val markdown: String?)
+/**
+ * @param editable the note can be edited on the phone (it is here, and it is not an import that is rewritten)
+ * @param pending an edit of this note made on the phone that OneDrive does not have yet: a draft, one waiting to
+ * be sent ([markdown] shows it), or one that met another version there
+ */
+data class OpenNote(val note: MirrorNote, val markdown: String?, val editable: Boolean = false, val pending: EditState? = null)
+
+/**
+ * A note being edited (ADR 0018). The text lives in [field] – the text field's own state – and in the edit store
+ * as a draft, never in the copy of the notes.
+ *
+ * @param baseTag the content tag of the version the text started from
+ * @param original the note's text in the copy when the edit began (`\n` line ends): the same text again is no edit
+ * @param started the text the field began with – [original], or an earlier draft
+ */
+class EditSession(
+    val note: NotePath,
+    val itemId: String,
+    val baseTag: String?,
+    val crlf: Boolean,
+    val original: String,
+    val started: String,
+    val field: TextFieldState,
+)
 
 data class FolderPicker(val path: String, val folders: List<String>?, val loading: Boolean)
 
@@ -61,6 +90,12 @@ data class UiState(
     /** Only the note: calendar, history and rail are hidden. */
     val fullNote: Boolean = false,
     val open: OpenNote? = null,
+    /** The open note is being edited. */
+    val edit: EditSession? = null,
+    /** Edits finished on the phone that OneDrive does not have yet. */
+    val pendingEdits: Int = 0,
+    /** Edits that met another version in OneDrive and wait for a decision. */
+    val editConflicts: Int = 0,
     val syncing: Boolean = false,
     val syncProgress: Int = 0,
     val lastSync: LocalTime? = null,
@@ -89,7 +124,7 @@ data class UiState(
 fun UiState.opened(note: MirrorNote): UiState {
     val day = note.day()
     return copy(
-        open = OpenNote(note, open?.takeIf { it.note.path == note.path }?.markdown),
+        open = open?.takeIf { it.note.path == note.path }?.copy(note = note) ?: OpenNote(note, null),
         view = CalendarView.WEEK,
         selectedDay = day,
         week = CalendarModel.monday(day),
@@ -128,6 +163,8 @@ interface Actions {
     fun setView(view: CalendarView) {}
     fun setFullNote(full: Boolean) {}
     fun open(note: MirrorNote) {}
+    fun startEdit() {}
+    fun finishEdit() {}
     fun chooseFolder() {}
     fun browse(path: String) {}
     fun useFolder(path: String) {}
@@ -148,6 +185,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     )
     val state: StateFlow<UiState> = _state
     private var syncJob: Job? = null
+    private var draftJob: Job? = null
 
     init {
         start()
@@ -194,7 +232,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     private suspend fun pendingCount(): Int = withContext(Dispatchers.IO) { app.queue.pending().size }
 
     private suspend fun loadNotes() {
-        class Loaded(val notes: List<MirrorNote>, val colors: TagColors, val pending: Int, val devices: List<DeviceLine>)
+        class Loaded(val notes: List<MirrorNote>, val colors: TagColors, val pending: Int, val devices: List<DeviceLine>, val edits: Map<String, EditState>)
 
         val loaded = withContext(Dispatchers.IO) {
             Loaded(
@@ -202,6 +240,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 TagColors.parse(app.mirror.tagsJson()),
                 app.queue.pending().size,
                 app.devices.load().map { DeviceLine(it.name, it.addresses.joinToString(", ") + ":" + it.port) },
+                app.edits.all().associate { it.path.lowercase() to it.state },
             )
         }
         val calendar = withContext(Dispatchers.Default) { CalendarModel(loaded.notes) }
@@ -217,6 +256,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 tags = tags,
                 tagFilter = s.tagFilter?.takeIf { key -> tags.any { TagName.key(it) == key } },
                 pendingShares = loaded.pending,
+                pendingEdits = loaded.edits.values.count { it == EditState.READY },
+                editConflicts = loaded.edits.values.count { it == EditState.CONFLICT },
                 devices = loaded.devices,
                 today = LocalDate.now(),
             )
@@ -230,10 +271,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 _state.update { it.copy(open = OpenNote(latest, null)) }
                 load(latest)
             }
-            loaded.notes.none { it.path == open.note.path } -> _state.update { it.copy(open = null) }
+            // A note that is being edited stays, whatever the copy says: the text in the editor must not vanish.
+            loaded.notes.none { it.path == open.note.path } -> if (s.edit == null) _state.update { it.copy(open = null) }
             else -> loaded.notes.first { it.path == open.note.path }.let { changed ->
-                if (changed != open.note) {
-                    _state.update { it.copy(open = OpenNote(changed, open.markdown)) }
+                // Also when only its edit moved on (sent, or found in conflict): the bar and the text follow.
+                val pending = loaded.edits[changed.path.relativePath.lowercase()]
+                if (changed != open.note || (pending != open.pending && s.edit == null)) {
+                    _state.update { it.copy(open = open.copy(note = changed)) }
                     load(changed)
                 }
             }
@@ -255,6 +299,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     }
 
     override fun signOut() {
+        finishEdit()
         viewModelScope.launch {
             syncJob?.cancel()
             withContext(Dispatchers.IO) { app.auth.signOut() }
@@ -265,6 +310,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 )
             }
         }
+    }
+
+    /** The app goes to the background: what is typed is put away at once – Android may end the app from here. */
+    fun onBackground() {
+        val session = _state.value.edit ?: return
+        val text = session.field.text.toString()
+        viewModelScope.launch { withContext(Dispatchers.IO) { runCatching { keep(session, text, EditState.DRAFT) } } }
     }
 
     /** The window is in front again, or a delivery finished: the waiting shares are counted and the notes refreshed. */
@@ -317,7 +369,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     }
 
     // Settings.
-    override fun openSettings() = _state.update { if (it.screen == Screen.NOTES) it.copy(screen = Screen.SETTINGS) else it }
+    override fun openSettings() {
+        finishEdit()
+        _state.update { if (it.screen == Screen.NOTES) it.copy(screen = Screen.SETTINGS) else it }
+    }
 
     override fun closeSettings() = _state.update { if (it.screen == Screen.SETTINGS) it.copy(screen = Screen.NOTES) else it }
 
@@ -346,6 +401,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
 
     /** A day of the calendar: the history narrows to it and its newest note opens. Tapped again, the history widens. */
     override fun selectDay(day: LocalDate) {
+        finishEdit()
         val s = _state.value
         if (s.dayFilter && s.selectedDay == day) return clearDayFilter()
         _state.update { it.copy(selectedDay = day, dayFilter = true, week = CalendarModel.monday(day)) }
@@ -363,6 +419,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     }
 
     override fun goToday() {
+        finishEdit()
         _state.update { it.atToday(LocalDate.now()) }
         // As after a start: the note changed last – shown without leaving the month view, if that is where we are.
         _state.value.notes.maxByOrNull { it.modifiedMs }?.let { latest ->
@@ -373,15 +430,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         }
     }
 
-    override fun setView(view: CalendarView) = _state.update { s ->
-        // Each view opens where the other one was looking.
-        if (view == CalendarView.MONTH) s.copy(view = view, month = CalendarModel.monthOfWeek(s.week), fullNote = false)
-        else s.copy(view = view, week = CalendarModel.monday(if (YearMonth.from(s.selectedDay) == s.month) s.selectedDay else s.month.atDay(1)))
+    override fun setView(view: CalendarView) {
+        if (view == CalendarView.MONTH) finishEdit() // the month view has no note
+        _state.update { s ->
+            // Each view opens where the other one was looking.
+            if (view == CalendarView.MONTH) s.copy(view = view, month = CalendarModel.monthOfWeek(s.week), fullNote = false)
+            else s.copy(view = view, week = CalendarModel.monday(if (YearMonth.from(s.selectedDay) == s.month) s.selectedDay else s.month.atDay(1)))
+        }
     }
 
     override fun setFullNote(full: Boolean) = _state.update { it.copy(fullNote = full) }
 
     override fun open(note: MirrorNote) {
+        if (_state.value.edit?.note != note.path) finishEdit()
         _state.update { it.opened(note) }
         load(note)
     }
@@ -389,8 +450,90 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     /** Reads the note's text into the open note (if it is still the open one when the text is there). */
     private fun load(note: MirrorNote) {
         viewModelScope.launch {
-            val markdown = withContext(Dispatchers.IO) { app.mirror.read(note.path)?.let { prepare(note.path, NoteText.body(it)) } }
-            _state.update { if (it.open?.note?.path == note.path) it.copy(open = OpenNote(note, markdown ?: "")) else it }
+            class Shown(val markdown: String?, val editable: Boolean, val pending: EditState?)
+
+            val shown = withContext(Dispatchers.IO) {
+                val file = app.mirror.read(note.path)
+                val pending = app.mirror.version(note.path)?.let { app.edits.find(it.itemId) }
+                // An edit finished on the phone is how the note reads here, also before OneDrive has it.
+                val text = if (pending?.state == EditState.READY) pending.text else file
+                Shown(
+                    text?.let { prepare(note.path, NoteText.body(it)) },
+                    file != null && !NoteContent.isReadOnly(note.path, file),
+                    pending?.state,
+                )
+            }
+            _state.update {
+                if (it.open?.note?.path == note.path) it.copy(open = OpenNote(note, shown.markdown ?: "", shown.editable, shown.pending)) else it
+            }
+        }
+    }
+
+    // Editing (ADR 0018).
+
+    /** Opens the editor on the open note: on its text in the copy, or on a draft left from before. */
+    override fun startEdit() {
+        val open = _state.value.open ?: return
+        if (_state.value.edit != null || !open.editable) return
+        viewModelScope.launch {
+            val session = withContext(Dispatchers.IO) {
+                val version = app.mirror.version(open.note.path) ?: return@withContext null
+                val file = app.mirror.read(open.note.path) ?: return@withContext null
+                var pending = app.edits.find(version.itemId)
+                // A conflict is decided first; it is not written over by typing on.
+                if (pending?.state == EditState.CONFLICT) return@withContext null
+                // An edit not sent yet goes on as a draft: the worker must not send half of what is being typed.
+                if (pending?.state == EditState.READY) pending = app.edits.update(pending, state = EditState.DRAFT)
+                val editable = NoteContent.forEditing(file)
+                val text = pending?.text ?: editable.text
+                EditSession(
+                    open.note.path, version.itemId, pending?.baseTag ?: version.contentTag, pending?.crlf ?: editable.crlf,
+                    editable.text, text, TextFieldState(text),
+                )
+            } ?: return@launch
+            _state.update { if (it.open?.note?.path == session.note && it.edit == null) it.copy(edit = session) else it }
+            if (_state.value.edit !== session) return@launch
+            draftJob?.cancel()
+            draftJob = launch {
+                // What is typed is put away a moment after the last key – not on every key.
+                snapshotFlow { session.field.text.toString() }.drop(1).collectLatest { text ->
+                    delay(DRAFT_DELAY_MS)
+                    withContext(Dispatchers.IO) { runCatching { keep(session, text, EditState.DRAFT) } }
+                }
+            }
+        }
+    }
+
+    private fun keep(session: EditSession, text: String, state: EditState, baseTag: String? = session.baseTag) =
+        app.edits.put(session.note.relativePath, session.itemId, baseTag, text, session.crlf, state)
+
+    /**
+     * Leaves the editor: the text is kept as an edit to be sent and the note reads as edited at once. The same text
+     * as before is no edit at all. Called by "done", by Back, and whenever the app moves to another note or screen.
+     */
+    override fun finishEdit() {
+        val session = _state.value.edit ?: return
+        draftJob?.cancel()
+        val text = session.field.text.toString()
+        _state.update { it.copy(edit = null) }
+        viewModelScope.launch {
+            val send = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (text == session.original) {
+                        app.edits.find(session.itemId)?.let(app.edits::remove)
+                        return@runCatching false
+                    }
+                    // The copy may hold the very text this edit began with under a newer tag (the earlier edit of
+                    // this note was sent meanwhile): then that version is the base.
+                    val now = app.mirror.read(session.note)?.let { NoteContent.forEditing(it).text }
+                    val base = if (now == session.started) app.mirror.version(session.note)?.contentTag ?: session.baseTag else session.baseTag
+                    keep(session, text, EditState.READY, base)
+                    true
+                }.getOrDefault(false)
+            }
+            if (send) DeliveryWorker.schedule(app)
+            loadNotes()
+            _state.value.open?.takeIf { it.note.path == session.note }?.let { load(it.note) }
         }
     }
 
@@ -409,6 +552,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
 
     // The notes folder.
     override fun chooseFolder() {
+        finishEdit()
         _state.update { it.copy(screen = Screen.FOLDER) }
         browse(app.vault.substringBeforeLast('/', ""))
     }
@@ -430,6 +574,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
 
     override fun useFolder(path: String) {
         if (path.isEmpty()) return
+        finishEdit()
         viewModelScope.launch {
             syncJob?.cancel()
             app.vault = path
@@ -446,6 +591,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     companion object {
         const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 2.5f
+        private const val DRAFT_DELAY_MS = 1000L
         private val IMAGE = Regex("""!\[([^\]]*)]\(([^)\s]+)[^)]*\)""")
 
         /** When a note was last changed, on this phone's clock. */

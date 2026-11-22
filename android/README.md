@@ -1,6 +1,6 @@
 # WolfMark for Android
 
-A share target and a read-only viewer for the notes WolfMark keeps in OneDrive.
+A share target, a viewer and a careful editor for the notes WolfMark keeps in OneDrive.
 
 - **Share** a link, a selection, a whole text or images from any app → a note `YYYY/MM/DD/Share_HHmm.md` (tag
   `Share`) in your notes folder. On Wi-Fi the app first tries a computer where WolfMark runs with *Settings →
@@ -8,8 +8,13 @@ A share target and a read-only viewer for the notes WolfMark keeps in OneDrive.
   share waits on the phone and is sent later, once.
 - **Read** your notes in a window that looks like the desktop's: the day and the week band coloured by tags, the
   tag tabs at the right edge, the open note with the history under it, the month on its own view. Pinch a note
-  with two fingers to change its text size. A copy is kept on the phone for reading without a connection. The app
-  never changes or deletes a note.
+  with two fingers to change its text size. A copy is kept on the phone for reading without a connection.
+- **Edit** a note: the pencil above it opens the text as plain Markdown, with the line of the caret shown beside
+  undo and *done*. The keyboard comes up over the history – the note keeps the room above it. What you type is
+  kept on the phone as you go; *done* (or Back, or moving on to another note) sends it to OneDrive, later if there
+  is no connection now. An edit is written **only over the version it started from**
+  ([ADR 0018](../docs/adr/0018-android-editing.md)): when the note changed elsewhere meanwhile, nothing is
+  overwritten and the edit waits. Imports from Claude Code are not edited. The app never renames or deletes a note.
 
 <table>
 <tr>

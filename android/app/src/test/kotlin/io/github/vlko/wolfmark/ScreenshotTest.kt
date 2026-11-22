@@ -1,7 +1,10 @@
 package io.github.vlko.wolfmark
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.ui.text.TextRange
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.vlko.wolfmark.core.CalendarModel
+import io.github.vlko.wolfmark.core.EditState
 import io.github.vlko.wolfmark.core.MirrorNote
 import io.github.vlko.wolfmark.core.NotePath
 import io.github.vlko.wolfmark.core.TagColors
@@ -89,7 +92,7 @@ class ScreenshotTest {
         selectedDay = today,
         week = CalendarModel.monday(today),
         month = YearMonth.from(today),
-        open = OpenNote(notes.first(), markdown),
+        open = OpenNote(notes.first(), markdown, editable = true),
         lastSync = java.time.LocalTime.of(22, 48),
         pendingShares = 1,
         devices = listOf(DeviceLine("DESKTOP-VLKO", "192.168.1.20:47821")),
@@ -115,6 +118,28 @@ class ScreenshotTest {
 
     @Test
     fun noteOnly() = shot("note-only", state.copy(theme = "light", fullNote = true, textScale = 1.3f))
+
+    /** The note being typed in: the caret's line, undo and "done" in its bar; an edit waiting below. */
+    private fun editing(theme: String) = state.copy(
+        theme = theme,
+        edit = EditSession(notes.first().path, "id1", "c:1", false, markdown, markdown, TextFieldState(markdown, TextRange(markdown.indexOf("## Done") + 3))),
+        pendingEdits = 1,
+    )
+
+    @Test
+    fun editLight() = shot("edit-light", editing("light"))
+
+    @Test
+    fun editDark() = shot("edit-dark", editing("dark"))
+
+    @Test
+    fun editNoteOnly() = shot("edit-note-only", editing("light").copy(fullNote = true))
+
+    @Test
+    fun aDraftAndAConflictShowInTheBar() {
+        shot("draft-waiting", state.copy(theme = "light", open = state.open!!.copy(pending = EditState.DRAFT)))
+        shot("edit-conflict", state.copy(theme = "light", open = state.open.copy(pending = EditState.CONFLICT), editConflicts = 1))
+    }
 
     @Test
     fun settings() = shot("settings", state.copy(theme = "light", screen = Screen.SETTINGS))

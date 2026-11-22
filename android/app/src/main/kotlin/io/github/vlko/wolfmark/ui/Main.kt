@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -49,6 +51,7 @@ import androidx.core.view.WindowCompat
 import io.github.vlko.wolfmark.Actions
 import io.github.vlko.wolfmark.CalendarView
 import io.github.vlko.wolfmark.FolderPicker
+import io.github.vlko.wolfmark.OpenNote
 import io.github.vlko.wolfmark.R
 import io.github.vlko.wolfmark.Screen
 import io.github.vlko.wolfmark.UiState
@@ -93,16 +96,19 @@ fun WolfMarkTheme(theme: String, content: @Composable () -> Unit) {
 fun WolfMarkScreen(state: UiState, a: Actions) {
     WolfMarkTheme(state.theme) {
         val p = LocalPalette.current
-        BackHandler(enabled = state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
+        BackHandler(enabled = state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
             when {
+                // Back out of the editor keeps what was typed, like "done".
+                state.edit != null -> a.finishEdit()
                 state.screen == Screen.SETTINGS -> a.closeSettings()
                 state.screen == Screen.FOLDER -> a.cancelFolder()
                 state.fullNote -> a.setFullNote(false)
                 else -> a.setView(CalendarView.WEEK)
             }
         }
-        // One flat surface, as on the desktop: no cards, no shadows.
-        Box(Modifier.fillMaxSize().background(p.window).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        // One flat surface, as on the desktop: no cards, no shadows. The keyboard is left out of the insets: it
+        // comes up over the history and the note keeps its place (the editor asks how much of it is covered).
+        Box(Modifier.fillMaxSize().background(p.window).windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
             when (state.screen) {
                 Screen.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = p.accent) }
                 Screen.SIGN_IN -> SignIn(state, a)
@@ -142,7 +148,7 @@ private fun Notes(state: UiState, a: Actions) {
                 when {
                     state.fullNote && open != null -> {
                         NoteBar(open, state, a)
-                        NoteView(open, state.textScale, a::setTextScale, Modifier.weight(1f))
+                        NoteBody(open, state, a, Modifier.weight(1f))
                     }
                     state.view == CalendarView.MONTH -> {
                         CalendarHeader(state, a, Modifier.padding(bottom = 8.dp))
@@ -175,10 +181,13 @@ private fun NoteAndHistory(state: UiState, a: Actions, modifier: Modifier = Modi
         val height = maxHeight
         val total = with(LocalDensity.current) { height.toPx() }
         val split = rememberUpdatedState(state.split)
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.height(height * state.split)) {
+        // While typing the note takes everything above the keyboard: the keys lie over the history, not the text.
+        val covered = keyboardCover()
+        val noteHeight = if (state.edit != null && covered.height > 0.dp) (height - covered.height).coerceAtLeast(96.dp) else height * state.split
+        Column(Modifier.fillMaxSize().then(covered.modifier)) {
+            Column(Modifier.height(noteHeight)) {
                 NoteBar(open, state, a, Modifier.padding(top = 2.dp))
-                NoteView(open, state.textScale, a::setTextScale, Modifier.weight(1f))
+                NoteBody(open, state, a, Modifier.weight(1f))
             }
             Box(
                 Modifier.fillMaxWidth().height(16.dp).draggable(
@@ -193,6 +202,17 @@ private fun NoteAndHistory(state: UiState, a: Actions, modifier: Modifier = Modi
             }
             History(state, a, Modifier.weight(1f))
         }
+    }
+}
+
+/** The open note: to read, or – after the pencil – to type in. */
+@Composable
+private fun NoteBody(open: OpenNote, state: UiState, a: Actions, modifier: Modifier = Modifier) {
+    val edit = state.edit
+    if (edit != null) {
+        NoteEditor(edit, state.textScale, modifier)
+    } else {
+        NoteView(open, state.textScale, a::setTextScale, modifier)
     }
 }
 
@@ -218,8 +238,15 @@ private fun StatusBar(state: UiState, a: Actions) {
                     11.5f, p.accent, Modifier.clickable(onClick = a::sendPending),
                 )
             }
+            if (state.pendingEdits > 0) {
+                Caps(
+                    " · " + pluralStringResource(R.plurals.pending_edits, state.pendingEdits, state.pendingEdits),
+                    11.5f, p.accent, Modifier.clickable(onClick = a::sendPending),
+                )
+            }
             Spacer(Modifier.weight(1f))
-            state.error?.let { Caps(it, 11.5f, p.error, Modifier.weight(3f, fill = false).padding(start = 8.dp)) }
+            val problem = state.error ?: if (state.editConflicts > 0) pluralStringResource(R.plurals.edit_conflicts, state.editConflicts, state.editConflicts) else null
+            problem?.let { Caps(it, 11.5f, p.error, Modifier.weight(3f, fill = false).padding(start = 8.dp)) }
         }
     }
 }

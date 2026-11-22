@@ -69,7 +69,7 @@ notebook unless I ask.
 | **Trash** | Deleted notes go to a trash folder next to the notes on every system; Settings → *Trash* lists them, restores them to where they were, and empties it |
 | **Quick note** | A small window for a new note of today without the main window: a global shortcut on Windows, `--quick-note` for a shortcut of the system elsewhere |
 | **Links** | `wolfmark://today`, `day/…`, `note/…`, `new`, `search?q=…` open the app where you point them; New note / Today / Search in the taskbar jump list, the Dock menu and Linux launcher actions |
-| **Android companion** | Share a link, a text or pictures from the phone into a note tagged `Share`, and read your notes there – read-only, for notes kept in OneDrive ([below](#android-share-to-your-notes-and-read-them)) |
+| **Android companion** | Share a link, a text or pictures from the phone into a note tagged `Share`, and read and edit your notes there, for notes kept in OneDrive ([below](#android-share-to-your-notes-and-read-them)) |
 | **Claude Code sync** | Human prompts from `~/.claude/projects` become notes, per session and day, secrets redacted |
 | **Markdown files anywhere** | WolfMark can open every `.md` file: notes switch the main window, other files open in their own window with *Save*, a status bar and *Copy to my notes* |
 | **Full view** | `F11` (macOS `Ctrl+Cmd+F`): only the formatting buttons and the note |
@@ -423,8 +423,10 @@ There is a small Android app in the [`android/`](android/README.md) folder. It d
 
 Two things to know before you try it:
 
-- **It is read-only.** The app adds new `Share` notes and nothing else: it never edits, renames or deletes a note.
-  Writing and organising stay on the computer.
+- **Editing is careful.** The pencil above a note opens it as plain Markdown; *done* saves it to OneDrive, also
+  later when the phone is offline now. An edit is written only over the version it started from – if the note
+  changed elsewhere in the meantime nothing is overwritten and the edit waits on the phone. The app never renames
+  or deletes a note; organising stays on the computer.
 - **It needs your notes in OneDrive.** The phone signs in to your Microsoft account and reads the notes folder
   there, so it works only when the desktop app keeps its notes in OneDrive (the default on Windows). Notes in
   another folder, in portable mode or in a different cloud are out of its reach.

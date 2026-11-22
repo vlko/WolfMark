@@ -568,8 +568,17 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   a `LineDiff` (riadkový rozdiel so zbalením nezmenených úsekov). *AK:* ten istý príkaz nad tým istým textom dá
   na telefóne rovnaký text aj výber ako na desktope. *Stav:* oba testy prechádzajú; v aplikácii sa zatiaľ
   nepoužíva (M12-14, M12-16).
-- ⬜ **M12-13 – Režim úprav.** Tlačidlo v lište poznámky, editor, klávesnica cez históriu (poznámka sa nezmenšuje),
-  číslo riadka „R 3/12“, koncept sa ukladá priebežne, „Hotovo“ odošle; čakajúce úpravy v stavovom riadku.
+- 🟨 **M12-13 – Režim úprav.** Ceruzka v lište poznámky otvorí editor (`NoteEditor`, textové pole so stavom
+  `TextFieldState` – má vlastné späť); v lište číslo riadka kurzora „R 3/12“, späť a „hotovo“. Klávesnica je
+  vyňatá z okrajov okna: prekryje históriu a poznámka pri písaní zaberie celý priestor nad ňou (`keyboardCover`).
+  Rozpísaný text sa ukladá ako koncept sekundu po poslednom znaku a pri odchode aplikácie do pozadia; „hotovo“,
+  Späť alebo prechod inam z neho spraví úpravu na odoslanie a poznámka sa hneď číta upravená. Rovnaký text ako
+  predtým sa neposiela. Obnovenie zoznamu počas písania editor nezatvorí. Koncept je vidno na farbe ceruzky,
+  konflikt na výstražnej ikone; stavový riadok počíta čakajúce úpravy a konflikty. Importy z Claude Code sa
+  neupravujú. *AK:* úprava z telefónu sa objaví na počítači; klávesnica nezmenší poznámku; po zabití aplikácie
+  je rozpísaný text späť. *Stav:* zostavenie, lint, snímky Roborazzi (úpravy svetlá/tmavá, len poznámka, koncept,
+  konflikt). View model bez unit testov (potrebuje aplikáciu s MSAL). **Otvorené – na telefóne:** klávesnica
+  a výška poznámky, skutočný zápis do OneDrive (`If-Match`), správanie pri zmene tej istej poznámky na počítači.
 - ⬜ **M12-16 – Zvýrazňovanie Markdownu a prepínač RAW | FORMÁT.** Port `MarkdownLineLexer` so spoločnými vektormi
   `testdata/markdown-lexer.json`, zvýraznenie v editore ako desktopový RAW; FORMÁT = náhľad rozpísaného textu.
 - ⬜ **M12-14 – Menu pri označení textu.** Tučné, kurzíva, prečiarknuté, kód, odkaz, nadpis 1–3, zoznam, úloha, citát.
