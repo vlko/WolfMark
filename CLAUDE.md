@@ -47,11 +47,14 @@ typovo skontroluje aj WinUI projekty (PRI/manifest kroky sú mimo Windows vypnut
 - Po zmene overiť: testy, `dotnet build WolfMark.sln`, `tools/smoke-linux.sh` nad buildom Desktopu; Windows smoke
   (`tools/smoke-windows.ps1`) beží na Windows a v CI.
 
-## Android (`android/`, ADR 0017)
+## Android (`android/`, ADR 0017, 0018)
 - Kotlin + Compose; logika bez Androidu patrí do modulu `core` (čistá JVM, unit testy), v `app` ostáva UI, MSAL a WorkManager.
 - Pravidlá názvov súborov a protokol zdieľania existujú dvakrát (C# a Kotlin). Držia ich pri sebe `testdata/*.json`:
   zmena pravidla = zmena oboch implementácií aj vektorov v tej istej zmene.
-- Aplikácia poznámky len číta a pridáva nové (`Share_HHmm.md`, obrázky do `assets`); nikdy neprepisuje ani nemaže.
+- Aplikácia poznámky číta, pridáva nové (`Share_HHmm.md`, obrázky do `assets`) a upravuje existujúce (ADR 0018).
+  Existujúcu poznámku prepíše **len cez verziu, z ktorej úprava vyšla** (`GraphClient.replace` s `cTag`); pri zmene
+  inde nič nezapíše a rozhodne používateľ. Nové súbory len s `conflictBehavior=fail`. Nikdy nemaže ani nepremenúva.
+- Rozpísaný text patrí do `EditStore`, nie do kópie poznámok (`NoteMirror` je obraz OneDrive a prepisuje sa).
 
 ## Pri neistote
 - Ak sa API Windows App SDK / .NET 11 líši od tvojich predpokladov, over v dokumentácii (odkazy v `SPEC.md` §10) – špecifikácia vznikla počas RC verzií .NET 11 (GA 11.0.100 je od 10. 11. 2026).

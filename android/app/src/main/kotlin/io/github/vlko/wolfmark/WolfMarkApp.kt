@@ -3,6 +3,8 @@ package io.github.vlko.wolfmark
 import android.app.Application
 import android.content.Context
 import androidx.core.content.edit
+import io.github.vlko.wolfmark.core.EditDelivery
+import io.github.vlko.wolfmark.core.EditStore
 import io.github.vlko.wolfmark.core.GraphClient
 import io.github.vlko.wolfmark.core.NoteMirror
 import io.github.vlko.wolfmark.core.ShareDelivery
@@ -20,6 +22,11 @@ class WolfMarkApp : Application() {
     val mirror by lazy { NoteMirror(File(cacheDir, "mirror")) }
 
     val delivery by lazy { ShareDelivery(queue, devices::load, ::graphOrNull, { vault }) }
+
+    /** Edits of notes made on the phone, kept until OneDrive has them – in files, not in the cache: they are not copies. */
+    val edits by lazy { EditStore(File(filesDir, "edits")) }
+
+    val editDelivery by lazy { EditDelivery(edits, mirror, ::graphOrNull, { vault }) }
 
     private val preferences by lazy { getSharedPreferences("settings", Context.MODE_PRIVATE) }
 

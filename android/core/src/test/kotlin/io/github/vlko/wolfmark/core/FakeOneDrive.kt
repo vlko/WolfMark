@@ -9,7 +9,8 @@ import java.net.URLDecoder
 
 /**
  * The slice of Microsoft Graph the app uses, in memory: upload by path (refusing taken names), folders, listing,
- * download behind a redirect, and the change feed. [autoCreateFolders] = false behaves like a service that wants
+ * download behind a redirect, the change feed, and a new version of a file by its id through an upload session
+ * opened with `If-Match`. [autoCreateFolders] = false behaves like a service that wants
  * the folders made first.
  */
 class FakeOneDrive(private val autoCreateFolders: Boolean = true) : AutoCloseable {
@@ -23,6 +24,19 @@ class FakeOneDrive(private val autoCreateFolders: Boolean = true) : AutoCloseabl
     var failWith: Int? = null
     var expireDelta = false
     var pageSize = 100
+
+    /** A service that does not look at `If-Match` when a session is opened. */
+    var ignoreIfMatch = false
+
+    /** A service that answers 412 to every `If-Match`, whatever the tag. */
+    var refuseIfMatch = false
+
+    /** The answer to an upload carries no content tag (the client must ask for the item). */
+    var tagInUploadAnswer = true
+
+    /** Run once when a session is about to be opened – the desktop changing the file at the worst moment. */
+    var beforeSession: (() -> Unit)? = null
+    private val sessions = HashMap<String, String>() // session → item id
 
     val url: String get() = "http://127.0.0.1:${server.address.port}/v1.0"
     fun client(): GraphClient = GraphClient({ "token" }, url)
@@ -76,6 +90,14 @@ class FakeOneDrive(private val autoCreateFolders: Boolean = true) : AutoCloseabl
     fun text(path: String): String? = nodes[path.lowercase()]?.takeIf { !it.folder }?.data?.toString(Charsets.UTF_8)
 
     @Synchronized
+    fun id(path: String): String? = nodes[path.lowercase()]?.id
+
+    @Synchronized
+    fun tag(path: String): String? = nodes[path.lowercase()]?.let(::tag)
+
+    private fun tag(n: Node) = "c:${n.id}:${n.version}"
+
+    @Synchronized
     fun files(): List<String> = nodes.values.filter { !it.folder }.map { it.path }.sorted()
 
     private fun add(node: Node) {
@@ -102,10 +124,45 @@ class FakeOneDrive(private val autoCreateFolders: Boolean = true) : AutoCloseabl
             val node = nodes[decode(raw.removePrefix("/raw/")).lowercase()] ?: return respond(x, 404, "")
             return respond(x, 200, node.data)
         }
+        if (raw.startsWith("/upload/")) {
+            // The pre-signed address of an upload session: reached without our token, the whole file in one piece.
+            if (x.requestHeaders.containsKey("Authorization")) return respond(x, 400, "token leaked")
+            val id = sessions.remove(raw.removePrefix("/upload/")) ?: return respond(x, 404, "")
+            val node = nodes.values.firstOrNull { it.id == id } ?: return respond(x, 404, "")
+            val data = x.requestBody.readBytes()
+            if (x.requestHeaders.getFirst("Content-Range") != "bytes 0-${data.size - 1}/${data.size}") return respond(x, 400, "range")
+            node.data = data
+            node.version++
+            changes += node to false
+            return respond(x, 200, (if (tagInUploadAnswer) json(node, false) else JSONObject().put("id", node.id)).toString())
+        }
         if (x.requestHeaders.getFirst("Authorization") != "Bearer token") return respond(x, 401, "")
         failWith?.let { return respond(x, it, "") }
 
         val rest = raw.removePrefix("/v1.0/me/drive/")
+        if (rest.startsWith("items/")) {
+            val id = decode(rest.removePrefix("items/").substringBefore('/'))
+            val action = rest.removePrefix("items/").substringAfter('/', "")
+            if (action == "createUploadSession") {
+                beforeSession?.also { beforeSession = null }?.invoke()
+            }
+            val node = nodes.values.firstOrNull { it.id == id } ?: return respond(x, 404, "")
+            return when (action) {
+                "" -> respond(x, 200, json(node, false).toString())
+                "content" -> {
+                    x.responseHeaders.add("Location", "http://127.0.0.1:${server.address.port}/raw/${GraphClient.encodePath(node.path)}")
+                    respond(x, 302, "")
+                }
+                "createUploadSession" -> {
+                    val wanted = x.requestHeaders.getFirst("If-Match") ?: return respond(x, 400, "would replace unseen")
+                    if (refuseIfMatch || (!ignoreIfMatch && wanted != tag(node))) return respond(x, 412, "")
+                    val session = "s${nextId++}"
+                    sessions[session] = node.id
+                    respond(x, 200, JSONObject().put("uploadUrl", "http://127.0.0.1:${server.address.port}/upload/$session").toString())
+                }
+                else -> respond(x, 400, "unsupported $action")
+            }
+        }
         if (rest == "root/children") return children(x, "")
         if (!rest.startsWith("root:/")) return respond(x, 400, "unsupported $raw")
         val path = decode(rest.removePrefix("root:/").substringBeforeLast(":/"))
@@ -183,7 +240,7 @@ class FakeOneDrive(private val autoCreateFolders: Boolean = true) : AutoCloseabl
         val parent = n.path.substringBeforeLast('/', "")
         o.put("name", n.path.substringAfterLast('/'))
         o.put("parentReference", JSONObject().put("path", "/drive/root:" + if (parent.isEmpty()) "" else "/" + GraphClient.encodePath(parent)))
-        o.put("size", n.data.size).put("lastModifiedDateTime", "2026-11-17T13:00:00Z").put("cTag", "c:${n.id}:${n.version}")
+        o.put("size", n.data.size).put("lastModifiedDateTime", "2026-11-17T13:00:00Z").put("cTag", tag(n))
         o.put(if (n.folder) "folder" else "file", JSONObject())
         return o
     }

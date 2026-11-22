@@ -1,0 +1,49 @@
+# ADR 0018 – Úprava poznámok v telefóne: zápis len cez verziu, z ktorej úprava vyšla
+
+- Stav: prijaté (2026-11-22, rozhodnutie autora)
+- Backlog: M12-11 až M12-16
+- Mení: pravidlo z ADR 0017 a `CLAUDE.md` „aplikácia poznámky len číta a pridáva nové“
+
+## Kontext
+Android aplikácia poznámky doteraz len čítala (kópia z OneDrive cez Microsoft Graph) a pridávala nové zdieľaním
+(ADR 0017). Autor chce poznámku v telefóne aj upraviť, aj bez pripojenia. Tú istú poznámku môže medzitým zmeniť
+počítač; desktop takú situáciu rieši podmieneným uložením podľa hashu obsahu (ADR 0014). Telefón na súbor nevidí –
+má len Graph – a jeho kópia môže byť hodiny stará.
+
+## Rozhodnutie
+- **Telefón prepíše poznámku len cez verziu, z ktorej úprava vyšla.** Kópia v telefóne si ku každej poznámke
+  pamätá `cTag` (značka obsahu v OneDrive). Zápis (`GraphClient.replace`) najprv porovná aktuálny `cTag` položky
+  a potom otvorí nahrávaciu reláciu (`createUploadSession`) s hlavičkou `If-Match: <cTag>` – pri zmene inde
+  odpovie Graph 412 a nič sa nezapíše. Relácia preto, že pre ňu je podmienka v dokumentácii Graphu; jednoduché
+  nahratie (`PUT …/content`) ju zdokumentovanú nemá. Poznámka sa adresuje svojím **id**, nie cestou: zmena tagu na
+  počítači je premenovanie a úprava z telefónu má prísť do tej istej poznámky.
+- **Rozpísaný text nikdy neleží v kópii poznámok.** Kópia (`NoteMirror`) je obraz OneDrive a zoznam zmien ju
+  prepisuje. Úpravy sú v `EditStore` (jedna na poznámku, v súboroch aplikácie, nie v cache): `DRAFT` počas písania,
+  `READY` po dokončení, `CONFLICT` pri zmene inde. Bez pripojenia úprava čaká a pošle ju `DeliveryWorker` – tá istá
+  úloha, čo doručuje zdieľania.
+- **Konflikt rozhoduje používateľ nad rozdielom.** Keď je v OneDrive iná verzia, telefón si ju stiahne k úprave
+  a ukáže rozdiel. Voľby: *ponechať moju* (zápis cez verziu, ktorú používateľ práve videl – ak sa zmenila znova,
+  konflikt sa ukáže znova), *vziať novšiu* (úprava sa zahodí), *uložiť moju ako novú* (nová poznámka toho istého
+  dňa a tagu, meno ako pri druhej poznámke tej istej minúty – sekundy, potom `-2`, `-3`). Rovnaký text na oboch
+  stranách konflikt nie je.
+- **Poznámka zmazaná inde** je konflikt bez druhej verzie; „ponechať moju“ ju vytvorí znova pod pôvodným menom.
+- **Telefón naďalej nič nemaže ani nepremenúva** a nové súbory vytvára len s `conflictBehavior=fail`.
+- **Text ako na desktope:** v editore `\n`, pri zápise konce riadkov, aké mal súbor; UTF-8 bez BOM. Prázdny text sa
+  zapíše ako jeden koniec riadka (reláciou sa prázdny súbor nahrať nedá). Importy z Claude Code (tag `ClaudeCode`
+  alebo `source: claudecode`) sa neupravujú – prepisuje ich synchronizácia.
+
+## Dôsledky
+- Kontrola a zápis nie sú jedna atomická operácia (ako pri ADR 0014): medzi otvorením relácie a nahratím bajtov je
+  okno v milisekundách. Stratu vtedy kryje história verzií OneDrive.
+- Formát hodnoty `If-Match` a to, či osobný OneDrive podmienku pri relácii naozaj vynúti, sa dá overiť len na
+  zariadení. Kód preto nespolieha len na hlavičku (predchádzajúce porovnanie `cTag`) a odmietnutie značky pri
+  nezmenenom súbore hlási ako chybu, nie ako konflikt.
+- Zápis stojí tri až štyri požiadavky (položka, relácia, bajty, prípadne položka znova) namiesto jednej.
+- Počítač, ktorý má poznámku otvorenú, zmenu z telefónu načíta; ak sa v nej práve píše, opýta sa (ADR 0014).
+
+## Zamietnuté alternatívy
+- **`PUT …/content` s `If-Match`:** jedna požiadavka, ale podmienka pri tomto volaní nie je v dokumentácii Graphu.
+- **Vždy uložiť ako novú poznámku:** žiadny konflikt, ale z každej úpravy na cestách vznikne duplikát.
+- **Zlučovanie po riadkoch (three-way merge):** potrebuje spoločného predka a pri poznámkach by tiché zlúčenie
+  mohlo vyrobiť text, ktorý nikto nenapísal. Rozdiel a rozhodnutie človeka stačí.
+- **Úpravy priamo v kópii poznámok:** zoznam zmien kópiu prepisuje a vyprázdnenie cache by úpravu zmazalo.

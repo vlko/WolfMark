@@ -1,0 +1,316 @@
+package io.github.vlko.wolfmark.core
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/** Edits made on the phone reach OneDrive only over the version they started from (ADR 0018). */
+class EditDeliveryTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+    private val drive = FakeOneDrive()
+    private var online = true
+    private val note = "2026/11/17/praca_0927.md"
+    private val remote = "WolfMark/$note"
+
+    private val mirror by lazy { NoteMirror(File(temp.root, "mirror")) }
+    private val store by lazy { EditStore(File(temp.root, "edits")) }
+    private val delivery by lazy {
+        // 12:00:27 – the seconds a second note of the same minute gets.
+        EditDelivery(store, mirror, { if (online) drive.client() else null }, { "WolfMark" }, { 1_795_089_627_000 })
+    }
+
+    @After
+    fun close() = drive.close()
+
+    private fun seed(text: String = "# Porada\n\n- [ ] zavolať\n") {
+        drive.put(remote, text)
+        mirror.sync(drive.client(), "WolfMark")
+    }
+
+    /** What the editor does: the text of the copy, changed, marked as finished. */
+    private fun edit(state: EditState = EditState.READY, change: (String) -> String): PendingEdit {
+        val path = NotePath.parse(note)!!
+        val version = mirror.version(path)!!
+        val editable = NoteContent.forEditing(mirror.read(path)!!)
+        return store.put(note, version.itemId, version.contentTag, change(editable.text), editable.crlf, state)
+    }
+
+    @Test
+    fun anEditOfTheVersionOneDriveHasIsWrittenAndTheCopyShowsIt() {
+        seed()
+        val pending = edit { it.replace("[ ]", "[x]") }
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(pending))
+
+        assertEquals("# Porada\n\n- [x] zavolať\n", drive.text(remote))
+        assertTrue(store.all().isEmpty())
+        val path = NotePath.parse(note)!!
+        assertEquals("# Porada\n\n- [x] zavolať\n", mirror.read(path))
+        assertEquals(drive.tag(remote), mirror.version(path)!!.contentTag)
+        assertEquals(1, mirror.notes().single().doneTasks)
+        // The change feed reports the phone's own write: nothing is downloaded for it.
+        drive.requests.clear()
+        mirror.sync(drive.client(), "WolfMark")
+        assertTrue(drive.requests.none { "/raw/" in it })
+        // The token went to Graph only, the bytes to the session's address.
+        assertEquals(listOf("WolfMark/2026/11/17/praca_0927.md"), drive.files())
+    }
+
+    @Test
+    fun aNoteChangedElsewhereIsNotOverwrittenAndBothTextsAreKept() {
+        seed()
+        val pending = edit { "$it\nz telefónu\n" }
+        drive.put(remote, "# Porada\n\nz počítača\n")
+
+        assertEquals(EditDelivery.Outcome.CONFLICT, delivery.deliver(pending))
+
+        assertEquals("# Porada\n\nz počítača\n", drive.text(remote))
+        val conflict = store.all().single()
+        assertEquals(EditState.CONFLICT, conflict.state)
+        assertEquals("# Porada\n\n- [ ] zavolať\n\nz telefónu\n", conflict.text)
+        assertEquals("# Porada\n\nz počítača\n", conflict.remoteText)
+        assertEquals(drive.tag(remote), conflict.remoteTag)
+        assertFalse(conflict.remoteMissing)
+        // A conflict is not sent again on its own.
+        assertEquals(EditDelivery.Outcome.CONFLICT, delivery.deliver(conflict))
+        assertEquals("# Porada\n\nz počítača\n", drive.text(remote))
+    }
+
+    @Test
+    fun aChangeBetweenTheCheckAndTheWriteIsCaughtByOneDrive() {
+        seed()
+        val pending = edit { "$it\nz telefónu\n" }
+        drive.beforeSession = { drive.put(remote, "v poslednej chvíli") }
+
+        assertEquals(EditDelivery.Outcome.CONFLICT, delivery.deliver(pending))
+
+        assertEquals("v poslednej chvíli", drive.text(remote))
+        assertEquals("v poslednej chvíli", store.all().single().remoteText)
+    }
+
+    @Test
+    fun aServiceThatIgnoresThePreconditionStillDoesNotLoseTheOtherVersion() {
+        seed()
+        drive.ignoreIfMatch = true
+        val pending = edit { "z telefónu" }
+        drive.put(remote, "z počítača")
+
+        assertEquals(EditDelivery.Outcome.CONFLICT, delivery.deliver(pending))
+
+        assertEquals("z počítača", drive.text(remote))
+    }
+
+    @Test
+    fun aServiceThatRefusesEveryTagIsAnErrorNotAConflict() {
+        seed()
+        drive.refuseIfMatch = true
+        val pending = edit { "z telefónu" }
+
+        assertEquals(EditDelivery.Outcome.RETRY_LATER, delivery.deliver(pending))
+
+        assertNotNull(delivery.lastError)
+        assertEquals(EditState.READY, store.all().single().state)
+        assertEquals("# Porada\n\n- [ ] zavolať\n", drive.text(remote))
+    }
+
+    @Test
+    fun theSameTextOnBothSidesIsNoConflict() {
+        seed()
+        val pending = edit { it.replace("[ ]", "[x]") }
+        drive.put(remote, "# Porada\r\n\r\n- [x] zavolať\r\n") // the same change made on the desktop, other line ends
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(pending))
+
+        assertTrue(store.all().isEmpty())
+        assertEquals("# Porada\r\n\r\n- [x] zavolať\r\n", drive.text(remote))
+        assertEquals(drive.tag(remote), mirror.version(NotePath.parse(note)!!)!!.contentTag)
+    }
+
+    @Test
+    fun offlineTheEditWaitsAndIsWrittenOnceLater() {
+        seed()
+        val pending = edit { "$it\nv lietadle\n" }
+        online = false
+
+        assertEquals(EditDelivery.Outcome.RETRY_LATER, delivery.deliver(pending))
+        assertEquals(EditState.READY, store.all().single().state)
+        drive.failWith = 503
+        online = true
+        assertEquals(EditDelivery.Outcome.RETRY_LATER, delivery.deliver(store.all().single()))
+        assertNotNull(delivery.lastError)
+
+        drive.failWith = null
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(store.all().single()))
+        assertNull(delivery.lastError)
+        assertEquals("# Porada\n\n- [ ] zavolať\n\nv lietadle\n", drive.text(remote))
+        assertTrue(store.all().isEmpty())
+    }
+
+    @Test
+    fun aDraftIsNeverSent() {
+        seed()
+        val draft = edit(EditState.DRAFT) { "rozpísané" }
+
+        assertEquals(EditDelivery.Outcome.RETRY_LATER, delivery.deliver(draft))
+
+        assertEquals("# Porada\n\n- [ ] zavolať\n", drive.text(remote))
+        assertEquals(EditState.DRAFT, store.all().single().state)
+    }
+
+    @Test
+    fun lineEndsOfTheFileAreKeptAndAByteOrderMarkIsDropped() {
+        drive.put(remote, byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "prvý\r\ndruhý\r\n".toByteArray())
+        mirror.sync(drive.client(), "WolfMark")
+        val pending = edit {
+            assertEquals("prvý\ndruhý\n", it)
+            it + "tretí\n"
+        }
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(pending))
+
+        assertEquals("prvý\r\ndruhý\r\ntretí\r\n", drive.text(remote))
+    }
+
+    @Test
+    fun keepingMineWritesOverTheVersionThatWasShown() {
+        seed()
+        delivery.deliver(edit { "z telefónu" }.also { drive.put(remote, "z počítača") })
+        val conflict = store.all().single()
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.keepMine(conflict))
+
+        assertEquals("z telefónu", drive.text(remote))
+        assertTrue(store.all().isEmpty())
+        assertEquals("z telefónu", mirror.read(NotePath.parse(note)!!))
+    }
+
+    @Test
+    fun keepingMineDoesNotWriteOverAVersionNobodySaw() {
+        seed()
+        delivery.deliver(edit { "z telefónu" }.also { drive.put(remote, "z počítača") })
+        val conflict = store.all().single()
+        drive.put(remote, "z počítača, znova")
+
+        assertEquals(EditDelivery.Outcome.CONFLICT, delivery.keepMine(conflict))
+
+        assertEquals("z počítača, znova", drive.text(remote))
+        assertEquals("z počítača, znova", store.all().single().remoteText)
+    }
+
+    @Test
+    fun takingTheirsDropsTheEditAndTouchesNothing() {
+        seed()
+        delivery.deliver(edit { "z telefónu" }.also { drive.put(remote, "z počítača") })
+
+        delivery.takeTheirs(store.all().single())
+
+        assertTrue(store.all().isEmpty())
+        assertEquals("z počítača", drive.text(remote))
+    }
+
+    @Test
+    fun keepingBothMakesASecondNoteOfTheSameMoment() {
+        seed()
+        delivery.deliver(edit { "z telefónu" }.also { drive.put(remote, "z počítača") })
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.keepBoth(store.all().single()))
+
+        assertEquals("z počítača", drive.text(remote))
+        assertEquals("z telefónu", drive.text("WolfMark/2026/11/17/praca_092727.md"))
+        assertTrue(store.all().isEmpty())
+        // Taken as well: the number comes next, as on the desktop.
+        delivery.deliver(edit { "ešte raz" }.also { drive.put(remote, "a znova") })
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.keepBoth(store.all().single()))
+        assertEquals("ešte raz", drive.text("WolfMark/2026/11/17/praca_092727-2.md"))
+    }
+
+    @Test
+    fun aNoteDeletedElsewhereIsAConflictAndCanBeWrittenAgain() {
+        seed()
+        val pending = edit { "z telefónu" }
+        drive.delete(remote)
+
+        assertEquals(EditDelivery.Outcome.CONFLICT, delivery.deliver(pending))
+        val conflict = store.all().single()
+        assertTrue(conflict.remoteMissing)
+        assertNull(drive.text(remote))
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.keepMine(conflict))
+        assertEquals("z telefónu", drive.text(remote))
+        assertTrue(store.all().isEmpty())
+    }
+
+    @Test
+    fun aRenamedNoteIsStillTheSameNote() {
+        seed()
+        val pending = edit { "z telefónu" }
+        drive.rename(remote, "WolfMark/2026/11/17/doma_0927.md") // the tag was changed on the desktop
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(pending))
+
+        assertEquals("z telefónu", drive.text("WolfMark/2026/11/17/doma_0927.md"))
+        assertNull(drive.text(remote))
+    }
+
+    @Test
+    fun anEmptiedNoteIsWrittenAsOneEmptyLine() {
+        seed()
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(edit { "" }))
+        assertEquals("\n", drive.text(remote))
+    }
+
+    @Test
+    fun anAnswerWithoutATagIsFollowedByAQuestion() {
+        seed()
+        drive.tagInUploadAnswer = false
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(edit { "z telefónu" }))
+
+        assertEquals(drive.tag(remote), mirror.version(NotePath.parse(note)!!)!!.contentTag)
+    }
+
+    @Test
+    fun onePendingEditPerNoteSurvivesARestart() {
+        seed()
+        val first = edit(EditState.DRAFT) { "prvý pokus" }
+        store.update(first, text = "druhý pokus", state = EditState.READY)
+
+        val again = EditStore(File(temp.root, "edits")).all().single()
+
+        assertEquals("druhý pokus", again.text)
+        assertEquals(EditState.READY, again.state)
+        assertEquals(drive.id(remote), again.itemId)
+        assertEquals(again.text, EditStore(File(temp.root, "edits")).find(again.itemId)?.text)
+        assertNull(store.find("nothing-with-this-id"))
+    }
+
+    @Test
+    fun theChangeFeedDoesNotTouchAPendingEdit() {
+        seed()
+        edit(EditState.DRAFT) { "rozpísané v telefóne" }
+        drive.put(remote, "z počítača")
+
+        mirror.sync(drive.client(), "WolfMark")
+
+        assertEquals("z počítača", mirror.read(NotePath.parse(note)!!))
+        assertEquals("rozpísané v telefóne", store.all().single().text)
+    }
+
+    @Test
+    fun importsFromClaudeCodeAreNotEdited() {
+        val own = NotePath.parse("2026/11/17/praca_0927.md")!!
+        assertFalse(NoteContent.isReadOnly(own, "# Moja\n"))
+        assertFalse(NoteContent.isReadOnly(own, "---\nsource: web\n---\n# Moja\n"))
+        assertTrue(NoteContent.isReadOnly(own, "---\ntitle: x\nsource: ClaudeCode\n---\n# Import\n"))
+        assertFalse(NoteContent.isReadOnly(own, "---\ntitle: x\n---\nsource: claudecode\n"))
+        assertTrue(NoteContent.isReadOnly(NotePath.parse("2026/11/17/claudecode_0927.md")!!, "# Import\n"))
+    }
+}

@@ -29,10 +29,14 @@ data class MirrorNote(
             ?: Instant.ofEpochMilli(modifiedMs).atZone(zone).toLocalTime()
 }
 
+/** The version of a note the copy holds: what an edit made on the phone is based on. */
+class NoteVersion(val itemId: String, val contentTag: String?)
+
 /**
- * A read-only copy of the notes on the phone, kept current through OneDrive's change feed: the first run lists
+ * A copy of the notes on the phone as they are in OneDrive, kept current through OneDrive's change feed: the first run lists
  * everything, later runs only what changed. Notes can then be read without a connection. The copy is only a cache –
- * deleting [root] loses nothing.
+ * deleting [root] loses nothing. Text being edited on the phone is never kept here (`EditStore`): the change feed
+ * overwrites this copy freely.
  */
 class NoteMirror(private val root: File) {
     private class Entry(
@@ -74,9 +78,35 @@ class NoteMirror(private val root: File) {
     /** The text of the notes' `.wolfmark/tags.json` (tag colours chosen on the desktop); null when there is none. */
     fun tagsJson(): String? = runCatching { tagsFile.takeIf { it.isFile }?.readText() }.getOrNull()
 
-    /** The note's text from the copy; null when it is not there. */
+    /** The note's text from the copy, without a byte order mark; null when it is not there. */
     fun read(note: NotePath): String? =
-        resolve(note.relativePath)?.takeIf { it.isFile }?.readText()
+        resolve(note.relativePath)?.takeIf { it.isFile }?.readBytes()?.let(::decode)
+
+    /** Which version of the note the copy holds; null for a note the copy does not have. */
+    @Synchronized
+    fun version(note: NotePath): NoteVersion? =
+        entries.values.firstOrNull { it.path.equals(note.relativePath, ignoreCase = true) }
+            ?.takeIf { resolve(it.path)?.isFile == true }
+            ?.let { NoteVersion(it.id, it.tag) }
+
+    /**
+     * Takes over a version this phone has just written to OneDrive (or found there to be the same as its own): the
+     * copy shows it at once, and the change feed, which reports it again, has nothing to download.
+     */
+    @Synchronized
+    fun adopt(item: DriveItem, bytes: ByteArray, nowMs: Long = System.currentTimeMillis()) {
+        val entry = entries[item.id] ?: return // not a note of this copy (any more): the change feed will tell
+        val target = resolve(entry.path) ?: return
+        writeAtomically(target, bytes)
+        val summary = NoteText.summarize(decode(bytes))
+        entry.tag = item.contentTag
+        entry.modifiedMs = item.modified?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: nowMs
+        entry.title = summary.title.ifEmpty { entry.path.substringAfterLast('/').removeSuffix(".md") }
+        entry.preview = summary.preview
+        entry.openTasks = summary.openTasks
+        entry.doneTasks = summary.doneTasks
+        save()
+    }
 
     /**
      * Brings the copy up to date with [vaultPath] in OneDrive. Notes are downloaded a few at a time, and [notes]

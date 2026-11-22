@@ -14,14 +14,17 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import io.github.vlko.wolfmark.core.EditDelivery
+import io.github.vlko.wolfmark.core.EditState
 import io.github.vlko.wolfmark.core.ShareDelivery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 /**
- * Sends everything in the queue: to a computer on the network or to OneDrive (`ShareDelivery`). Runs as soon as
- * there is a connection and again, with growing pauses, while something is left.
+ * Sends everything that waits on the phone: shares to a computer on the network or to OneDrive (`ShareDelivery`),
+ * and edits of notes to OneDrive (`EditDelivery`). Runs as soon as there is a connection and again, with growing
+ * pauses, while something is left.
  */
 class DeliveryWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
 
@@ -36,6 +39,12 @@ class DeliveryWorker(context: Context, parameters: WorkerParameters) : Coroutine
                 ShareDelivery.Outcome.DELIVERED_TO_ONEDRIVE -> usedOneDrive = true
                 ShareDelivery.Outcome.RETRY_LATER -> left = true
             }
+        }
+
+        // Edits of notes finished on the phone (ADR 0018). A conflict is not a reason to come back: it waits for
+        // the user, and the app shows it.
+        for (edit in app.edits.all().filter { it.state == EditState.READY }) {
+            if (app.editDelivery.deliver(edit) == EditDelivery.Outcome.RETRY_LATER) left = true
         }
 
         // The computers' addresses change (another network, a new key): look again now and then, while online.

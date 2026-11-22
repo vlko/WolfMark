@@ -551,3 +551,20 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   a porovnané so snímkami desktopu. Na telefóne (Android 16) autor potvrdil vzhľad, zoom dvoma prstami a ťahanie deliča
   s pamätaním polohy (2026-11-18). **Otvorené:** tabuľky bez rámika, prepínač „Otvorené úlohy“ a štítky medzi
   týždňami v mesiaci nie sú.
+- 🟨 **M12-11 – Úprava poznámok: bezpečný zápis a fronta úprav (jadro).** ADR 0018. `GraphClient.replace` – nová
+  verzia existujúcej poznámky podľa id, len cez verziu, z ktorej úprava vyšla (porovnanie `cTag`, potom nahrávacia
+  relácia s `If-Match`); `EditStore` (jedna úprava na poznámku: koncept / hotová / konflikt, prežije zabitie
+  aplikácie), `EditDelivery` (zápis, konflikt s oboma textami, tri rozhodnutia: ponechať moju, vziať novšiu, uložiť
+  ako novú), `NoteMirror.version/adopt`, `NoteContent` (konce riadkov, BOM, poznámky len na čítanie),
+  `DeliveryWorker` posiela aj úpravy. *AK:* úprava sa zapíše len vtedy, keď je v OneDrive verzia, z ktorej vyšla;
+  inak sa nič neprepíše a oba texty ostanú v telefóne; offline úprava sa doručí po pripojení, raz.
+  *Stav:* `EditDeliveryTest` (20) proti falošnému OneDrive – aj služba, ktorá podmienku ignoruje, a služba, ktorá
+  ju vždy odmietne. **Otvorené:** skutočný Graph (formát `If-Match`, odpoveď relácie) – overiteľné až s M12-13.
+- ⬜ **M12-12 – Formátovanie ako na desktope (jadro).** Port `MarkdownEditing` do Kotlinu, spoločné vektory
+  `testdata/markdown-editing.json` (xUnit aj JUnit), `LineInfo` (riadok kurzora), `LineDiff` (riadkový rozdiel).
+- ⬜ **M12-13 – Režim úprav.** Tlačidlo v lište poznámky, editor, klávesnica cez históriu (poznámka sa nezmenšuje),
+  číslo riadka „R 3/12“, koncept sa ukladá priebežne, „Hotovo“ odošle; čakajúce úpravy v stavovom riadku.
+- ⬜ **M12-16 – Zvýrazňovanie Markdownu a prepínač RAW | FORMÁT.** Port `MarkdownLineLexer` so spoločnými vektormi
+  `testdata/markdown-lexer.json`, zvýraznenie v editore ako desktopový RAW; FORMÁT = náhľad rozpísaného textu.
+- ⬜ **M12-14 – Menu pri označení textu.** Tučné, kurzíva, prečiarknuté, kód, odkaz, nadpis 1–3, zoznam, úloha, citát.
+- ⬜ **M12-15 – Konflikt s rozdielom.** Riadkový rozdiel „moja / v OneDrive“ a tri rozhodnutia.

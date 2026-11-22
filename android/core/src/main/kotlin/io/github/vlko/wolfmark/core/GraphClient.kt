@@ -25,6 +25,18 @@ data class DriveItem(
     val contentTag: String?,
 )
 
+/** What became of an attempt to write a new version of an existing file ([GraphClient.replace]). */
+sealed interface ReplaceResult {
+    /** Written; [item] is the file as it is now – its content tag is the base of the next change. */
+    class Written(val item: DriveItem) : ReplaceResult
+
+    /** Someone changed the file since the version the caller knew. Nothing was written. */
+    data object Conflict : ReplaceResult
+
+    /** The file is no longer there. Nothing was written. */
+    data object Missing : ReplaceResult
+}
+
 class DeltaPage(val items: List<DriveItem>, val nextLink: String?, val deltaLink: String?)
 
 /**
@@ -40,7 +52,7 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
      * @return false when a file of that name already exists – nothing was written.
      */
     fun upload(path: String, data: ByteArray, contentType: String = "application/octet-stream"): Boolean {
-        val url = "${item(path)}:/content?@microsoft.graph.conflictBehavior=fail"
+        val url = "${byPath(path)}:/content?@microsoft.graph.conflictBehavior=fail"
         var status = put(url, data, contentType)
         if (status == 404) {
             createFolders(path.substringBeforeLast('/', ""))
@@ -52,6 +64,90 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
             else -> throw GraphException(status, "Upload of $path failed ($status).")
         }
     }
+
+    /**
+     * Writes a new version of an existing file, but only over the version the caller read ([ifMatch] is its content
+     * tag): what was changed elsewhere in the meantime is never overwritten unseen.
+     *
+     * The tag is compared first, and the write itself goes through an upload session opened with `If-Match` – the
+     * one call for which Graph documents the precondition (412 when the file changed). The simple upload has none.
+     */
+    fun replace(itemId: String, data: ByteArray, ifMatch: String): ReplaceResult {
+        require(data.isNotEmpty()) { "An upload session cannot carry an empty file." }
+        val current = item(itemId) ?: return ReplaceResult.Missing
+        if (current.contentTag != ifMatch) return ReplaceResult.Conflict
+
+        val uploadUrl = when (val session = createUploadSession(itemId, ifMatch)) {
+            is Session.Open -> session.uploadUrl
+            Session.Missing -> return ReplaceResult.Missing
+            Session.Refused -> {
+                // Changed between the two calls – or the service does not take the tag as a precondition at all.
+                // The second must not look like a conflict on every save: then it is an error to be seen.
+                if (item(itemId)?.contentTag == ifMatch) throw GraphException(412, "OneDrive refused the version tag of an unchanged file.")
+                return ReplaceResult.Conflict
+            }
+        }
+
+        // The session's address is pre-signed: our token must not go there.
+        val c = URI(uploadUrl).toURL().openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "PUT"
+            c.connectTimeout = TIMEOUT_MS
+            c.readTimeout = TIMEOUT_MS
+            c.doOutput = true
+            c.setRequestProperty("Content-Range", "bytes 0-${data.size - 1}/${data.size}")
+            c.setFixedLengthStreamingMode(data.size)
+            c.outputStream.use { it.write(data) }
+            return when (val status = c.responseCode) {
+                200, 201 -> {
+                    val written = runCatching { parseItem(JSONObject(c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8))) }.getOrNull()
+                    // The answer need not carry the tag; without it the next change would have no base.
+                    ReplaceResult.Written(written?.takeIf { it.contentTag != null } ?: item(itemId) ?: throw GraphException(status, "The written file cannot be read back."))
+                }
+                409, 412 -> ReplaceResult.Conflict.also { drain(c) }
+                else -> throw GraphException(status, "Writing the file failed ($status).").also { drain(c) }
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private sealed interface Session {
+        class Open(val uploadUrl: String) : Session
+        data object Refused : Session
+        data object Missing : Session
+    }
+
+    private fun createUploadSession(itemId: String, ifMatch: String): Session {
+        val body = JSONObject().put("item", JSONObject().put("@microsoft.graph.conflictBehavior", "replace")).toString().toByteArray()
+        val c = open("${byId(itemId)}/createUploadSession", "POST")
+        try {
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("If-Match", ifMatch)
+            c.outputStream.use { it.write(body) }
+            return when (val status = c.responseCode) {
+                200, 201 -> {
+                    val url = JSONObject(c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)).optString("uploadUrl")
+                    if (url.isEmpty()) throw GraphException(status, "The upload session has no address.")
+                    Session.Open(url)
+                }
+                404 -> Session.Missing.also { drain(c) }
+                409, 412 -> Session.Refused.also { drain(c) }
+                else -> throw GraphException(status, "Opening the upload failed ($status).").also { drain(c) }
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** The file or folder with this id, wherever it is now (a rename keeps the id); null when it is gone. */
+    fun item(itemId: String): DriveItem? =
+        getJson("${byId(itemId)}?\$select=id,name,parentReference,file,folder,deleted,size,lastModifiedDateTime,cTag")
+            ?.let(::parseItem)?.takeIf { !it.deleted }
+
+    /** The bytes of the file with this id; null when it is gone. */
+    fun downloadItem(itemId: String): ByteArray? = fetch("${byId(itemId)}/content", "the file")
 
     private fun put(url: String, data: ByteArray, contentType: String): Int {
         val c = open(url, "PUT")
@@ -69,7 +165,7 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
     fun createFolders(path: String) {
         var parent = ""
         for (segment in path.split('/').filter { it.isNotEmpty() }) {
-            val url = if (parent.isEmpty()) "$baseUrl/me/drive/root/children" else "${item(parent)}:/children"
+            val url = if (parent.isEmpty()) "$baseUrl/me/drive/root/children" else "${byPath(parent)}:/children"
             val body = JSONObject()
                 .put("name", segment)
                 .put("folder", JSONObject())
@@ -95,7 +191,7 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
     /** What is directly in the folder; null when there is no such folder. An empty [path] is the root. */
     fun children(path: String): List<DriveItem>? {
         val select = "\$select=id,name,parentReference,file,folder,size,lastModifiedDateTime,cTag&\$top=200"
-        var url: String? = if (path.isEmpty()) "$baseUrl/me/drive/root/children?$select" else "${item(path)}:/children?$select"
+        var url: String? = if (path.isEmpty()) "$baseUrl/me/drive/root/children?$select" else "${byPath(path)}:/children?$select"
         val result = ArrayList<DriveItem>()
         while (url != null) {
             val json = getJson(url) ?: return null
@@ -106,8 +202,10 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
     }
 
     /** The file's bytes; null when there is no such file. */
-    fun download(path: String): ByteArray? {
-        val c = open("${item(path)}:/content", "GET")
+    fun download(path: String): ByteArray? = fetch("${byPath(path)}:/content", path)
+
+    private fun fetch(url: String, what: String): ByteArray? {
+        val c = open(url, "GET")
         try {
             // The content lives on another host behind a pre-signed address: our token must not follow there.
             c.instanceFollowRedirects = false
@@ -119,7 +217,7 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
                     plainGet(location)
                 }
                 404 -> null.also { drain(c) }
-                else -> throw GraphException(status, "Download of $path failed ($status).").also { drain(c) }
+                else -> throw GraphException(status, "Download of $what failed ($status).").also { drain(c) }
             }
         } finally {
             c.disconnect()
@@ -144,7 +242,7 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
      */
     fun delta(folder: String, link: String?): DeltaPage {
         val url = link
-            ?: "${item(folder)}:/delta?\$select=id,name,parentReference,file,folder,deleted,size,lastModifiedDateTime,cTag"
+            ?: "${byPath(folder)}:/delta?\$select=id,name,parentReference,file,folder,deleted,size,lastModifiedDateTime,cTag"
         val c = open(url, "GET")
         val json = try {
             when (val status = c.responseCode) {
@@ -191,7 +289,9 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
         runCatching { (c.errorStream ?: c.inputStream)?.use { it.readBytes() } }
     }
 
-    private fun item(path: String): String = "$baseUrl/me/drive/root:/${encodePath(path)}"
+    private fun byPath(path: String): String = "$baseUrl/me/drive/root:/${encodePath(path)}"
+
+    private fun byId(itemId: String): String = "$baseUrl/me/drive/items/${URLEncoder.encode(itemId, "UTF-8").replace("+", "%20")}"
 
     companion object {
         private const val TIMEOUT_MS = 30_000
