@@ -209,10 +209,11 @@ private fun NoteAndHistory(state: UiState, a: Actions, modifier: Modifier = Modi
 @Composable
 private fun NoteBody(open: OpenNote, state: UiState, a: Actions, modifier: Modifier = Modifier) {
     val edit = state.edit
-    if (edit != null) {
-        NoteEditor(edit, state.textScale, modifier)
-    } else {
-        NoteView(open, state.textScale, a::setTextScale, modifier)
+    val preview = state.editPreview
+    when {
+        edit != null && preview != null -> NoteView(open.copy(markdown = preview), state.textScale, a::setTextScale, modifier)
+        edit != null -> NoteEditor(edit, state.textScale, modifier)
+        else -> NoteView(open, state.textScale, a::setTextScale, modifier)
     }
 }
 

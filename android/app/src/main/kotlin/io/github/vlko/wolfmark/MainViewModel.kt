@@ -92,6 +92,11 @@ data class UiState(
     val open: OpenNote? = null,
     /** The open note is being edited. */
     val edit: EditSession? = null,
+    /**
+     * FORMATTED while editing: the typed text rendered as it will read (ready for the reader – no front matter,
+     * images as files); null = RAW, the editor itself.
+     */
+    val editPreview: String? = null,
     /** Edits finished on the phone that OneDrive does not have yet. */
     val pendingEdits: Int = 0,
     /** Edits that met another version in OneDrive and wait for a decision. */
@@ -165,6 +170,7 @@ interface Actions {
     fun open(note: MirrorNote) {}
     fun startEdit() {}
     fun finishEdit() {}
+    fun setEditPreview(formatted: Boolean) {}
     fun chooseFolder() {}
     fun browse(path: String) {}
     fun useFolder(path: String) {}
@@ -504,6 +510,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         }
     }
 
+    /**
+     * RAW | FORMATTED while editing, as on the desktop – only that FORMATTED here is to look at: the typed text as
+     * it will read. The editor, its caret and the draft stay as they are, and nothing is sent.
+     */
+    override fun setEditPreview(formatted: Boolean) {
+        val session = _state.value.edit ?: return
+        if (!formatted) return _state.update { it.copy(editPreview = null) }
+        val text = session.field.text.toString()
+        viewModelScope.launch {
+            val markdown = withContext(Dispatchers.IO) { prepare(session.note, NoteText.body(text)) }
+            _state.update { if (it.edit === session) it.copy(editPreview = markdown) else it }
+        }
+    }
+
     private fun keep(session: EditSession, text: String, state: EditState, baseTag: String? = session.baseTag) =
         app.edits.put(session.note.relativePath, session.itemId, baseTag, text, session.crlf, state)
 
@@ -515,7 +535,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         val session = _state.value.edit ?: return
         draftJob?.cancel()
         val text = session.field.text.toString()
-        _state.update { it.copy(edit = null) }
+        _state.update { it.copy(edit = null, editPreview = null) }
         viewModelScope.launch {
             val send = withContext(Dispatchers.IO) {
                 runCatching {

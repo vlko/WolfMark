@@ -79,6 +79,24 @@ class MarkdownVectorsTest {
         assertTrue(lineCount > 50)
     }
 
+    @Test
+    fun aWholeNoteIsColouredLineByLineWithTheStateCarriedOn() {
+        val text = "---\ntitle: x\n---\n# Nadpis\n\n```\n# kód\n```\n- [x] hotovo **tučné**"
+        val ranges = MarkdownHighlight.ranges(text)
+        fun parts(kind: MarkdownTokenKind) = ranges.filter { it.kind == kind }.map { text.substring(it.start, it.end) }
+
+        assertEquals(listOf("---", "title: x", "---"), parts(MarkdownTokenKind.FRONT_MATTER))
+        assertEquals(listOf("# Nadpis"), parts(MarkdownTokenKind.HEADING1))
+        assertEquals(listOf("```", "```"), parts(MarkdownTokenKind.CODE_FENCE))
+        assertEquals(listOf("# kód"), parts(MarkdownTokenKind.CODE_BLOCK))
+        assertEquals(listOf("[x]"), parts(MarkdownTokenKind.TASK_DONE))
+        assertEquals(listOf(" hotovo **tučné**"), parts(MarkdownTokenKind.TASK_DONE_TEXT))
+        assertEquals(listOf("tučné"), parts(MarkdownTokenKind.STRONG))
+        assertTrue(MarkdownHighlight.ranges("").isEmpty())
+        assertTrue(MarkdownHighlight.ranges("\n\n").isEmpty())
+        assertEquals(listOf("b"), MarkdownHighlight.ranges("a\n*b*").filter { it.kind == MarkdownTokenKind.EMPHASIS }.map { "a\n*b*".substring(it.start, it.end) })
+    }
+
     /** TASK_DONE_TEXT → "TaskDoneText". */
     private fun kindName(kind: Enum<*>) = kind.name.split('_').joinToString("") { it.lowercase().replaceFirstChar(Char::uppercase) }
 

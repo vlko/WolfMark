@@ -90,4 +90,6 @@
         <item quantity="many">%1$d úpravy narazilo na inú verziu</item>
         <item quantity="other">%1$d úprav narazilo na inú verziu</item>
     </plurals>
+    <string name="mode_raw">Raw</string>
+    <string name="mode_formatted">Formát</string>
 </resources>

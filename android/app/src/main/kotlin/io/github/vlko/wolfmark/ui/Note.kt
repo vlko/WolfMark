@@ -2,12 +2,14 @@ package io.github.vlko.wolfmark.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +21,9 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -45,8 +50,10 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -69,10 +76,14 @@ import io.github.vlko.wolfmark.R
 import io.github.vlko.wolfmark.UiState
 import io.github.vlko.wolfmark.core.EditState
 import io.github.vlko.wolfmark.core.LineInfo
+import io.github.vlko.wolfmark.core.MarkdownEditing
+import io.github.vlko.wolfmark.core.MarkdownHighlight
+import io.github.vlko.wolfmark.core.MarkdownTokenKind
 import io.github.vlko.wolfmark.ui.theme.Caps
 import io.github.vlko.wolfmark.ui.theme.Icons
 import io.github.vlko.wolfmark.ui.theme.LeadTime
 import io.github.vlko.wolfmark.ui.theme.LocalPalette
+import io.github.vlko.wolfmark.ui.theme.Palette
 import kotlin.math.roundToInt
 
 /**
@@ -89,20 +100,27 @@ fun NoteBar(open: OpenNote, state: UiState, a: Actions, modifier: Modifier = Mod
     val edited = note.modifiedTime()
     val edit = state.edit
     Row(modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-        LeadTime(created.hour, created.minute, 26f)
-        Spacer(Modifier.width(10.dp))
-        Row(
-            Modifier.weight(1f, fill = false).height(26.dp).clip(RoundedCornerShape(3.dp)).background(p.subtleFill).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(10.dp).background(p.tag(state.colors.of(note.path.tag))))
-            Caps(note.path.tag ?: stringResource(R.string.no_tag), 13f, p.ink, Modifier.padding(start = 7.dp))
+        // While editing the time makes room for the RAW | FORMATTED switch.
+        if (edit == null) {
+            LeadTime(created.hour, created.minute, 26f)
+            Spacer(Modifier.width(10.dp))
         }
-        Spacer(Modifier.weight(1f))
+        // The tag has what the buttons leave: its own width when there is room, shortened when there is not.
+        Box(Modifier.weight(1f).padding(end = 6.dp), contentAlignment = Alignment.CenterStart) {
+            Row(
+                Modifier.height(26.dp).clip(RoundedCornerShape(3.dp)).background(p.subtleFill).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(10.dp).background(p.tag(state.colors.of(note.path.tag))))
+                Caps(note.path.tag ?: stringResource(R.string.no_tag), 13f, p.ink, Modifier.padding(start = 7.dp))
+            }
+        }
         if (edit != null) {
+            val formatted = state.editPreview != null
+            ModeSwitch(formatted, a::setEditPreview, Modifier.padding(end = 8.dp))
             val (line, total) = LineInfo.of(edit.field.text, edit.field.selection.start)
             Caps(stringResource(R.string.line_indicator, line, total), 11.5f, p.inkSecondary, Modifier.padding(end = 4.dp))
-            IconBtn(Icons.Undo, stringResource(R.string.edit_undo), { edit.field.undoState.undo() }, Modifier.size(32.dp), size = 17.dp, enabled = edit.field.undoState.canUndo)
+            IconBtn(Icons.Undo, stringResource(R.string.edit_undo), { edit.field.undoState.undo() }, Modifier.size(32.dp), size = 17.dp, enabled = !formatted && edit.field.undoState.canUndo)
             IconBtn(Icons.Check, stringResource(R.string.edit_done), a::finishEdit, Modifier.size(32.dp), tint = p.accent)
             return@Row
         }
@@ -123,10 +141,28 @@ fun NoteBar(open: OpenNote, state: UiState, a: Actions, modifier: Modifier = Mod
     }
 }
 
+/** RAW | FORMATTED as two joined buttons, the one that is on filled – the desktop's switch (M4-13). */
+@Composable
+private fun ModeSwitch(formatted: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    Row(modifier.height(24.dp).clip(RoundedCornerShape(3.dp))) {
+        for ((label, value) in listOf(R.string.mode_raw to false, R.string.mode_formatted to true)) {
+            val on = formatted == value
+            Box(
+                Modifier.fillMaxHeight().background(if (on) p.ink else p.subtleFill)
+                    .clickable(role = Role.Tab, onClick = { onChange(value) }).padding(horizontal = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Caps(stringResource(label), 11f, if (on) p.window else p.inkSecondary)
+            }
+        }
+    }
+}
+
 /**
- * The note as text to type in (ADR 0018) – plain Markdown, in the size and colours of the note when read. The
- * field scrolls itself and keeps the caret in view; the part of it the keyboard would cover is left empty, so the
- * last line can always be brought above the keys.
+ * The note as text to type in (ADR 0018) – Markdown, coloured as the desktop's editor colours it in RAW mode, in
+ * the size of the note when read. The field scrolls itself and keeps the caret in view; the part of it the
+ * keyboard would cover is left empty, so the last line can always be brought above the keys.
  */
 @Composable
 fun NoteEditor(edit: EditSession, scale: Float, modifier: Modifier = Modifier) {
@@ -134,18 +170,80 @@ fun NoteEditor(edit: EditSession, scale: Float, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     val base = 15f * scale
     val covered = keyboardCover()
+    val highlight = remember(p, base) { MarkdownColours(p, base) }
     Box(modifier.then(covered.modifier).padding(bottom = covered.height)) {
         BasicTextField(
             state = edit.field,
             modifier = Modifier.fillMaxSize().padding(top = 6.dp, end = 8.dp).focusRequester(focus),
             textStyle = TextStyle(fontSize = base.sp, lineHeight = (base * 1.45f).sp, color = p.text),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            inputTransformation = ListContinuation,
+            outputTransformation = highlight,
             cursorBrush = SolidColor(p.accent),
             scrollState = rememberScrollState(),
         )
     }
-    // The pencil was tapped to type: the keyboard comes up with the editor.
-    LaunchedEffect(edit) { focus.requestFocus() }
+    // The editor is on screen to type in – after the pencil, and again when coming back from FORMATTED.
+    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+/** Enter in a list item, a task or a quote continues it; on an empty item it ends the list – as on the desktop. */
+@OptIn(ExperimentalFoundationApi::class) // the list of changes of a text field
+private object ListContinuation : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        if (changes.changeCount != 1) return
+        val typed = changes.getRange(0)
+        val before = changes.getOriginalRange(0)
+        if (before.length != 0 || typed.length != 1 || asCharSequence()[typed.min] != '\n') return
+        val edit = MarkdownEditing.continueList(originalText.toString(), before.min) ?: return
+        revertAllChanges()
+        replace(edit.start, edit.start + edit.length, edit.insert)
+        selection = TextRange(edit.selectionStart, edit.selectionStart + edit.selectionLength)
+    }
+}
+
+/**
+ * Markdown highlighting of the editor: the tokens of the desktop's lexer (`MarkdownHighlight`) drawn in the
+ * note's colours. Only the looks change – the text and the caret positions stay what is typed.
+ */
+private class MarkdownColours(private val p: Palette, private val base: Float) : OutputTransformation {
+    private val mono = FontFamily.Monospace
+
+    private fun heading(times: Float) = SpanStyle(color = p.heading, fontWeight = FontWeight.Bold, fontSize = (base * times).sp)
+
+    private fun style(kind: MarkdownTokenKind): SpanStyle = when (kind) {
+        MarkdownTokenKind.SYNTAX -> SpanStyle(color = p.muted, fontWeight = FontWeight.Normal, fontStyle = FontStyle.Normal)
+        MarkdownTokenKind.HEADING1 -> heading(1.45f)
+        MarkdownTokenKind.HEADING2 -> heading(1.25f)
+        MarkdownTokenKind.HEADING3 -> heading(1.12f)
+        MarkdownTokenKind.HEADING4, MarkdownTokenKind.HEADING5, MarkdownTokenKind.HEADING6 -> heading(1.03f)
+        MarkdownTokenKind.STRONG -> SpanStyle(fontWeight = FontWeight.Bold)
+        MarkdownTokenKind.EMPHASIS -> SpanStyle(fontStyle = FontStyle.Italic)
+        MarkdownTokenKind.STRIKETHROUGH -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+        MarkdownTokenKind.INLINE_CODE -> SpanStyle(color = p.code, fontFamily = mono, background = p.codeBackground)
+        MarkdownTokenKind.LINK_TEXT, MarkdownTokenKind.WIKI_LINK -> SpanStyle(color = p.link)
+        MarkdownTokenKind.AUTO_LINK -> SpanStyle(color = p.link, textDecoration = TextDecoration.Underline)
+        MarkdownTokenKind.LINK_URL -> SpanStyle(color = p.muted)
+        MarkdownTokenKind.IMAGE -> SpanStyle(color = p.link)
+        MarkdownTokenKind.LIST_MARKER -> SpanStyle(color = p.accent, fontWeight = FontWeight.Bold)
+        MarkdownTokenKind.TASK_OPEN -> SpanStyle(color = p.accent, fontFamily = mono)
+        MarkdownTokenKind.TASK_DONE -> SpanStyle(color = p.muted, fontFamily = mono)
+        MarkdownTokenKind.TASK_DONE_TEXT -> SpanStyle(color = p.muted, textDecoration = TextDecoration.LineThrough)
+        MarkdownTokenKind.QUOTE -> SpanStyle(color = p.quote, fontStyle = FontStyle.Italic)
+        MarkdownTokenKind.CODE_FENCE -> SpanStyle(color = p.muted, fontFamily = mono)
+        MarkdownTokenKind.CODE_BLOCK -> SpanStyle(color = p.code, fontFamily = mono)
+        MarkdownTokenKind.HORIZONTAL_RULE -> SpanStyle(color = p.muted)
+        MarkdownTokenKind.HASHTAG -> SpanStyle(color = p.accent)
+        MarkdownTokenKind.FRONT_MATTER -> SpanStyle(color = p.muted, fontFamily = mono)
+    }
+
+    private val styles = MarkdownTokenKind.entries.associateWith(::style)
+
+    override fun TextFieldBuffer.transformOutput() {
+        for (range in MarkdownHighlight.ranges(asCharSequence())) {
+            addStyle(styles.getValue(range.kind), range.start, range.end)
+        }
+    }
 }
 
 /** How much of an element the on-screen keyboard covers, and the modifier that measures where the element is. */

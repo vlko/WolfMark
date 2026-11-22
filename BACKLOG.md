@@ -579,7 +579,15 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   je rozpísaný text späť. *Stav:* zostavenie, lint, snímky Roborazzi (úpravy svetlá/tmavá, len poznámka, koncept,
   konflikt). View model bez unit testov (potrebuje aplikáciu s MSAL). **Otvorené – na telefóne:** klávesnica
   a výška poznámky, skutočný zápis do OneDrive (`If-Match`), správanie pri zmene tej istej poznámky na počítači.
-- ⬜ **M12-16 – Zvýrazňovanie Markdownu a prepínač RAW | FORMÁT.** Port `MarkdownLineLexer` so spoločnými vektormi
-  `testdata/markdown-lexer.json`, zvýraznenie v editore ako desktopový RAW; FORMÁT = náhľad rozpísaného textu.
+- 🟨 **M12-16 – Zvýrazňovanie Markdownu a prepínač RAW | FORMÁT.** Editor farbí text tokenmi desktopového lexera
+  (`MarkdownHighlight` nad `MarkdownLineLexer`, M12-12): nadpisy väčšie a tučné, tučné, kurzíva, prečiarknuté, kód,
+  odkazy, citát, značky zoznamu, úlohy (hotové prečiarknuté), front matter a značky Markdownu stlmené – len vzhľad,
+  text a pozície kurzora sa nemenia (`OutputTransformation`). Lexuje sa celá poznámka pri každej zmene (lineárne;
+  nad 200 000 znakov bez farieb) – „len zmenené riadky“ ako na desktope netreba, kým sa to neprejaví.
+  Enter v zozname, úlohe a citáte pokračuje položkou, na prázdnej zoznam ukončí (`MarkdownEditing.continueList`).
+  Prepínač RAW | FORMÁT v lište počas úprav (dve spojené tlačidlá ako M4-13): FORMÁT je náhľad rozpísaného textu
+  čítačkou, len na čítanie; koncept, kurzor ani režim úprav sa ním nekončia. Písanie priamo vo formátovanom
+  pohľade vedome nie. *Stav:* test rozsahov v jadre, snímky (úpravy svetlá/tmavá, náhľad). **Otvorené – na
+  telefóne:** plynulosť písania pri dlhej poznámke, Enter v zozname s rôznymi klávesnicami, návrat kurzora z náhľadu.
 - ⬜ **M12-14 – Menu pri označení textu.** Tučné, kurzíva, prečiarknuté, kód, odkaz, nadpis 1–3, zoznam, úloha, citát.
 - ⬜ **M12-15 – Konflikt s rozdielom.** Riadkový rozdiel „moja / v OneDrive“ a tri rozhodnutia.

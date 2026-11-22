@@ -136,6 +136,9 @@ class ScreenshotTest {
     fun editNoteOnly() = shot("edit-note-only", editing("light").copy(fullNote = true))
 
     @Test
+    fun editFormatted() = shot("edit-formatted", editing("light").copy(editPreview = markdown))
+
+    @Test
     fun aDraftAndAConflictShowInTheBar() {
         shot("draft-waiting", state.copy(theme = "light", open = state.open!!.copy(pending = EditState.DRAFT)))
         shot("edit-conflict", state.copy(theme = "light", open = state.open.copy(pending = EditState.CONFLICT), editConflicts = 1))

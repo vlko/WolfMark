@@ -9,8 +9,9 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
 - **Read** your notes in a window that looks like the desktop's: the day and the week band coloured by tags, the
   tag tabs at the right edge, the open note with the history under it, the month on its own view. Pinch a note
   with two fingers to change its text size. A copy is kept on the phone for reading without a connection.
-- **Edit** a note: the pencil above it opens the text as plain Markdown, with the line of the caret shown beside
-  undo and *done*. The keyboard comes up over the history – the note keeps the room above it. What you type is
+- **Edit** a note: the pencil above it opens the text as Markdown, coloured as the desktop's editor colours it in
+  RAW mode, with the line of the caret shown beside undo and *done*. Enter continues a list. *Format* beside *Raw*
+  shows what you typed the way it will read; you type in *Raw*. The keyboard comes up over the history – the note keeps the room above it. What you type is
   kept on the phone as you go; *done* (or Back, or moving on to another note) sends it to OneDrive, later if there
   is no connection now. An edit is written **only over the version it started from**
   ([ADR 0018](../docs/adr/0018-android-editing.md)): when the note changed elsewhere meanwhile, nothing is

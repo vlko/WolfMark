@@ -84,4 +84,6 @@
         <item quantity="one">%1$d edit met another version</item>
         <item quantity="other">%1$d edits met another version</item>
     </plurals>
+    <string name="mode_raw">Raw</string>
+    <string name="mode_formatted">Format</string>
 </resources>
