@@ -1,0 +1,600 @@
+{
+  "about": "Line lexer for Markdown highlighting (desktop MarkdownLineLexer, Android MarkdownLineLexer.kt). Each document is lexed line by line from the given start state; a token is \"start length kind\" in UTF-16 code units, in the order the lexer emits them (later tokens refine earlier ones).",
+  "documents": [
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "## Nadpis",
+          "tokens": [
+            "0 9 Heading2",
+            "0 3 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "# H1",
+          "tokens": [
+            "0 4 Heading1",
+            "0 2 Syntax"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "###### H6",
+          "tokens": [
+            "0 9 Heading6",
+            "0 7 Syntax"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "####### sedem",
+          "tokens": [],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "#bez medzery",
+          "tokens": [
+            "0 4 Hashtag"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "#",
+          "tokens": [
+            "0 1 Heading1",
+            "0 1 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "#praca a #ďalší-tag #39",
+          "tokens": [
+            "0 6 Hashtag",
+            "9 10 Hashtag",
+            "20 3 Hashtag"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "see https://example.com/#anchor",
+          "tokens": [
+            "4 27 AutoLink"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "**bold** a __bold__",
+          "tokens": [
+            "2 4 Strong",
+            "0 2 Syntax",
+            "6 2 Syntax",
+            "13 4 Strong",
+            "11 2 Syntax",
+            "17 2 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "*it* a _it_ a ***oboje***",
+          "tokens": [
+            "1 2 Emphasis",
+            "0 1 Syntax",
+            "3 1 Syntax",
+            "8 2 Emphasis",
+            "7 1 Syntax",
+            "10 1 Syntax",
+            "17 5 Strong",
+            "17 5 Emphasis",
+            "14 3 Syntax",
+            "22 3 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "~~gone~~ a ~~ nie",
+          "tokens": [
+            "2 4 Strikethrough",
+            "0 2 Syntax",
+            "6 2 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "a `code` b a ``dvo`jité`` c a `nezavretý",
+          "tokens": [
+            "2 1 Syntax",
+            "3 4 InlineCode",
+            "7 1 Syntax",
+            "13 2 Syntax",
+            "15 8 InlineCode",
+            "23 2 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "[text](http://x) a [**tučný** odkaz](https://a.b/c?d=1)",
+          "tokens": [
+            "0 1 Syntax",
+            "1 4 LinkText",
+            "5 2 Syntax",
+            "7 8 LinkUrl",
+            "15 1 Syntax",
+            "19 1 Syntax",
+            "20 15 LinkText",
+            "35 2 Syntax",
+            "37 17 LinkUrl",
+            "54 1 Syntax",
+            "22 5 Strong",
+            "20 2 Syntax",
+            "27 2 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "![obrázok](assets/1403-01.png) text",
+          "tokens": [
+            "0 30 Image",
+            "0 2 Syntax",
+            "9 21 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "[[2026-10-15]] a [[2026/11/16/praca_1403|popis]]",
+          "tokens": [
+            "0 2 Syntax",
+            "2 10 WikiLink",
+            "12 2 Syntax",
+            "17 2 Syntax",
+            "19 27 WikiLink",
+            "46 2 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "go https://x.sk/a. A potom (http://y.sk/b), koniec",
+          "tokens": [
+            "3 14 AutoLink",
+            "28 13 AutoLink"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "some_snake_case_name a _ok_ a meno_s_podčiarknikom_",
+          "tokens": [
+            "24 2 Emphasis",
+            "23 1 Syntax",
+            "26 1 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "- [ ] todo",
+          "tokens": [
+            "0 2 ListMarker",
+            "2 3 TaskOpen"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "  * [x] done",
+          "tokens": [
+            "2 2 ListMarker",
+            "4 3 TaskDone",
+            "7 5 TaskDoneText"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "1. [X] done",
+          "tokens": [
+            "0 3 ListMarker",
+            "3 3 TaskDone",
+            "6 5 TaskDoneText"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "- [x]",
+          "tokens": [
+            "0 2 ListMarker",
+            "2 3 TaskDone"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "- [ ]bez medzery",
+          "tokens": [
+            "0 2 ListMarker"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "+ plus",
+          "tokens": [
+            "0 2 ListMarker"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "12) číslovaný",
+          "tokens": [
+            "0 4 ListMarker"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "-bez medzery",
+          "tokens": [],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "> citát s **tučným**",
+          "tokens": [
+            "0 20 Quote",
+            "0 2 Syntax",
+            "12 6 Strong",
+            "10 2 Syntax",
+            "18 2 Syntax"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": ">> vnorený",
+          "tokens": [
+            "0 10 Quote",
+            "0 1 Syntax",
+            "1 2 Syntax"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "> - [ ] úloha v citáte",
+          "tokens": [
+            "0 22 Quote",
+            "0 2 Syntax",
+            "2 2 ListMarker",
+            "4 3 TaskOpen"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "---",
+          "tokens": [
+            "0 3 HorizontalRule"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "***",
+          "tokens": [
+            "0 3 HorizontalRule"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "- - -",
+          "tokens": [
+            "0 5 HorizontalRule"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "--",
+          "tokens": [],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "```csharp",
+          "tokens": [
+            "0 9 CodeFence"
+          ],
+          "stateAfter": "FencedCode ` 3"
+        },
+        {
+          "line": "# not a heading",
+          "tokens": [
+            "0 15 CodeBlock"
+          ],
+          "stateAfter": "FencedCode ` 3"
+        },
+        {
+          "line": "````",
+          "tokens": [
+            "0 4 CodeFence"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "po bloku",
+          "tokens": [],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "~~~",
+          "tokens": [
+            "0 3 CodeFence"
+          ],
+          "stateAfter": "FencedCode ~ 3"
+        },
+        {
+          "line": "kód",
+          "tokens": [
+            "0 3 CodeBlock"
+          ],
+          "stateAfter": "FencedCode ~ 3"
+        },
+        {
+          "line": "```",
+          "tokens": [
+            "0 3 CodeBlock"
+          ],
+          "stateAfter": "FencedCode ~ 3"
+        },
+        {
+          "line": "~~~",
+          "tokens": [
+            "0 3 CodeFence"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "koniec",
+          "tokens": [],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "DocumentStart",
+      "lines": [
+        {
+          "line": "---",
+          "tokens": [
+            "0 3 FrontMatter"
+          ],
+          "stateAfter": "FrontMatter"
+        },
+        {
+          "line": "source: claudecode",
+          "tokens": [
+            "0 18 FrontMatter"
+          ],
+          "stateAfter": "FrontMatter"
+        },
+        {
+          "line": "title: x",
+          "tokens": [
+            "0 8 FrontMatter"
+          ],
+          "stateAfter": "FrontMatter"
+        },
+        {
+          "line": "---",
+          "tokens": [
+            "0 3 FrontMatter"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "# Text",
+          "tokens": [
+            "0 6 Heading1",
+            "0 2 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "DocumentStart",
+      "lines": [
+        {
+          "line": "# hneď text",
+          "tokens": [
+            "0 11 Heading1",
+            "0 2 Syntax"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "---",
+          "tokens": [
+            "0 3 HorizontalRule"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "\\*nie kurzíva\\* a \\\\ a \\a",
+          "tokens": [
+            "0 1 Syntax",
+            "13 1 Syntax",
+            "18 1 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "   # odsadený nadpis",
+          "tokens": [
+            "0 20 Heading1",
+            "0 5 Syntax"
+          ],
+          "stateAfter": "Normal"
+        },
+        {
+          "line": "    # štyri medzery",
+          "tokens": [],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "a*b*c a * nie * a **",
+          "tokens": [
+            "2 1 Emphasis",
+            "1 1 Syntax",
+            "3 1 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "text s ` backtickom a *hviezdičkou `v kóde*` koniec*",
+          "tokens": [
+            "7 1 Syntax",
+            "8 27 InlineCode",
+            "35 1 Syntax",
+            "43 8 Emphasis",
+            "42 1 Syntax",
+            "51 1 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "[nie odkaz] a [tiež nie](bez konca",
+          "tokens": [],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "<https://x.sk> a HTTPS://VELKE.SK/x a nahttps://nie",
+          "tokens": [],
+          "stateAfter": "Normal"
+        }
+      ]
+    },
+    {
+      "start": "Normal",
+      "lines": [
+        {
+          "line": "žltý **kôň** \uD83D\uDE42 `emoji` *za ním*",
+          "tokens": [
+            "7 3 Strong",
+            "5 2 Syntax",
+            "10 2 Syntax",
+            "16 1 Syntax",
+            "17 5 InlineCode",
+            "22 1 Syntax",
+            "25 6 Emphasis",
+            "24 1 Syntax",
+            "31 1 Syntax"
+          ],
+          "stateAfter": "Normal"
+        }
+      ]
+    }
+  ]
+}

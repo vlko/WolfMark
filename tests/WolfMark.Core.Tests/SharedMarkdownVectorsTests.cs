@@ -1,0 +1,92 @@
+using System.Globalization;
+using System.Text.Json;
+using WolfMark.Core.Markdown;
+
+namespace WolfMark.Core.Tests;
+
+/// <summary>
+/// <c>testdata/markdown-editing.json</c> and <c>testdata/markdown-lexer.json</c> are also what the Android app's
+/// editor is tested against (ADR 0018): a formatting command or a highlighted line that came out differently on the
+/// phone would be a different editor. A change of <see cref="MarkdownEditing"/> or <see cref="MarkdownLineLexer"/>
+/// is a change of the Kotlin port and of the vectors.
+/// </summary>
+public sealed class SharedMarkdownVectorsTests
+{
+    private static JsonElement Load(string name)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "testdata", name)));
+        return doc.RootElement.Clone();
+    }
+
+    [Fact]
+    public void Editing_commands_give_the_listed_text_and_selection()
+    {
+        var count = 0;
+        foreach (var c in Load("markdown-editing.json").GetProperty("cases").EnumerateArray())
+        {
+            var op = c.GetProperty("op").GetString()!;
+            var arg = c.TryGetProperty("arg", out var a) ? a.GetString()! : string.Empty;
+            var text = c.GetProperty("text").GetString()!;
+            var start = c.GetProperty("selStart").GetInt32();
+            var length = c.GetProperty("selLength").GetInt32();
+            var what = $"{op} {arg} '{text}' {start}+{length}";
+
+            TextEdit? edit = op switch
+            {
+                "wrap" => MarkdownEditing.ToggleWrap(text, start, length, arg),
+                "code" => MarkdownEditing.ToggleCode(text, start, length),
+                "link" => MarkdownEditing.InsertLink(text, start, length),
+                "task" => MarkdownEditing.ToggleTask(text, start),
+                "block" => MarkdownEditing.ToggleBlock(text, start, length, Enum.Parse<BlockKind>(arg)),
+                "heading" => MarkdownEditing.ToggleHeading(text, start, int.Parse(arg, CultureInfo.InvariantCulture)),
+                "continue" => MarkdownEditing.ContinueList(text, start),
+                "indent" => MarkdownEditing.Indent(text, start, length, arg == "out"),
+                _ => throw new InvalidOperationException(what),
+            };
+
+            Assert.True(c.GetProperty("block").GetString() == MarkdownEditing.GetBlock(text, start).ToString(), what);
+            var expected = c.GetProperty("expectedText");
+            if (expected.ValueKind == JsonValueKind.Null)
+            {
+                Assert.True(edit is null, what);
+            }
+            else
+            {
+                Assert.True(edit is not null, what);
+                Assert.True(expected.GetString() == edit.Value.ApplyTo(text), what);
+                Assert.True(c.GetProperty("expectedSelStart").GetInt32() == edit.Value.SelectionStart, what);
+                Assert.True(c.GetProperty("expectedSelLength").GetInt32() == edit.Value.SelectionLength, what);
+            }
+
+            count++;
+        }
+
+        Assert.True(count > 80);
+    }
+
+    [Fact]
+    public void Lines_give_the_listed_tokens()
+    {
+        var count = 0;
+        var tokens = new List<MarkdownToken>();
+        foreach (var document in Load("markdown-lexer.json").GetProperty("documents").EnumerateArray())
+        {
+            var state = document.GetProperty("start").GetString() == "DocumentStart" ? LineState.DocumentStart : LineState.Normal;
+            foreach (var expected in document.GetProperty("lines").EnumerateArray())
+            {
+                var line = expected.GetProperty("line").GetString()!;
+                tokens.Clear();
+                state = MarkdownLineLexer.Tokenize(line, state, tokens);
+
+                Assert.Equal(
+                    expected.GetProperty("tokens").EnumerateArray().Select(t => t.GetString()),
+                    tokens.Select(t => $"{t.Start} {t.Length} {t.Kind}"));
+                var after = state.Kind == LineStateKind.FencedCode ? $"FencedCode {state.FenceChar} {state.FenceLength}" : state.Kind.ToString();
+                Assert.True(expected.GetProperty("stateAfter").GetString() == after, line);
+                count++;
+            }
+        }
+
+        Assert.True(count > 50);
+    }
+}

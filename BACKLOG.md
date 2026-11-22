@@ -560,8 +560,14 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   inak sa nič neprepíše a oba texty ostanú v telefóne; offline úprava sa doručí po pripojení, raz.
   *Stav:* `EditDeliveryTest` (20) proti falošnému OneDrive – aj služba, ktorá podmienku ignoruje, a služba, ktorá
   ju vždy odmietne. **Otvorené:** skutočný Graph (formát `If-Match`, odpoveď relácie) – overiteľné až s M12-13.
-- ⬜ **M12-12 – Formátovanie ako na desktope (jadro).** Port `MarkdownEditing` do Kotlinu, spoločné vektory
-  `testdata/markdown-editing.json` (xUnit aj JUnit), `LineInfo` (riadok kurzora), `LineDiff` (riadkový rozdiel).
+- 🟨 **M12-12 – Formátovanie a lexer ako na desktope (jadro).** Kotlinové porty `MarkdownEditing` (tučné, kurzíva,
+  prečiarknuté, kód, odkaz, úloha, nadpisy, zoznamy, citát, pokračovanie zoznamu, odsadenie) a `MarkdownLineLexer`
+  (tokeny pre zvýraznenie, stav riadka). Spoločné vektory vygenerované z desktopovej implementácie:
+  `testdata/markdown-editing.json` (101 príkazov) a `testdata/markdown-lexer.json` (dokumenty po riadkoch) – číta
+  ich `SharedMarkdownVectorsTests` (xUnit) aj `MarkdownVectorsTest` (JUnit). Navyše `LineInfo` (riadok kurzora)
+  a `LineDiff` (riadkový rozdiel so zbalením nezmenených úsekov). *AK:* ten istý príkaz nad tým istým textom dá
+  na telefóne rovnaký text aj výber ako na desktope. *Stav:* oba testy prechádzajú; v aplikácii sa zatiaľ
+  nepoužíva (M12-14, M12-16).
 - ⬜ **M12-13 – Režim úprav.** Tlačidlo v lište poznámky, editor, klávesnica cez históriu (poznámka sa nezmenšuje),
   číslo riadka „R 3/12“, koncept sa ukladá priebežne, „Hotovo“ odošle; čakajúce úpravy v stavovom riadku.
 - ⬜ **M12-16 – Zvýrazňovanie Markdownu a prepínač RAW | FORMÁT.** Port `MarkdownLineLexer` so spoločnými vektormi

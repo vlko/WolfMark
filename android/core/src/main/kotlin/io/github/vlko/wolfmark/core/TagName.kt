@@ -11,7 +11,7 @@ object TagName {
 
     fun isValid(tag: String): Boolean = tag.isNotEmpty() && tag.length <= MAX_LENGTH && tag.all(::isAllowedChar)
 
-    private fun isAllowedChar(c: Char): Boolean =
+    fun isAllowedChar(c: Char): Boolean =
         c == '-' || c.isLetterOrDigit() ||
             c.category == CharCategory.NON_SPACING_MARK || c.category == CharCategory.COMBINING_SPACING_MARK
 
