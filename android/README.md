@@ -17,7 +17,9 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
   kept on the phone as you go; *done* (or Back, or moving on to another note) sends it to OneDrive, later if there
   is no connection now. An edit is written **only over the version it started from**
   ([ADR 0018](../docs/adr/0018-android-editing.md)): when the note changed elsewhere meanwhile, nothing is
-  overwritten and the edit waits. Imports from Claude Code are not edited. The app never renames or deletes a note.
+  overwritten: the app shows the difference line by line – what only the phone has, what only OneDrive has – and
+  you choose: save yours as a new note beside the original, keep yours, or take the other version. Deciding can
+  wait; the edit stays on the phone. Imports from Claude Code are not edited. The app never renames or deletes a note.
 
 <table>
 <tr>
@@ -31,6 +33,21 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
 <td align="center">Month</td>
 <td align="center">A note alone</td>
 <td align="center">Dark theme</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td><img src="../docs/screenshots/android/edit-light.png" alt="A note being edited: highlighted Markdown, the caret's line, undo and done" width="210"></td>
+<td><img src="../docs/screenshots/android/edit-dark.png" alt="The editor in the dark theme" width="210"></td>
+<td><img src="../docs/screenshots/android/format-menu.png" alt="The menu over a selection: cut, copy, paste and formatting" width="210"></td>
+<td><img src="../docs/screenshots/android/conflict-light.png" alt="A note changed elsewhere: the difference and the three choices" width="210"></td>
+</tr>
+<tr>
+<td align="center">Editing</td>
+<td align="center">Editing, dark</td>
+<td align="center">Menu over a selection</td>
+<td align="center">Changed elsewhere</td>
 </tr>
 </table>
 

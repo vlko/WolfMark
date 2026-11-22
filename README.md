@@ -425,7 +425,8 @@ Two things to know before you try it:
 
 - **Editing is careful.** The pencil above a note opens it as plain Markdown; *done* saves it to OneDrive, also
   later when the phone is offline now. An edit is written only over the version it started from – if the note
-  changed elsewhere in the meantime nothing is overwritten and the edit waits on the phone. The app never renames
+  changed elsewhere in the meantime nothing is overwritten: the app shows the difference and you choose which
+  version stays, or keep both. The app never renames
   or deletes a note; organising stays on the computer.
 - **It needs your notes in OneDrive.** The phone signs in to your Microsoft account and reads the notes folder
   there, so it works only when the desktop app keeps its notes in OneDrive (the default on Windows). Notes in

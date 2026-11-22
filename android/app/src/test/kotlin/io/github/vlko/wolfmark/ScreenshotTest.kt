@@ -10,7 +10,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.vlko.wolfmark.core.CalendarModel
+import io.github.vlko.wolfmark.core.DiffKind
+import io.github.vlko.wolfmark.core.DiffLine
 import io.github.vlko.wolfmark.core.EditState
+import io.github.vlko.wolfmark.core.LineDiff
 import io.github.vlko.wolfmark.core.MirrorNote
 import io.github.vlko.wolfmark.core.NotePath
 import io.github.vlko.wolfmark.core.TagColors
@@ -157,6 +160,28 @@ class ScreenshotTest {
             }
         }
     }
+
+    private val mine = markdown.replace("- [ ] Labels", "- [x] Labels") + "\n\nAdded on the phone."
+    private val theirs = markdown.replace("at a glance", "in one look").replace("| Month labels | review |", "| Month labels | done |")
+
+    private fun conflict(theme: String) = state.copy(
+        theme = theme,
+        editConflicts = 1,
+        conflict = ConflictView("id1", notes.first().path.relativePath, LineDiff.compact(LineDiff.diff(mine, theirs)), remoteMissing = false),
+    )
+
+    @Test
+    fun conflictLight() = shot("conflict-light", conflict("light"))
+
+    @Test
+    fun conflictDark() = shot("conflict-dark", conflict("dark"))
+
+    @Test
+    @Config(qualifiers = "sk-w360dp-h780dp-xxhdpi")
+    fun conflictInSlovakWithTheNoteDeletedElsewhere() = shot(
+        "conflict-deleted-sk",
+        conflict("light").let { it.copy(conflict = it.conflict!!.copy(lines = mine.split('\n').take(6).map { l -> DiffLine(DiffKind.MINE, l) }, remoteMissing = true, message = "Neuložené: bez spojenia s OneDrive")) },
+    )
 
     @Test
     fun editFormatted() = shot("edit-formatted", editing("light").copy(editPreview = markdown))

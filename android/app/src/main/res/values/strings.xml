@@ -95,4 +95,22 @@
     <string name="format_list">List</string>
     <string name="format_task">Task</string>
     <string name="format_quote">Quote</string>
+    <string name="conflict_title">Changed elsewhere</string>
+    <string name="conflict_text">This note was changed somewhere else after you started editing it here. Nothing was overwritten – choose which version stays.</string>
+    <string name="conflict_missing">This note was deleted in OneDrive after you started editing it here. Your text is still on the phone.</string>
+    <string name="conflict_mine">Only on this phone</string>
+    <string name="conflict_theirs">Only in OneDrive</string>
+    <plurals name="conflict_gap">
+        <item quantity="one">%1$d unchanged line</item>
+        <item quantity="other">%1$d unchanged lines</item>
+    </plurals>
+    <string name="conflict_keep_mine">Keep mine</string>
+    <string name="conflict_take_theirs">Take theirs</string>
+    <string name="conflict_keep_both">Save mine as a new note</string>
+    <string name="conflict_recreate">Save my text again</string>
+    <string name="conflict_drop">Drop my text</string>
+    <string name="conflict_later">Later</string>
+    <string name="conflict_changed_again">It changed again in the meantime – this is the difference now.</string>
+    <string name="conflict_offline">Not saved: %1$s</string>
+    <string name="conflict_no_connection">no connection to OneDrive</string>
 </resources>

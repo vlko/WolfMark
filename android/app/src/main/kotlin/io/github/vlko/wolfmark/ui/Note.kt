@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -128,7 +127,7 @@ fun NoteBar(open: OpenNote, state: UiState, a: Actions, modifier: Modifier = Mod
         when {
             // Another version is in OneDrive: that is decided before anything more is typed.
             open.pending == EditState.CONFLICT ->
-                Icon(Icons.Warning, stringResource(R.string.edit_conflict), Modifier.padding(horizontal = 8.dp).size(16.dp), tint = p.error)
+                IconBtn(Icons.Warning, stringResource(R.string.edit_conflict), a::openConflict, Modifier.size(32.dp), size = 16.dp, tint = p.error)
             // A draft waits in the pencil: its colour says so.
             open.editable ->
                 IconBtn(Icons.Pencil, stringResource(R.string.edit_note), a::startEdit, Modifier.size(32.dp), size = 15.dp, tint = if (open.pending == EditState.DRAFT) p.accent else p.inkSecondary)

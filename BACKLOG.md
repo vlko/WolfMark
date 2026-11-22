@@ -598,4 +598,11 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   (`LocalTextContextMenuToolbarProvider`). Bez výberu sa menu neukáže – vedome. *Stav:* `FormatMenuTest` (označenie
   slova dvojitým ťuknutím → panel so systémovými položkami → tučné / úloha, výber ostane), test príkazov v jadre,
   snímka panelu. **Otvorené – na telefóne:** poloha panela pri výbere hore a dole, rúčky výberu, vloženie zo schránky.
-- ⬜ **M12-15 – Konflikt s rozdielom.** Riadkový rozdiel „moja / v OneDrive“ a tri rozhodnutia.
+- 🟨 **M12-15 – Konflikt s rozdielom.** Úprava, ktorá v OneDrive našla inú verziu, sa otvorí z výstražnej ikony
+  v lište poznámky alebo zo stavového riadka (`ConflictScreen`): riadkový rozdiel (`LineDiff`, nezmenené úseky
+  zbalené) – modrou to, čo má len telefón, žltou to, čo má len OneDrive – a tri rozhodnutia: *Uložiť moju ako novú*
+  (nič sa nestratí, prvá voľba), *Ponechať moju* (zápis cez verziu, ktorá je zobrazená; ak sa medzitým zmenila
+  znova, ukáže sa nový rozdiel), *Vziať novšiu*. Poznámka zmazaná inde: *Uložiť môj text znova* / *Zahodiť môj text*.
+  Krížik alebo Späť = neskôr, úprava čaká v telefóne. Bez spojenia rozhodnutie ohlási chybu a ostane na obrazovke.
+  *Stav:* rozhodnutia pokrýva `EditDeliveryTest` (M12-11), rozdiel `MarkdownVectorsTest`; obrazovka snímkami
+  (svetlá, tmavá, zmazaná poznámka po slovensky). **Otvorené – na telefóne:** celý priebeh so skutočným OneDrive.

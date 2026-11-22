@@ -101,4 +101,24 @@
     <string name="format_list">Zoznam</string>
     <string name="format_task">Úloha</string>
     <string name="format_quote">Citát</string>
+    <string name="conflict_title">Zmenené inde</string>
+    <string name="conflict_text">Táto poznámka sa zmenila inde potom, čo ste ju tu začali upravovať. Nič sa neprepísalo – vyberte, ktorá verzia ostane.</string>
+    <string name="conflict_missing">Táto poznámka bola v OneDrive zmazaná potom, čo ste ju tu začali upravovať. Váš text je stále v telefóne.</string>
+    <string name="conflict_mine">Len v tomto telefóne</string>
+    <string name="conflict_theirs">Len v OneDrive</string>
+    <plurals name="conflict_gap">
+        <item quantity="one">%1$d nezmenený riadok</item>
+        <item quantity="few">%1$d nezmenené riadky</item>
+        <item quantity="many">%1$d nezmenené riadky</item>
+        <item quantity="other">%1$d nezmenených riadkov</item>
+    </plurals>
+    <string name="conflict_keep_mine">Ponechať moju</string>
+    <string name="conflict_take_theirs">Vziať novšiu</string>
+    <string name="conflict_keep_both">Uložiť moju ako novú</string>
+    <string name="conflict_recreate">Uložiť môj text znova</string>
+    <string name="conflict_drop">Zahodiť môj text</string>
+    <string name="conflict_later">Neskôr</string>
+    <string name="conflict_changed_again">Medzitým sa zmenila znova – toto je rozdiel teraz.</string>
+    <string name="conflict_offline">Neuložené: %1$s</string>
+    <string name="conflict_no_connection">bez spojenia s OneDrive</string>
 </resources>

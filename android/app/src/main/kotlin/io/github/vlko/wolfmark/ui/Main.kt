@@ -96,8 +96,9 @@ fun WolfMarkTheme(theme: String, content: @Composable () -> Unit) {
 fun WolfMarkScreen(state: UiState, a: Actions) {
     WolfMarkTheme(state.theme) {
         val p = LocalPalette.current
-        BackHandler(enabled = state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
+        BackHandler(enabled = state.conflict != null || state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
             when {
+                state.conflict != null -> a.closeConflict()
                 // Back out of the editor keeps what was typed, like "done".
                 state.edit != null -> a.finishEdit()
                 state.screen == Screen.SETTINGS -> a.closeSettings()
@@ -114,7 +115,7 @@ fun WolfMarkScreen(state: UiState, a: Actions) {
                 Screen.SIGN_IN -> SignIn(state, a)
                 Screen.FOLDER -> Folders(state.picker, state.error, a)
                 Screen.SETTINGS -> SettingsScreen(state, a)
-                Screen.NOTES -> Notes(state, a)
+                Screen.NOTES -> state.conflict?.let { ConflictScreen(it, state, a) } ?: Notes(state, a)
             }
         }
     }
@@ -247,7 +248,11 @@ private fun StatusBar(state: UiState, a: Actions) {
             }
             Spacer(Modifier.weight(1f))
             val problem = state.error ?: if (state.editConflicts > 0) pluralStringResource(R.plurals.edit_conflicts, state.editConflicts, state.editConflicts) else null
-            problem?.let { Caps(it, 11.5f, p.error, Modifier.weight(3f, fill = false).padding(start = 8.dp)) }
+            problem?.let {
+                // A conflict is something to act on: the line opens it.
+                val open = if (state.error == null && state.editConflicts > 0) Modifier.clickable(onClick = a::openConflict) else Modifier
+                Caps(it, 11.5f, p.error, Modifier.weight(3f, fill = false).padding(start = 8.dp).then(open))
+            }
         }
     }
 }

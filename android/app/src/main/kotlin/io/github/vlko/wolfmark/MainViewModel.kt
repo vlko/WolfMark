@@ -9,11 +9,16 @@ import androidx.work.WorkManager
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import io.github.vlko.wolfmark.core.CalendarModel
+import io.github.vlko.wolfmark.core.DiffKind
+import io.github.vlko.wolfmark.core.DiffLine
+import io.github.vlko.wolfmark.core.EditDelivery
 import io.github.vlko.wolfmark.core.EditState
+import io.github.vlko.wolfmark.core.LineDiff
 import io.github.vlko.wolfmark.core.MirrorNote
 import io.github.vlko.wolfmark.core.NoteContent
 import io.github.vlko.wolfmark.core.NotePath
 import io.github.vlko.wolfmark.core.NoteText
+import io.github.vlko.wolfmark.core.PendingEdit
 import io.github.vlko.wolfmark.core.TagColors
 import io.github.vlko.wolfmark.core.TagName
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +67,33 @@ class EditSession(
     val field: TextFieldState,
 )
 
+/**
+ * An edit made on the phone that met another version of the note in OneDrive, laid out for a decision.
+ *
+ * @param lines what only the phone has, what only OneDrive has, and the unchanged lines around
+ * @param remoteMissing the note is no longer in OneDrive at all
+ * @param busy a decision is being carried out
+ */
+data class ConflictView(
+    val itemId: String,
+    val path: String,
+    val lines: List<DiffLine>,
+    val remoteMissing: Boolean,
+    val busy: Boolean = false,
+    val message: String? = null,
+)
+
+enum class ConflictChoice {
+    /** The phone's text replaces the version in OneDrive that is shown. */
+    MINE,
+
+    /** The version in OneDrive stays; the phone's edit is dropped. */
+    THEIRS,
+
+    /** The phone's text becomes a note of its own beside the original. */
+    BOTH,
+}
+
 data class FolderPicker(val path: String, val folders: List<String>?, val loading: Boolean)
 
 /** A computer that receives shares, for Settings. */
@@ -101,6 +133,8 @@ data class UiState(
     val pendingEdits: Int = 0,
     /** Edits that met another version in OneDrive and wait for a decision. */
     val editConflicts: Int = 0,
+    /** The conflict being decided; it has the screen while it is here. */
+    val conflict: ConflictView? = null,
     val syncing: Boolean = false,
     val syncProgress: Int = 0,
     val lastSync: LocalTime? = null,
@@ -171,6 +205,9 @@ interface Actions {
     fun startEdit() {}
     fun finishEdit() {}
     fun setEditPreview(formatted: Boolean) {}
+    fun openConflict() {}
+    fun resolveConflict(choice: ConflictChoice) {}
+    fun closeConflict() {}
     fun chooseFolder() {}
     fun browse(path: String) {}
     fun useFolder(path: String) {}
@@ -521,6 +558,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         viewModelScope.launch {
             val markdown = withContext(Dispatchers.IO) { prepare(session.note, NoteText.body(text)) }
             _state.update { if (it.edit === session) it.copy(editPreview = markdown) else it }
+        }
+    }
+
+    // Conflicts (M12-15).
+
+    /** Shows the conflict of the open note, or the oldest one waiting. */
+    override fun openConflict() {
+        finishEdit()
+        val openPath = _state.value.open?.note?.path?.relativePath
+        viewModelScope.launch {
+            val view = withContext(Dispatchers.IO) {
+                val waiting = app.edits.all().filter { it.state == EditState.CONFLICT }
+                (waiting.firstOrNull { it.path.equals(openPath, ignoreCase = true) } ?: waiting.firstOrNull())?.let(::conflictView)
+            }
+            _state.update { it.copy(conflict = view, error = null) }
+        }
+    }
+
+    private fun conflictView(edit: PendingEdit, message: String? = null): ConflictView {
+        val theirs = edit.remoteText
+        val lines = if (theirs == null) edit.text.split('\n').map { DiffLine(DiffKind.MINE, it) } else LineDiff.compact(LineDiff.diff(edit.text, theirs))
+        return ConflictView(edit.itemId, edit.path, lines, theirs == null, message = message)
+    }
+
+    /** Later: the edit stays on the phone as it is. */
+    override fun closeConflict() = _state.update { it.copy(conflict = null) }
+
+    override fun resolveConflict(choice: ConflictChoice) {
+        val shown = _state.value.conflict ?: return
+        if (shown.busy) return
+        _state.update { it.copy(conflict = shown.copy(busy = true, message = null)) }
+        viewModelScope.launch {
+            val next = withContext(Dispatchers.IO) {
+                val edit = app.edits.find(shown.itemId)?.takeIf { it.state == EditState.CONFLICT } ?: return@withContext null
+                val outcome = runCatching {
+                    when (choice) {
+                        ConflictChoice.MINE -> app.editDelivery.keepMine(edit)
+                        ConflictChoice.BOTH -> app.editDelivery.keepBoth(edit)
+                        ConflictChoice.THEIRS -> EditDelivery.Outcome.SAVED.also { app.editDelivery.takeTheirs(edit) }
+                    }
+                }.getOrDefault(EditDelivery.Outcome.RETRY_LATER)
+                when (outcome) {
+                    EditDelivery.Outcome.SAVED -> null
+                    // It changed again while the first difference was being read: the new one is shown.
+                    EditDelivery.Outcome.CONFLICT -> app.edits.find(shown.itemId)?.let { conflictView(it, app.getString(R.string.conflict_changed_again)) }
+                    EditDelivery.Outcome.RETRY_LATER ->
+                        shown.copy(busy = false, message = app.getString(R.string.conflict_offline, app.editDelivery.lastError ?: app.getString(R.string.conflict_no_connection)))
+                }
+            }
+            _state.update { it.copy(conflict = next) }
+            if (next == null) {
+                loadNotes()
+                _state.value.open?.let { load(it.note) }
+                // "Both" made a new note: it comes with the next look at OneDrive.
+                if (choice == ConflictChoice.BOTH) refresh()
+            }
         }
     }
 
