@@ -576,7 +576,10 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   Rozpísaný text sa ukladá ako koncept sekundu po poslednom znaku a pri odchode aplikácie do pozadia; „hotovo“,
   Späť alebo prechod inam z neho spraví úpravu na odoslanie a poznámka sa hneď číta upravená. Rovnaký text ako
   predtým sa neposiela. Obnovenie zoznamu počas písania editor nezatvorí. Koncept je vidno na farbe ceruzky,
-  konflikt na výstražnej ikone; stavový riadok počíta čakajúce úpravy a konflikty. Importy z Claude Code sa
+  konflikt na výstražnej ikone; stavový riadok počíta čakajúce úpravy a konflikty. „Hotovo“ odošle úpravu hneď
+  z otvorenej aplikácie (`MainViewModel.sendEdits`); `DeliveryWorker` ostáva len pre to, čo sa teraz odoslať nedá.
+  Prvá verzia odoslanie nechávala celé na WorkManageri a na telefóne sa po „hotovo“ nič neodoslalo, kým autor
+  neodoslal ručne (2026-11-23; ručné odoslanie prešlo – skutočný OneDrive podmienený zápis prijíma). Importy z Claude Code sa
   neupravujú. *AK:* úprava z telefónu sa objaví na počítači; klávesnica nezmenší poznámku; po zabití aplikácie
   je rozpísaný text späť. *Stav:* zostavenie, lint, snímky Roborazzi (úpravy svetlá/tmavá, len poznámka, koncept,
   konflikt). View model bez unit testov (potrebuje aplikáciu s MSAL). **Otvorené – na telefóne:** klávesnica

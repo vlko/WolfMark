@@ -79,8 +79,9 @@ class EditDeliveryTest {
         assertEquals("# Porada\n\nz počítača\n", conflict.remoteText)
         assertEquals(drive.tag(remote), conflict.remoteTag)
         assertFalse(conflict.remoteMissing)
-        // A conflict is not sent again on its own.
+        // A conflict is not sent again on its own – also not through the handle from before it was one.
         assertEquals(EditDelivery.Outcome.CONFLICT, delivery.deliver(conflict))
+        assertEquals(EditDelivery.Outcome.CONFLICT, delivery.deliver(pending))
         assertEquals("# Porada\n\nz počítača\n", drive.text(remote))
     }
 
@@ -152,6 +153,20 @@ class EditDeliveryTest {
         assertNull(delivery.lastError)
         assertEquals("# Porada\n\n- [ ] zavolať\n\nv lietadle\n", drive.text(remote))
         assertTrue(store.all().isEmpty())
+    }
+
+    @Test
+    fun theSameEditSentFromTwoPlacesIsWrittenOnce() {
+        // "Done" sends at once and schedules the worker: the worker comes with the edit it read a moment ago.
+        seed()
+        val pending = edit { "z telefónu" }
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(pending))
+        drive.requests.clear()
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(pending))
+
+        assertTrue(drive.requests.isEmpty())
+        assertEquals("z telefónu", drive.text(remote))
     }
 
     @Test

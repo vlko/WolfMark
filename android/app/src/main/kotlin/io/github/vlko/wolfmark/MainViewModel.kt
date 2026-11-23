@@ -406,9 +406,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     override fun sendPending() {
         DeliveryWorker.schedule(app)
         viewModelScope.launch {
+            if (sendEdits()) openConflict()
             delay(3000)
             _state.update { it.copy(pendingShares = pendingCount()) }
         }
+    }
+
+    /**
+     * Sends the finished edits now, from the open app – "done" must mean OneDrive has it a moment later, not
+     * whenever the system lets a background job run. Only what cannot be sent now (no connection, a failing
+     * service) is left to [DeliveryWorker].
+     * @return true when an edit met another version in OneDrive
+     */
+    private suspend fun sendEdits(): Boolean {
+        class Sent(val later: Boolean, val conflict: Boolean, val error: String?)
+
+        val sent = withContext(Dispatchers.IO) {
+            var later = false
+            var conflict = false
+            for (edit in app.edits.all().filter { it.state == EditState.READY }) {
+                when (runCatching { app.editDelivery.deliver(edit) }.getOrDefault(EditDelivery.Outcome.RETRY_LATER)) {
+                    EditDelivery.Outcome.SAVED -> Unit
+                    EditDelivery.Outcome.CONFLICT -> conflict = true
+                    EditDelivery.Outcome.RETRY_LATER -> later = true
+                }
+            }
+            Sent(later, conflict, if (later) app.editDelivery.lastError else null)
+        }
+        if (sent.later) DeliveryWorker.schedule(app)
+        // Without a connection there is nothing to say – the status line counts the waiting edit. A refusal is said.
+        sent.error?.let { reason -> _state.update { it.copy(error = app.getString(R.string.edit_not_sent, reason)) } }
+        loadNotes()
+        _state.value.open?.let { load(it.note) }
+        return sent.conflict
     }
 
     // Settings.
@@ -644,9 +674,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                     true
                 }.getOrDefault(false)
             }
-            if (send) DeliveryWorker.schedule(app)
-            loadNotes()
-            _state.value.open?.takeIf { it.note.path == session.note }?.let { load(it.note) }
+            if (send) {
+                // The note reads as edited at once; then OneDrive gets it, and a conflict is shown right away.
+                _state.value.open?.takeIf { it.note.path == session.note }?.let { load(it.note) }
+                if (sendEdits()) openConflict()
+            } else {
+                loadNotes()
+                _state.value.open?.takeIf { it.note.path == session.note }?.let { load(it.note) }
+            }
         }
     }
 

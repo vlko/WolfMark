@@ -113,4 +113,5 @@
     <string name="conflict_changed_again">It changed again in the meantime – this is the difference now.</string>
     <string name="conflict_offline">Not saved: %1$s</string>
     <string name="conflict_no_connection">no connection to OneDrive</string>
+    <string name="edit_not_sent">Edit not sent: %1$s</string>
 </resources>

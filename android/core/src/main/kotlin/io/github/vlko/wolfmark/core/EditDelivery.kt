@@ -30,19 +30,27 @@ class EditDelivery(
     var lastError: String? = null
         private set
 
-    /** Sends a finished edit. A draft or a conflict is not sent – they wait for the user. */
-    fun deliver(edit: PendingEdit): Outcome {
-        if (edit.state != EditState.READY) return if (edit.state == EditState.CONFLICT) Outcome.CONFLICT else Outcome.RETRY_LATER
-        return attempt { client ->
-            val base = edit.baseTag ?: return@attempt compare(client, edit)
-            write(client, edit, base)
+    /**
+     * Sends a finished edit. A draft or a conflict is not sent – they wait for the user.
+     *
+     * The app (right after "done") and the background worker may both come with the same edit: one at a time, and
+     * each looks at what the store holds now – whoever comes second finds the edit gone and has nothing to do.
+     */
+    fun deliver(edit: PendingEdit): Outcome = synchronized(lock) {
+        val current = store.find(edit.itemId) ?: return Outcome.SAVED
+        if (current.state != EditState.READY) return if (current.state == EditState.CONFLICT) Outcome.CONFLICT else Outcome.RETRY_LATER
+        attempt { client ->
+            val base = current.baseTag ?: return@attempt compare(client, current)
+            write(client, current, base)
         }
     }
 
+    private val lock = Any()
+
     /** Conflict: the phone's text replaces the version in OneDrive the user was shown. */
-    fun keepMine(edit: PendingEdit): Outcome {
+    fun keepMine(edit: PendingEdit): Outcome = synchronized(lock) {
         if (edit.state != EditState.CONFLICT) return deliver(edit)
-        return attempt { client ->
+        attempt { client ->
             val seen = edit.remoteTag
             if (edit.remoteMissing || seen == null) return@attempt createAnew(client, edit)
             write(client, edit, seen)
@@ -55,7 +63,7 @@ class EditDelivery(
     }
 
     /** Conflict: the phone's text becomes a note of its own beside the original (same day and tag, the next free name). */
-    fun keepBoth(edit: PendingEdit): Outcome = attempt { client -> createAnew(client, edit) }
+    fun keepBoth(edit: PendingEdit): Outcome = synchronized(lock) { attempt { client -> createAnew(client, edit) } }
 
     private fun attempt(work: (GraphClient) -> Outcome): Outcome {
         val client = try {

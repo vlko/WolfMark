@@ -121,4 +121,5 @@
     <string name="conflict_changed_again">Medzitým sa zmenila znova – toto je rozdiel teraz.</string>
     <string name="conflict_offline">Neuložené: %1$s</string>
     <string name="conflict_no_connection">bez spojenia s OneDrive</string>
+    <string name="edit_not_sent">Úprava neodoslaná: %1$s</string>
 </resources>
