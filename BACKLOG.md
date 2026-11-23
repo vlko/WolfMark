@@ -478,7 +478,7 @@ Z review 2026-11-17 (čítanie kódu, tri prieskumy). Poradie: najprv strata dá
   označené, §9 rozhodnuté. BACKLOG M2-02 podľa ADR 0010. `CLAUDE.md`: výnimka lexera (ADR 0007), dve aplikácie
   a postup overenia. ADR 0002 odkazuje na 0011. Nové ADR 0014 (zmena zvonka) a 0015 (kôš podľa disku).
   **Otvorené:** riadok „Stav“ v starších ADR, ADR k stratégii smoke testov a redakcii tajomstiev.
-- 🟨 **M11-16 – Poistka watcheru: kontrola posledných dní.** Watcher môže ostať ticho bez chyby (uspanie počítača,
+- ✅ **M11-16 – Poistka watcheru: kontrola posledných dní.** Watcher môže ostať ticho bez chyby (uspanie počítača,
   pozastavený OneDrive) a okrem štartu disk s indexom nič neporovnávalo. Pri aktivácii okna a po prebudení
   (minútový časovač mlčal aspoň 3 min) sa porovnajú priečinky posledných 7 dní – jeden mesiac, okolo prvého dva
   (`AppHost.RefreshRecentAsync`, `RecentScan`, `NoteIndexer.ScanMonthAsync`). Len metadáta, obsah iba pri zmenenom
@@ -491,7 +491,7 @@ Z review 2026-11-17 (čítanie kódu, tri prieskumy). Poradie: najprv strata dá
   poznámky (`NoteCreated` pre otvorenú cestu), zmazanie a vytvorenie v jednom okamihu je zmena, nie nová poznámka,
   a pri návrate do okna sa otvorená poznámka porovná so súborom (`NoteEditorViewModel.CheckDiskAsync`): bez
   rozpísaných úprav sa načíta, s nimi sa opýta. Testy `ExternalChangeTests` (+3), `NoteWatcherTests` (+2).
-  **Otvorené:** či to na Windows s OneDrive naozaj bola táto príčina.
+  Autor potvrdil na Windows s OneDrive, že sa otvorená poznámka po zmene z telefónu obnoví (2026-11-23).
 
 Návrhy funkcií z review (mimo existujúcich M9): hľadanie a nahradenie v poznámke (Ctrl+F/H), obnova z koša v UI,
 záloha/verzie poznámok (SPEC §7), osnova dlhej poznámky, pripnuté poznámky.
@@ -585,7 +585,9 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   konflikt na výstražnej ikone; stavový riadok počíta čakajúce úpravy a konflikty. „Hotovo“ odošle úpravu hneď
   z otvorenej aplikácie (`MainViewModel.sendEdits`); `DeliveryWorker` ostáva len pre to, čo sa teraz odoslať nedá.
   Prvá verzia odoslanie nechávala celé na WorkManageri a na telefóne sa po „hotovo“ nič neodoslalo, kým autor
-  neodoslal ručne (2026-11-23; ručné odoslanie prešlo – skutočný OneDrive podmienený zápis prijíma). Importy z Claude Code sa
+  neodoslal ručne (2026-11-23; ručné odoslanie prešlo – skutočný OneDrive podmienený zápis prijíma).
+  Autor potvrdil na telefóne (2026-11-23): úprava sa zapíše do OneDrive a dorazí na počítač (podľa OneDrive
+  klienta za 3–5 minút). Priama cesta úprav cez lokálnu sieť sa nerobí – skomplikovala by proces (rozhodnutie autora). Importy z Claude Code sa
   neupravujú. *AK:* úprava z telefónu sa objaví na počítači; klávesnica nezmenší poznámku; po zabití aplikácie
   je rozpísaný text späť. *Stav:* zostavenie, lint, snímky Roborazzi (úpravy svetlá/tmavá, len poznámka, koncept,
   konflikt). View model bez unit testov (potrebuje aplikáciu s MSAL). **Otvorené – na telefóne:** klávesnica
