@@ -261,6 +261,43 @@ public sealed class NoteWatcherTests
     }
 
     [Fact]
+    public async Task A_note_gone_and_back_under_another_tag_is_one_rename()
+    {
+        // M11-17: a tag change from another device, delivered as a delete and a create instead of a rename.
+        using var f = new EngineFixture();
+        var path = await f.Engine.CreateAsync(At, "praca", "v1", Ct);
+        f.DrainEvents();
+        await using var watcher = new NoteWatcher(f.Engine, f.Hub, TimeProvider.System, NullLogger<NoteWatcher>.Instance, TimeSpan.FromMilliseconds(300));
+        watcher.Start();
+        var renamed = WolfMark.Core.Notes.NotePath.Create(path.Date!.Value, path.Name!.WithTag("doma"));
+
+        File.Delete(f.Engine.GetFullPath(path));
+        await File.WriteAllTextAsync(f.Engine.GetFullPath(renamed), "v1", Ct);
+
+        var e = Assert.IsType<NoteRenamed>(Assert.Single(await CollectAsync(f, TimeSpan.FromSeconds(2))));
+        Assert.Equal((path.RelativePath, renamed.RelativePath), (e.OldPath.RelativePath, e.NewPath.RelativePath));
+        Assert.Equal(ChangeOrigin.External, e.Origin);
+    }
+
+    [Fact]
+    public async Task A_deleted_note_and_a_new_one_of_another_moment_stay_two_changes()
+    {
+        using var f = new EngineFixture();
+        var path = await f.Engine.CreateAsync(At, "praca", "v1", Ct);
+        f.DrainEvents();
+        await using var watcher = new NoteWatcher(f.Engine, f.Hub, TimeProvider.System, NullLogger<NoteWatcher>.Instance, TimeSpan.FromMilliseconds(300));
+        watcher.Start();
+
+        File.Delete(f.Engine.GetFullPath(path));
+        await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(f.Engine.GetFullPath(path))!, "doma_1404.md"), "iná", Ct);
+
+        var events = await CollectAsync(f, TimeSpan.FromSeconds(2));
+        Assert.Equal(2, events.Count);
+        Assert.Contains(events, e => e is NoteDeleted d && d.Path.RelativePath == path.RelativePath);
+        Assert.Contains(events, e => e is NoteCreated c && c.Path.FileName == "doma_1404.md");
+    }
+
+    [Fact]
     public async Task External_create_and_delete()
     {
         using var f = new EngineFixture();

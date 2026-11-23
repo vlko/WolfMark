@@ -45,6 +45,17 @@ public sealed record NotePath
     /// <summary>Path of the original note for a OneDrive conflict copy.</summary>
     public NotePath? ConflictOriginal => IsStandard && Name!.IsConflictCopy ? Create(Date!.Value, Name.WithoutConflict()) : null;
 
+    /// <summary>
+    /// True when <paramref name="other"/> is this note under another tag: the same day and the same moment in the
+    /// name, another tag. A tag change is a rename (ADR 0010), and a sync client may deliver one as "this file is
+    /// gone, that one appeared" – this is how the two are recognised as one note.
+    /// </summary>
+    public bool IsRetagOf(NotePath other) =>
+        IsStandard && other.IsStandard && Date == other.Date && Name!.Time == other.Name!.Time
+        && string.Equals(Name.ConflictMarker, other.Name.ConflictMarker, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(RelativePath, other.RelativePath, StringComparison.OrdinalIgnoreCase)
+        && !(Name.Tag is { } a && other.Name.Tag is { } b ? Tags.TagName.Comparer.Equals(a, b) : Name.Tag is null && other.Name.Tag is null);
+
     public static string FormatDirectory(DateOnly date) =>
         string.Create(CultureInfo.InvariantCulture, $"{date.Year:D4}/{date.Month:D2}/{date.Day:D2}");
 

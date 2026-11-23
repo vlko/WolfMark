@@ -514,16 +514,35 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
                 await OnChangedOnDiskAsync(c.Path);
                 break;
             case NoteRenamed r when IsSame(r.OldPath):
-                Path = r.NewPath;
-                Tag = r.NewPath.Tag;
-                PathChanged?.Invoke(this, EventArgs.Empty);
-                RememberLastNote();
-                TrackCloud(); // the file has another name now
+                await FollowRenameAsync(r.NewPath);
+                break;
+            // The open note looked deleted, and here it is under another tag: the tag was changed elsewhere (the
+            // phone), and the rename reached this computer as two separate changes.
+            case NoteCreated c when IsDeletedExternally && IsPersisted && Path.IsRetagOf(c.Path):
+                await FollowRenameAsync(c.Path);
                 break;
             case NoteDeleted d when IsSame(d.Path) && IsPersisted:
                 IsDeletedExternally = true;
                 break;
         }
+    }
+
+    /// <summary>
+    /// The open note has another name now (its tag was changed outside the editor): the editor goes with it – what
+    /// is being typed stays and is saved under the new name. A rename can come together with new text (the phone
+    /// changed both), so the file is compared too.
+    /// </summary>
+    private async Task FollowRenameAsync(NotePath newPath)
+    {
+        Path = newPath;
+        Tag = newPath.Tag;
+        IsNonStandard = !newPath.IsStandard;
+        ConflictOriginal = newPath.ConflictOriginal;
+        IsDeletedExternally = false;
+        PathChanged?.Invoke(this, EventArgs.Empty);
+        RememberLastNote();
+        TrackCloud(); // the file has another name now
+        await CheckDiskAsync();
     }
 
     private async Task OnChangedOnDiskAsync(NotePath path)
@@ -548,7 +567,49 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
     /// </summary>
     public async Task CheckDiskAsync()
     {
-        if (Path is not { } path || !IsPersisted || ExternalChangePending || IsDeletedExternally || _diskHash is not { } known)
+        if (Path is not { } path || !IsPersisted || ExternalChangePending || _diskHash is not { } known)
+        {
+            return;
+        }
+
+        // Gone under its name, and exactly one note of the same moment under another tag is there: renamed.
+        var renamed = await Task.Run(async () =>
+        {
+            try
+            {
+                if (!path.IsStandard || _host.Engine.GetFile(path) is not null)
+                {
+                    return null;
+                }
+
+                NotePath? found = null;
+                await foreach (var file in _host.Engine.EnumerateDirectoryAsync(path.Directory, recursive: false, _host.ShutdownToken))
+                {
+                    if (path.IsRetagOf(file.Path))
+                    {
+                        if (found is not null)
+                        {
+                            return null; // two candidates: no telling which
+                        }
+
+                        found = file.Path;
+                    }
+                }
+
+                return found;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                return null;
+            }
+        });
+        if (renamed is not null && IsSame(path))
+        {
+            await FollowRenameAsync(renamed);
+            return;
+        }
+
+        if (IsDeletedExternally)
         {
             return;
         }

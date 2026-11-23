@@ -191,6 +191,7 @@ public sealed partial class NoteWatcher : IAsyncDisposable
                     continue;
                 }
 
+                PairRetags(pending, ready);
                 foreach (var p in ready)
                 {
                     pending.Remove(p.Key);
@@ -200,6 +201,55 @@ public sealed partial class NoteWatcher : IAsyncDisposable
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
+        }
+    }
+
+    /// <summary>
+    /// A note gone and the same note under another tag appeared: one rename, however the system told it. OneDrive
+    /// brings a tag change made on another device (the phone) as a rename, but a sync client is free to deliver it as
+    /// a delete and a create – reported like that, an open note would look deleted and be written again under its old
+    /// name. A half of such a pair that is due waits for the other half.
+    /// </summary>
+    private static void PairRetags(Dictionary<string, PendingChange> pending, List<PendingChange> ready)
+    {
+        for (var i = ready.Count - 1; i >= 0; i--)
+        {
+            var p = ready[i];
+            if (p.Kind is not (PendingKind.Deleted or PendingKind.Created) || !NotePath.TryParse(p.Key, out var path) || !path.IsStandard)
+            {
+                continue;
+            }
+
+            var wanted = p.Kind == PendingKind.Deleted ? PendingKind.Created : PendingKind.Deleted;
+            PendingChange? partner = null;
+            var several = false;
+            foreach (var other in pending.Values)
+            {
+                if (other.Kind == wanted && NotePath.TryParse(other.Key, out var otherPath) && path.IsRetagOf(otherPath))
+                {
+                    several = partner is not null;
+                    partner = other;
+                }
+            }
+
+            if (partner is null || several)
+            {
+                continue; // nothing to pair with, or no way to tell which
+            }
+
+            var partnerIndex = ready.IndexOf(partner);
+            if (partnerIndex < 0)
+            {
+                ready.RemoveAt(i); // the other half is still settling: both go out together
+                continue;
+            }
+
+            var (deleted, created) = p.Kind == PendingKind.Deleted ? (p, partner) : (partner, p);
+            pending.Remove(deleted.Key);
+            pending[created.Key] = created with { Kind = PendingKind.Renamed, OldKey = deleted.Key };
+            ready.RemoveAt(Math.Max(i, partnerIndex));
+            ready[Math.Min(i, partnerIndex)] = pending[created.Key];
+            i = Math.Min(i, partnerIndex);
         }
     }
 

@@ -492,6 +492,15 @@ Z review 2026-11-17 (čítanie kódu, tri prieskumy). Poradie: najprv strata dá
   a pri návrate do okna sa otvorená poznámka porovná so súborom (`NoteEditorViewModel.CheckDiskAsync`): bez
   rozpísaných úprav sa načíta, s nimi sa opýta. Testy `ExternalChangeTests` (+3), `NoteWatcherTests` (+2).
   Autor potvrdil na Windows s OneDrive, že sa otvorená poznámka po zmene z telefónu obnoví (2026-11-23).
+- 🟨 **M11-17 – Otvorená poznámka premenovaná pod rukou.** Zmena tagu na inom zariadení (telefón, M12-17) je
+  premenovanie súboru. Skutočné premenovanie editor nasledoval už predtým; nové je, že ho nasleduje aj vtedy, keď
+  ho synchronizačný klient doručí ako zmazanie starého a vznik nového súboru – inak by otvorená poznámka vyzerala
+  zmazaná a ďalším písaním by vznikla znova pod starým tagom. `NotePath.IsRetagOf` (ten istý deň a čas v mene, iný
+  tag); watcher také zmazanie + vznik hlási ako jedno `NoteRenamed` (polovica páru počká na druhú); editor vezme
+  novovzniknutú poznámku toho istého okamihu za svoju, aj keď prišla až po hláške o zmazaní, a pri návrate do okna
+  si ju nájde sám (`CheckDiskAsync`). Rozpísané úpravy ostávajú a uložia sa pod novým menom; ak prišiel s novým
+  menom aj nový text, načíta sa alebo sa editor opýta (ADR 0014). *Stav:* `ExternalChangeTests` (+5),
+  `NoteWatcherTests` (+2), Linux smoke. **Otvorené:** ako premenovanie od OneDrive na Windows naozaj dorazí.
 
 Návrhy funkcií z review (mimo existujúcich M9): hľadanie a nahradenie v poznámke (Ctrl+F/H), obnova z koša v UI,
 záloha/verzie poznámok (SPEC §7), osnova dlhej poznámky, pripnuté poznámky.

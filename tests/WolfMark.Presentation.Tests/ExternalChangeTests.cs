@@ -166,6 +166,82 @@ public sealed class ExternalChangeTests : IAsyncLifetime
         Assert.Equal("# Z iného počítača", await OnDiskAsync());
     }
 
+    private NotePath Retagged(string tag) => NotePath.Create(_path.Date!.Value, _path.Name!.WithTag(tag));
+
+    [Fact]
+    public async Task A_rename_under_the_editors_hands_keeps_what_is_being_typed()
+    {
+        // M11-17: the tag was changed on the phone while this note is open and half edited here.
+        _editor.OnTextEdited("# Rozpísané");
+        var renamed = Retagged("doma");
+        File.Move(FullPath, _host.Engine.GetFullPath(renamed));
+
+        await _editor.OnNoteEventAsync(new NoteRenamed(_path, renamed, ChangeOrigin.External));
+
+        Assert.Equal(renamed, _editor.Path);
+        Assert.Equal("doma", _editor.Tag);
+        Assert.Equal("# Rozpísané", _editor.Text);
+        Assert.False(_editor.ExternalChangePending);
+        await _editor.FlushAsync();
+        Assert.Equal("# Rozpísané", await File.ReadAllTextAsync(_host.Engine.GetFullPath(renamed), Ct));
+        Assert.False(File.Exists(FullPath)); // nothing was written back under the old name
+    }
+
+    [Fact]
+    public async Task A_note_that_vanished_and_came_back_under_another_tag_is_followed()
+    {
+        // The same rename, told as two changes with time between them.
+        var renamed = Retagged("doma");
+        File.Move(FullPath, _host.Engine.GetFullPath(renamed));
+        await _editor.OnNoteEventAsync(new NoteDeleted(_path, ChangeOrigin.External));
+        Assert.True(_editor.IsDeletedExternally);
+
+        await _editor.OnNoteEventAsync(new NoteCreated(renamed, ChangeOrigin.External));
+
+        Assert.False(_editor.IsDeletedExternally);
+        Assert.Equal(renamed, _editor.Path);
+        Assert.Equal("# Pôvodná", _editor.Text);
+    }
+
+    [Fact]
+    public async Task A_rename_that_came_with_new_text_loads_the_text_too()
+    {
+        var renamed = Retagged("doma");
+        File.Move(FullPath, _host.Engine.GetFullPath(renamed));
+        await File.WriteAllTextAsync(_host.Engine.GetFullPath(renamed), "# Z telefónu, pod iným tagom", Ct);
+
+        await _editor.OnNoteEventAsync(new NoteRenamed(_path, renamed, ChangeOrigin.External));
+
+        Assert.Equal(renamed, _editor.Path);
+        Assert.Equal("# Z telefónu, pod iným tagom", _editor.Text);
+    }
+
+    [Fact]
+    public async Task Coming_back_to_the_window_finds_the_note_under_its_new_tag()
+    {
+        var renamed = Retagged("doma");
+        File.Move(FullPath, _host.Engine.GetFullPath(renamed));
+
+        await _editor.CheckDiskAsync();
+
+        Assert.Equal(renamed, _editor.Path);
+        Assert.False(_editor.IsDeletedExternally);
+    }
+
+    [Fact]
+    public async Task Another_note_of_another_moment_is_not_taken_for_the_deleted_one()
+    {
+        File.Delete(FullPath);
+        await _editor.OnNoteEventAsync(new NoteDeleted(_path, ChangeOrigin.External));
+        var other = await _host.Engine.CreateAsync(At.AddMinutes(1), "doma", "# Iná", Ct);
+
+        await _editor.OnNoteEventAsync(new NoteCreated(other, ChangeOrigin.External));
+        await _editor.CheckDiskAsync();
+
+        Assert.True(_editor.IsDeletedExternally);
+        Assert.Equal(_path, _editor.Path);
+    }
+
     [Fact]
     public async Task A_note_deleted_on_disk_is_written_again_by_the_next_save()
     {
