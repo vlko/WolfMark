@@ -223,6 +223,44 @@ public sealed class NoteWatcherTests
     }
 
     [Fact]
+    public async Task A_note_replaced_by_another_file_is_reported_for_that_note()
+    {
+        // How a sync client brings a new version: the download lands beside the note and is moved over it.
+        using var f = new EngineFixture();
+        var path = await f.Engine.CreateAsync(At, "praca", "v1", Ct);
+        f.DrainEvents();
+        await using var watcher = new NoteWatcher(f.Engine, f.Hub, TimeProvider.System, NullLogger<NoteWatcher>.Instance, TimeSpan.FromMilliseconds(300));
+        watcher.Start();
+        var full = f.Engine.GetFullPath(path);
+        var download = full + "~RF1a2b3c.TMP";
+
+        await File.WriteAllTextAsync(download, "from the phone", Ct);
+        File.Move(download, full, overwrite: true);
+
+        // "Created" or "changed" depends on what the system tells of the move; the open editor reloads on either.
+        var e = Assert.Single(await CollectAsync(f, TimeSpan.FromSeconds(2)));
+        Assert.Equal(path.RelativePath, (e as NoteChanged)?.Path.RelativePath ?? Assert.IsType<NoteCreated>(e).Path.RelativePath);
+        Assert.Equal(ChangeOrigin.External, e.Origin);
+    }
+
+    [Fact]
+    public async Task A_note_deleted_and_written_again_at_once_is_a_change_not_a_new_note()
+    {
+        using var f = new EngineFixture();
+        var path = await f.Engine.CreateAsync(At, "praca", "v1", Ct);
+        f.DrainEvents();
+        await using var watcher = new NoteWatcher(f.Engine, f.Hub, TimeProvider.System, NullLogger<NoteWatcher>.Instance, TimeSpan.FromMilliseconds(300));
+        watcher.Start();
+        var full = f.Engine.GetFullPath(path);
+
+        File.Delete(full);
+        await File.WriteAllTextAsync(full, "v2", Ct);
+
+        var changed = Assert.IsType<NoteChanged>(Assert.Single(await CollectAsync(f, TimeSpan.FromSeconds(2))));
+        Assert.Equal(path.RelativePath, changed.Path.RelativePath);
+    }
+
+    [Fact]
     public async Task External_create_and_delete()
     {
         using var f = new EngineFixture();

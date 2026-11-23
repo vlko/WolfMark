@@ -331,6 +331,13 @@ public sealed partial class NoteWatcher : IAsyncDisposable
         {
             // Created followed by Changed stays Created; Created followed by Deleted becomes Deleted (resolved on emit).
             var merged = existing.Kind == PendingKind.Created && kind == PendingKind.Changed ? PendingKind.Created : kind;
+            if (existing.Kind == PendingKind.Deleted && kind == PendingKind.Created)
+            {
+                // Gone and back within a moment: the file was replaced (a sync client swapping in a downloaded
+                // version), not a new note – whoever has it open must hear of a change.
+                merged = PendingKind.Changed;
+            }
+
             if (existing.Kind == PendingKind.Renamed && kind is PendingKind.Changed or PendingKind.Created)
             {
                 merged = PendingKind.Renamed;

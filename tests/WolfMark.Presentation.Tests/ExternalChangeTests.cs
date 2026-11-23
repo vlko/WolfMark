@@ -122,6 +122,51 @@ public sealed class ExternalChangeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_file_swapped_in_over_the_open_note_is_loaded_too()
+    {
+        // OneDrive brings a version from the phone by moving a downloaded file over the note: the watcher sees a
+        // file appear, not a write.
+        await ChangeOnDiskAsync("# Z telefónu");
+
+        await _editor.OnNoteEventAsync(new NoteCreated(_path, ChangeOrigin.External));
+
+        Assert.False(_editor.ExternalChangePending);
+        Assert.Equal("# Z telefónu", _editor.Text);
+
+        _editor.OnTextEdited("# Rozpísané");
+        await ChangeOnDiskAsync("# Z telefónu, znova");
+        await _editor.OnNoteEventAsync(new NoteCreated(_path, ChangeOrigin.External));
+        Assert.True(_editor.ExternalChangePending);
+        Assert.Equal("# Rozpísané", _editor.Text);
+    }
+
+    [Fact]
+    public async Task Coming_back_to_the_window_loads_a_change_nobody_reported()
+    {
+        await _editor.CheckDiskAsync();
+        Assert.Equal("# Pôvodná", _editor.Text); // nothing changed: nothing happens
+
+        await ChangeOnDiskAsync("# Zmena, ktorú watcher prepásol");
+        await _editor.CheckDiskAsync();
+
+        Assert.False(_editor.ExternalChangePending);
+        Assert.Equal("# Zmena, ktorú watcher prepásol", _editor.Text);
+    }
+
+    [Fact]
+    public async Task Coming_back_with_unsaved_edits_asks_instead_of_loading()
+    {
+        _editor.OnTextEdited("# Rozpísané");
+        await ChangeOnDiskAsync("# Z iného počítača");
+
+        await _editor.CheckDiskAsync();
+
+        Assert.True(_editor.ExternalChangePending);
+        Assert.Equal("# Rozpísané", _editor.Text);
+        Assert.Equal("# Z iného počítača", await OnDiskAsync());
+    }
+
+    [Fact]
     public async Task A_note_deleted_on_disk_is_written_again_by_the_next_save()
     {
         File.Delete(FullPath);

@@ -506,17 +506,12 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
         switch (e)
         {
             case NoteChanged c when IsSame(c.Path):
-                if (_dirty)
-                {
-                    ExternalChangePending = true;
-                    LogChangedOnDiskPending(c.Path.RelativePath);
-                }
-                else
-                {
-                    await ReloadFromDiskAsync();
-                    LogChangedOnDiskReloaded(c.Path.RelativePath);
-                }
-
+                await OnChangedOnDiskAsync(c.Path);
+                break;
+            // A file moved over the open note arrives as "created": OneDrive brings a version from another device
+            // (the phone) by swapping the file, not by writing into it. For the note that is open it is a change.
+            case NoteCreated c when IsSame(c.Path) && IsPersisted:
+                await OnChangedOnDiskAsync(c.Path);
                 break;
             case NoteRenamed r when IsSame(r.OldPath):
                 Path = r.NewPath;
@@ -528,6 +523,71 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
             case NoteDeleted d when IsSame(d.Path) && IsPersisted:
                 IsDeletedExternally = true;
                 break;
+        }
+    }
+
+    private async Task OnChangedOnDiskAsync(NotePath path)
+    {
+        if (_dirty)
+        {
+            ExternalChangePending = true;
+            LogChangedOnDiskPending(path.RelativePath);
+        }
+        else
+        {
+            await ReloadFromDiskAsync();
+            LogChangedOnDiskReloaded(path.RelativePath);
+        }
+    }
+
+    /// <summary>
+    /// The window is back in front: is the file still what the editor last read or wrote? The watcher normally tells,
+    /// but it can miss a change (sleep, a paused OneDrive) – and a stale note that looks current is worse than a
+    /// reload. Without unsaved edits the note is reloaded, with them the user is asked, as for a reported change.
+    /// A file that is only in the cloud is not downloaded for this.
+    /// </summary>
+    public async Task CheckDiskAsync()
+    {
+        if (Path is not { } path || !IsPersisted || ExternalChangePending || IsDeletedExternally || _diskHash is not { } known)
+        {
+            return;
+        }
+
+        bool changed;
+        await _saveLock.WaitAsync(); // not in the middle of our own save: the hash is updated after the write
+        try
+        {
+            if (!IsSame(path) || _diskHash != known)
+            {
+                return;
+            }
+
+            var hash = await Task.Run(async () =>
+            {
+                try
+                {
+                    if (_host.Engine.GetFile(path) is not { IsCloudPlaceholder: false })
+                    {
+                        return null;
+                    }
+
+                    return (await _host.Engine.ReadSnapshotAsync(path, _host.ShutdownToken)).Hash;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+                {
+                    return null; // away for the moment; the next look will tell
+                }
+            });
+            changed = hash is not null && hash != known;
+        }
+        finally
+        {
+            _saveLock.Release();
+        }
+
+        if (changed && IsSame(path))
+        {
+            await OnChangedOnDiskAsync(path);
         }
     }
 
