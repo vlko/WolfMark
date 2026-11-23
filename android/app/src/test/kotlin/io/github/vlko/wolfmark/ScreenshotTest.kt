@@ -180,6 +180,20 @@ class ScreenshotTest {
         conflict("light").let { it.copy(conflict = it.conflict!!.copy(lines = mine.split('\n').take(6).map { l -> DiffLine(DiffKind.MINE, l) }, remoteMissing = true, message = "Neuložené: bez spojenia s OneDrive")) },
     )
 
+    /** A new note: the empty editor for today, under the tag the list is narrowed to. */
+    @Test
+    fun newNote() {
+        val path = NotePath.parse("2026/11/05/meeting_2301.md")!!
+        val note = MirrorNote(path, "", "", 0)
+        shot(
+            "new-note",
+            state.copy(
+                theme = "light", tagFilter = "meeting", open = OpenNote(note, "", editable = true, pending = EditState.DRAFT),
+                edit = EditSession(path, "new-1", null, false, "", "", TextFieldState(""), isNew = true),
+            ),
+        )
+    }
+
     @Test
     fun tagPicker() = shot("tag-picker", state.copy(theme = "light", tagPicker = true))
 

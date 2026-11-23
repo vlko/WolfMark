@@ -39,6 +39,14 @@ class EditDelivery(
     fun deliver(edit: PendingEdit): Outcome = synchronized(lock) {
         val current = store.find(edit.itemId) ?: return Outcome.SAVED
         if (current.state != EditState.READY) return if (current.state == EditState.CONFLICT) Outcome.CONFLICT else Outcome.RETRY_LATER
+        if (current.isNew) {
+            // A note written on the phone: a new file. One without any text never becomes a file (as on the desktop).
+            if (current.text.isBlank()) {
+                store.remove(current)
+                return Outcome.SAVED
+            }
+            return attempt { client -> createAnew(client, current) }
+        }
         attempt { client ->
             val base = current.baseTag ?: return@attempt compare(client, current)
             write(client, current, base)
@@ -118,17 +126,17 @@ class EditDelivery(
         return Outcome.CONFLICT
     }
 
-    /** Uploads the text as a new file – never over an existing one (`conflictBehavior=fail`). */
+    /** Uploads the text as a new file – never over an existing one (`conflictBehavior=fail`) – and shows it in the copy. */
     private fun createAnew(client: GraphClient, edit: PendingEdit): Outcome {
         val bytes = NoteContent.toBytes(edit.text, edit.crlf)
         val folder = vault().trim('/')
         val directory = edit.path.substringBeforeLast('/', "")
         val prefix = if (directory.isEmpty()) folder else "$folder/$directory"
         for (name in candidates(edit.path)) {
-            if (client.upload("$prefix/$name", bytes, "text/markdown")) {
-                store.remove(edit)
-                return Outcome.SAVED
-            }
+            val item = client.create("$prefix/$name", bytes, "text/markdown") ?: continue
+            mirror.adoptNew(item, if (directory.isEmpty()) name else "$directory/$name", bytes, now())
+            store.remove(edit)
+            return Outcome.SAVED
         }
         throw IOException("No free note name.")
     }

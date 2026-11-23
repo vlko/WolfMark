@@ -51,16 +51,30 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
      * Creates the file. Missing folders are created on the way.
      * @return false when a file of that name already exists – nothing was written.
      */
-    fun upload(path: String, data: ByteArray, contentType: String = "application/octet-stream"): Boolean {
+    fun upload(path: String, data: ByteArray, contentType: String = "application/octet-stream"): Boolean =
+        create(path, data, contentType, wantItem = false) != null
+
+    /**
+     * Creates the file like [upload] and tells what was created – for a note the phone wants to show at once.
+     * @return null when a file of that name already exists – nothing was written
+     */
+    fun create(path: String, data: ByteArray, contentType: String = "application/octet-stream"): DriveItem? =
+        create(path, data, contentType, wantItem = true)
+
+    private fun create(path: String, data: ByteArray, contentType: String, wantItem: Boolean): DriveItem? {
         val url = "${byPath(path)}:/content?@microsoft.graph.conflictBehavior=fail"
-        var status = put(url, data, contentType)
-        if (status == 404) {
+        var answer = put(url, data, contentType)
+        if (answer.first == 404) {
             createFolders(path.substringBeforeLast('/', ""))
-            status = put(url, data, contentType)
+            answer = put(url, data, contentType)
         }
-        return when (status) {
-            200, 201 -> true
-            409, 412 -> false
+        return when (val status = answer.first) {
+            200, 201 -> {
+                val item = runCatching { parseItem(JSONObject(answer.second)) }.getOrNull()?.takeIf { it.id.isNotEmpty() && it.name.isNotEmpty() }
+                // The answer need not say enough; then the file is asked for – but only by a caller that needs it.
+                item ?: if (wantItem) itemAt(path) ?: throw GraphException(status, "The created file cannot be read back.") else PLACEHOLDER
+            }
+            409, 412 -> null
             else -> throw GraphException(status, "Upload of $path failed ($status).")
         }
     }
@@ -179,14 +193,20 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
     /** The bytes of the file with this id; null when it is gone. */
     fun downloadItem(itemId: String): ByteArray? = fetch("${byId(itemId)}/content", "the file")
 
-    private fun put(url: String, data: ByteArray, contentType: String): Int {
+    /** The status and, for a success, the body of the answer. */
+    private fun put(url: String, data: ByteArray, contentType: String): Pair<Int, String> {
         val c = open(url, "PUT")
         try {
             c.doOutput = true
             c.setRequestProperty("Content-Type", contentType)
             c.setFixedLengthStreamingMode(data.size)
             c.outputStream.use { it.write(data) }
-            return c.responseCode.also { drain(c) }
+            val status = c.responseCode
+            if (status == 200 || status == 201) {
+                return status to runCatching { c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8) }.getOrDefault("")
+            }
+            drain(c)
+            return status to ""
         } finally {
             c.disconnect()
         }
@@ -333,6 +353,9 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
 
     companion object {
         private const val TIMEOUT_MS = 30_000
+
+        /** Stands for "created" where nobody asked what exactly. */
+        private val PLACEHOLDER = DriveItem("", "", null, isFolder = false, deleted = false, size = 0, modified = null, contentTag = null)
 
         fun encodePath(path: String): String =
             path.split('/').filter { it.isNotEmpty() }.joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }

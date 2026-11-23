@@ -21,6 +21,9 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
   overwritten: the app shows the difference line by line – what only the phone has, what only OneDrive has – and
   you choose: save yours as a new note beside the original, keep yours, or take the other version. Deciding can
   wait; the edit stays on the phone. Imports from Claude Code are not edited.
+- **Write a new note** with the + at the top: an empty editor for today, under the tag the list is narrowed to.
+  It is in the history at once and reaches OneDrive when you are done – later if there is no connection now. A
+  note nothing was typed into is never created.
 - **Change the tag** of a note by tapping it above the note: pick another one, none, or type a new one. The tag
   is part of the file name, so this renames the note in OneDrive at once – it needs a connection. The app never
   deletes a note, and renames one only for this.

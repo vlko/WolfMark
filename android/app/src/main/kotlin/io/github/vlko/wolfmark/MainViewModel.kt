@@ -15,7 +15,9 @@ import io.github.vlko.wolfmark.core.EditDelivery
 import io.github.vlko.wolfmark.core.EditState
 import io.github.vlko.wolfmark.core.LineDiff
 import io.github.vlko.wolfmark.core.MirrorNote
+import io.github.vlko.wolfmark.core.EditStore
 import io.github.vlko.wolfmark.core.NoteContent
+import io.github.vlko.wolfmark.core.NoteName
 import io.github.vlko.wolfmark.core.NotePath
 import io.github.vlko.wolfmark.core.NoteRetag
 import io.github.vlko.wolfmark.core.NoteText
@@ -67,6 +69,8 @@ class EditSession(
     val original: String,
     val started: String,
     val field: TextFieldState,
+    /** A note written on the phone that OneDrive does not have yet: [itemId] is the phone's own, nothing is based on. */
+    val isNew: Boolean = false,
 )
 
 /**
@@ -135,6 +139,8 @@ data class UiState(
     val pendingEdits: Int = 0,
     /** Edits that met another version in OneDrive and wait for a decision. */
     val editConflicts: Int = 0,
+    /** Paths (lower case) of notes written on the phone that OneDrive does not have yet. */
+    val unsent: Set<String> = emptySet(),
     /** The list of tags to pick another one for the open note is shown. */
     val tagPicker: Boolean = false,
     /** A tag change is on its way to OneDrive. */
@@ -208,6 +214,7 @@ interface Actions {
     fun setView(view: CalendarView) {}
     fun setFullNote(full: Boolean) {}
     fun open(note: MirrorNote) {}
+    fun newNote() {}
     fun startEdit() {}
     fun finishEdit() {}
     fun setEditPreview(formatted: Boolean) {}
@@ -284,15 +291,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     private suspend fun pendingCount(): Int = withContext(Dispatchers.IO) { app.queue.pending().size }
 
     private suspend fun loadNotes() {
-        class Loaded(val notes: List<MirrorNote>, val colors: TagColors, val pending: Int, val devices: List<DeviceLine>, val edits: Map<String, EditState>)
+        class Loaded(
+            val notes: List<MirrorNote>, val colors: TagColors, val pending: Int, val devices: List<DeviceLine>,
+            val edits: Map<String, EditState>, val unsent: Set<String>,
+        )
 
         val loaded = withContext(Dispatchers.IO) {
+            val edits = app.edits.all()
+            val copied = app.mirror.notes()
+            // Notes written on the phone that OneDrive does not have yet are notes all the same: they are in the
+            // history and the calendar from the moment they are written.
+            val known = copied.mapTo(HashSet()) { it.path.relativePath.lowercase() }
+            val written = edits.filter { it.isNew && it.path.lowercase() !in known }.mapNotNull(::unsent)
             Loaded(
-                app.mirror.notes(),
+                (copied + written).sortedWith(compareByDescending<MirrorNote> { it.day() }.thenByDescending { it.time() }.thenBy { it.path.relativePath }),
                 TagColors.parse(app.mirror.tagsJson()),
                 app.queue.pending().size,
                 app.devices.load().map { DeviceLine(it.name, it.addresses.joinToString(", ") + ":" + it.port) },
-                app.edits.all().associate { it.path.lowercase() to it.state },
+                edits.associate { it.path.lowercase() to it.state },
+                written.mapTo(HashSet()) { it.path.relativePath.lowercase() },
             )
         }
         val calendar = withContext(Dispatchers.Default) { CalendarModel(loaded.notes) }
@@ -308,6 +325,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 tags = tags,
                 tagFilter = s.tagFilter?.takeIf { key -> tags.any { TagName.key(it) == key } },
                 pendingShares = loaded.pending,
+                unsent = loaded.unsent,
                 pendingEdits = loaded.edits.values.count { it == EditState.READY },
                 editConflicts = loaded.edits.values.count { it == EditState.CONFLICT },
                 devices = loaded.devices,
@@ -334,6 +352,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 }
             }
         }
+    }
+
+    /** A note that so far exists only on the phone, as the lists show it. */
+    private fun unsent(edit: PendingEdit): MirrorNote? {
+        val path = NotePath.parse(edit.path) ?: return null
+        val summary = NoteText.summarize(edit.text)
+        return MirrorNote(path, summary.title.ifEmpty { path.fileName.removeSuffix(".md") }, summary.preview, edit.changedMs, summary.openTasks, summary.doneTasks)
     }
 
     /** Opens the Microsoft sign-in page from [from]. (The plain [Actions.signIn] cannot: it has no window.) */
@@ -536,6 +561,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
 
             val shown = withContext(Dispatchers.IO) {
                 val file = app.mirror.read(note.path)
+                val unsent = if (file == null) unsentAt(note.path) else null
+                if (unsent != null) {
+                    // Written on the phone, not in OneDrive yet: its text is the one kept here.
+                    return@withContext Shown(prepare(note.path, NoteText.body(unsent.text)), true, unsent.state)
+                }
                 val pending = app.mirror.version(note.path)?.let { app.edits.find(it.itemId) }
                 // An edit finished on the phone is how the note reads here, also before OneDrive has it.
                 val text = if (pending?.state == EditState.READY) pending.text else file
@@ -551,6 +581,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         }
     }
 
+    /** The note written on the phone and not sent yet that has this path, if there is one. */
+    private fun unsentAt(path: NotePath): PendingEdit? =
+        app.edits.all().firstOrNull { it.isNew && it.path.equals(path.relativePath, ignoreCase = true) }
+
+    // A new note (M12-18).
+
+    /**
+     * A new note for today, now: the editor opens empty and the note gets the tag the list is narrowed to (none
+     * otherwise) – changed, like any tag, by tapping it. Nothing is created until something is typed, and nothing
+     * needs a connection: the note waits on the phone like an edit.
+     */
+    override fun newNote() {
+        finishEdit()
+        val s = _state.value
+        if (s.screen != Screen.NOTES) return
+        val now = java.time.LocalDateTime.now()
+        val tag = s.tagFilter?.let { key -> s.tags.firstOrNull { TagName.key(it) == key } }
+            ?.takeIf { TagName.key(it) != TagName.key(NoteContent.CLAUDE_CODE_TAG) }
+        var name = NoteName.create(tag, now.hour, now.minute)
+        val directory = NotePath.directory(now.toLocalDate())
+        // A second note of the same minute is told apart at once, as the desktop does it.
+        val taken = s.notes.mapTo(HashSet()) { it.path.relativePath.lowercase() }
+        while ("$directory/${name.fileName}".lowercase() in taken) name = name.nextCollisionCandidate(now.second)
+        val path = NotePath.parse("$directory/${name.fileName}") ?: return
+        val note = MirrorNote(path, "", "", System.currentTimeMillis())
+        val session = EditSession(path, EditStore.newId(), null, false, "", "", TextFieldState(""), isNew = true)
+        _state.update { it.opened(note).copy(open = OpenNote(note, "", editable = true, pending = EditState.DRAFT), edit = session, editPreview = null, error = null) }
+        watchDraft(session)
+    }
+
+    private fun watchDraft(session: EditSession) {
+        draftJob?.cancel()
+        draftJob = viewModelScope.launch {
+            // What is typed is put away a moment after the last key – not on every key.
+            snapshotFlow { session.field.text.toString() }.drop(1).collectLatest { text ->
+                delay(DRAFT_DELAY_MS)
+                withContext(Dispatchers.IO) { runCatching { keep(session, text, EditState.DRAFT) } }
+            }
+        }
+    }
+
     // Editing (ADR 0018).
 
     /** Opens the editor on the open note: on its text in the copy, or on a draft left from before. */
@@ -559,7 +630,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         if (_state.value.edit != null || !open.editable) return
         viewModelScope.launch {
             val session = withContext(Dispatchers.IO) {
-                val version = app.mirror.version(open.note.path) ?: return@withContext null
+                val version = app.mirror.version(open.note.path)
+                if (version == null) {
+                    // Not in the copy: a note written on the phone and not sent yet goes on from its own text.
+                    var unsent = unsentAt(open.note.path) ?: return@withContext null
+                    if (unsent.state == EditState.READY) unsent = app.edits.update(unsent, state = EditState.DRAFT)
+                    return@withContext EditSession(open.note.path, unsent.itemId, null, false, "", unsent.text, TextFieldState(unsent.text), isNew = true)
+                }
                 val file = app.mirror.read(open.note.path) ?: return@withContext null
                 var pending = app.edits.find(version.itemId)
                 // A conflict is decided first; it is not written over by typing on.
@@ -575,14 +652,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
             } ?: return@launch
             _state.update { if (it.open?.note?.path == session.note && it.edit == null) it.copy(edit = session) else it }
             if (_state.value.edit !== session) return@launch
-            draftJob?.cancel()
-            draftJob = launch {
-                // What is typed is put away a moment after the last key – not on every key.
-                snapshotFlow { session.field.text.toString() }.drop(1).collectLatest { text ->
-                    delay(DRAFT_DELAY_MS)
-                    withContext(Dispatchers.IO) { runCatching { keep(session, text, EditState.DRAFT) } }
-                }
-            }
+            watchDraft(session)
         }
     }
 
@@ -617,6 +687,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         val open = _state.value.open ?: return
         if (_state.value.tagBusy) return
         val before = open.note.path
+        val session = _state.value.edit?.takeIf { it.note == before }
+        if (session?.isNew == true || before.relativePath.lowercase() in _state.value.unsent) {
+            retagUnsent(before, tag, session)
+            return
+        }
         if (!Net.of(app).internet) {
             _state.update { it.copy(tagPicker = false, error = app.getString(R.string.tag_needs_connection)) }
             return
@@ -639,6 +714,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
             }
             _state.update { it.copy(tagBusy = false, tagPicker = false, error = problem) }
             if (result is NoteRetag.Result.Renamed) loadNotes()
+        }
+    }
+
+    /**
+     * A note that OneDrive does not have yet has no file to rename: its tag is only the name it will get, so it is
+     * changed here, with or without a connection.
+     */
+    private fun retagUnsent(before: NotePath, tag: String?, session: EditSession?) {
+        val name = before.name ?: return
+        val target = runCatching { name.withTag(tag) }.getOrNull() ?: return
+        val path = NotePath.parse(before.relativePath.substringBeforeLast('/') + "/" + target.fileName) ?: return
+        session?.note = path
+        _state.update { s ->
+            s.copy(tagPicker = false, open = s.open?.takeIf { it.note.path == before }?.let { it.copy(note = it.note.copy(path = path)) } ?: s.open)
+        }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { unsentAt(before)?.let { app.edits.moved(it, path.relativePath) } } }
+            if (session == null) loadNotes()
         }
     }
 
@@ -699,7 +792,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     }
 
     private fun keep(session: EditSession, text: String, state: EditState, baseTag: String? = session.baseTag) =
-        app.edits.put(session.note.relativePath, session.itemId, baseTag, text, session.crlf, state)
+        if (session.isNew) app.edits.putNew(session.note.relativePath, text, state, session.itemId)
+        else app.edits.put(session.note.relativePath, session.itemId, baseTag, text, session.crlf, state)
 
     /**
      * Leaves the editor: the text is kept as an edit to be sent and the note reads as edited at once. The same text
@@ -713,6 +807,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         viewModelScope.launch {
             val send = withContext(Dispatchers.IO) {
                 runCatching {
+                    if (session.isNew) {
+                        // A note nothing was typed into never becomes a file.
+                        if (text.isBlank()) {
+                            app.edits.find(session.itemId)?.let(app.edits::remove)
+                            return@runCatching false
+                        }
+                        keep(session, text, EditState.READY)
+                        return@runCatching true
+                    }
                     if (text == session.original) {
                         app.edits.find(session.itemId)?.let(app.edits::remove)
                         return@runCatching false
@@ -727,9 +830,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
             }
             if (send) {
                 // The note reads as edited at once; then OneDrive gets it, and a conflict is shown right away.
+                if (session.isNew) loadNotes() // it joins the lists before it is sent
                 _state.value.open?.takeIf { it.note.path == session.note }?.let { load(it.note) }
                 if (sendEdits()) openConflict()
             } else {
+                // A new note left empty was never a note: whatever was open last is shown again.
+                if (session.isNew) _state.update { if (it.open?.note?.path == session.note) it.copy(open = null) else it }
                 loadNotes()
                 _state.value.open?.takeIf { it.note.path == session.note }?.let { load(it.note) }
             }

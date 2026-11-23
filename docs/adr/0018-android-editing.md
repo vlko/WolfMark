@@ -43,6 +43,9 @@ má len Graph – a jeho kópia môže byť hodiny stará.
 - **Režim úprav má obrazovku pre seba** (ako „len poznámka“): bez kalendára, histórie a záložiek tagov; po
   skončení sa vráti predošlé zobrazenie.
 
+- **Nová poznámka z telefónu** (M12-18) je nový súbor `tag_HHmm.md` dnešného dňa – to isté, čo zdieľanie, len
+  s vlastným textom a tagom. Čaká v `EditStore` s vlastným id (`new-…`), kým ju OneDrive nemá; v zoznamoch je hneď.
+
 ## Dôsledky
 - Kontrola a zápis nie sú jedna atomická operácia (ako pri ADR 0014): medzi otvorením relácie a nahratím bajtov je
   okno v milisekundách. Stratu vtedy kryje história verzií OneDrive.

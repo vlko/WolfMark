@@ -34,6 +34,9 @@ class FakeOneDrive(private val autoCreateFolders: Boolean = true) : AutoCloseabl
     /** The answer to an upload carries no content tag (the client must ask for the item). */
     var tagInUploadAnswer = true
 
+    /** The answer to a created file is the file (as Graph answers); false: an answer that says nothing. */
+    var itemInCreateAnswer = true
+
     /** Run once when a session is about to be opened – the desktop changing the file at the worst moment. */
     var beforeSession: (() -> Unit)? = null
     private val sessions = HashMap<String, String>() // session → item id
@@ -192,8 +195,9 @@ class FakeOneDrive(private val autoCreateFolders: Boolean = true) : AutoCloseabl
                 }
                 if (nodes.containsKey(path.lowercase())) return respond(x, 409, """{"error":{"code":"nameAlreadyExists"}}""")
                 if (!query.contains("conflictBehavior=fail")) return respond(x, 400, "would replace")
-                add(Node("id${nextId++}", path, false, x.requestBody.readBytes()))
-                respond(x, 201, "{}")
+                val created = Node("id${nextId++}", path, false, x.requestBody.readBytes())
+                add(created)
+                respond(x, 201, if (itemInCreateAnswer) json(created, false).toString() else "{}")
             } else {
                 val node = nodes[path.lowercase()] ?: return respond(x, 404, "")
                 x.responseHeaders.add("Location", "http://127.0.0.1:${server.address.port}/raw/${GraphClient.encodePath(node.path)}")

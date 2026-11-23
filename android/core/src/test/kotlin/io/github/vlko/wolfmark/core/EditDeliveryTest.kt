@@ -170,6 +170,52 @@ class EditDeliveryTest {
     }
 
     @Test
+    fun aNoteWrittenOnThePhoneIsCreatedOnceAndIsInTheCopyAtOnce() {
+        seed()
+        val written = store.putNew("2026/11/17/doma_1200.md", "# Z telefónu\n- [ ] kúpiť\n", EditState.READY)
+        online = false
+        assertEquals(EditDelivery.Outcome.RETRY_LATER, delivery.deliver(written))
+        assertNull(drive.text("WolfMark/2026/11/17/doma_1200.md"))
+
+        online = true
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(written))
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(written)) // the worker with the same note: nothing more
+
+        assertEquals("# Z telefónu\n- [ ] kúpiť\n", drive.text("WolfMark/2026/11/17/doma_1200.md"))
+        assertEquals(2, drive.files().size)
+        assertTrue(store.all().isEmpty())
+        val created = mirror.notes().single { it.path.tag == "doma" }
+        assertEquals("Z telefónu", created.title)
+        assertEquals(1, created.openTasks)
+        assertEquals(drive.tag("WolfMark/2026/11/17/doma_1200.md"), mirror.version(created.path)!!.contentTag)
+        // The change feed reports the new file: it is here already.
+        drive.requests.clear()
+        mirror.sync(drive.client(), "WolfMark")
+        assertTrue(drive.requests.none { "/raw/" in it })
+        assertEquals(2, mirror.notes().size)
+    }
+
+    @Test
+    fun aNewNoteNeverTakesTheNameOfAnotherAndAnEmptyOneIsNotCreated() {
+        seed()
+        drive.itemInCreateAnswer = false // an answer that does not say what was created: the file is asked for
+        val sameMinute = store.putNew(note, "druhá poznámka tej minúty", EditState.READY)
+        val empty = store.putNew("2026/11/17/1300.md", "  \n", EditState.READY)
+        val draft = store.putNew("2026/11/17/1400.md", "rozpísaná", EditState.DRAFT)
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(sameMinute))
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(empty))
+        assertEquals(EditDelivery.Outcome.RETRY_LATER, delivery.deliver(draft))
+
+        assertEquals("# Porada\n\n- [ ] zavolať\n", drive.text(remote))
+        assertEquals("druhá poznámka tej minúty", drive.text("WolfMark/2026/11/17/praca_092727.md"))
+        assertEquals(listOf("WolfMark/2026/11/17/praca_0927.md", "WolfMark/2026/11/17/praca_092727.md"), drive.files())
+        assertEquals("rozpísaná", store.all().single().text)
+        assertTrue(store.all().single().isNew)
+        assertEquals(2, mirror.notes().size)
+    }
+
+    @Test
     fun aDraftIsNeverSent() {
         seed()
         val draft = edit(EditState.DRAFT) { "rozpísané" }

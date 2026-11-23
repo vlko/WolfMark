@@ -175,6 +175,9 @@ fun NoteEditor(edit: EditSession, scale: Float, modifier: Modifier = Modifier) {
     val covered = keyboardCover()
     val highlight = remember(p, base) { MarkdownColours(p, base) }
     WithFormatMenu(edit.field, modifier.then(covered.modifier).padding(bottom = covered.height)) {
+        if (edit.field.text.isEmpty()) {
+            Text(stringResource(R.string.editor_placeholder), Modifier.padding(top = 6.dp), style = TextStyle(fontSize = base.sp, lineHeight = (base * 1.45f).sp, color = p.inkTertiary))
+        }
         BasicTextField(
             state = edit.field,
             modifier = Modifier.fillMaxSize().padding(top = 6.dp, end = 8.dp).focusRequester(focus),

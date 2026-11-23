@@ -423,7 +423,7 @@ There is a small Android app in the [`android/`](android/README.md) folder. It d
 
 Two things to know before you try it:
 
-- **Editing is careful.** The pencil above a note opens it as plain Markdown; *done* saves it to OneDrive, also
+- **Writing and editing are careful.** The + starts a new note; the pencil above a note opens it as plain Markdown; *done* saves it to OneDrive, also
   later when the phone is offline now. An edit is written only over the version it started from – if the note
   changed elsewhere in the meantime nothing is overwritten: the app shows the difference and you choose which
   version stays, or keep both. Tapping a note's tag changes it (a rename

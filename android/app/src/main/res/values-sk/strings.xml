@@ -130,4 +130,6 @@
     <string name="tag_needs_connection">Zmena tagu potrebuje spojenie s OneDrive.</string>
     <string name="tag_not_possible">Tag tejto poznámky sa tu zmeniť nedá.</string>
     <string name="tag_failed">Tag sa nezmenil: %1$s</string>
+    <string name="new_note">Nová poznámka</string>
+    <string name="editor_placeholder">Začni písať…</string>
 </resources>

@@ -275,6 +275,25 @@ class NoteMirror(private val root: File) {
     }
 
     /**
+     * This phone has just created a note in OneDrive: it is in the copy at once, and the change feed, which reports
+     * it again, has nothing to download.
+     * @param relativePath the note's path under the notes folder
+     */
+    @Synchronized
+    fun adoptNew(item: DriveItem, relativePath: String, bytes: ByteArray, nowMs: Long = System.currentTimeMillis()) {
+        if (item.id.isEmpty() || NotePath.parse(relativePath) == null) return
+        val target = resolve(relativePath) ?: return
+        writeAtomically(target, bytes)
+        val summary = NoteText.summarize(decode(bytes))
+        val modified = item.modified?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: nowMs
+        entries[item.id] = Entry(
+            item.id, relativePath, item.contentTag, modified, summary.title.ifEmpty { relativePath.substringAfterLast('/').removeSuffix(".md") },
+            summary.preview, summary.openTasks, summary.doneTasks,
+        )
+        save()
+    }
+
+    /**
      * This phone has just renamed a note in OneDrive (its tag was changed): the copy follows at once, and the change
      * feed, which reports the rename again, finds it done.
      * @param relativePath the note's new path under the notes folder

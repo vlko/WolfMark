@@ -25,6 +25,8 @@ enum class EditState {
  * @param crlf the file had `\r\n` line ends: they are restored when it is written
  * @param remoteTag in a conflict: the content tag of the version found in OneDrive
  * @param remoteText in a conflict: that version's text (`\n` line ends); null when the note was deleted there
+ * @param isNew a note written on the phone that OneDrive does not have at all yet: [itemId] is the phone's own
+ * (`new-…`), [path] the name it is to get, and sending it creates a file – never over an existing one
  */
 class PendingEdit internal constructor(
     val path: String,
@@ -37,6 +39,7 @@ class PendingEdit internal constructor(
     val remoteText: String?,
     val changedMs: Long,
     internal val directory: File,
+    val isNew: Boolean = false,
 ) {
     /** In a conflict: the note is no longer in OneDrive. */
     val remoteMissing: Boolean get() = state == EditState.CONFLICT && remoteText == null
@@ -65,22 +68,30 @@ class EditStore(private val root: File) {
     ): PendingEdit =
         PendingEdit(path, itemId, baseTag, text, crlf, state, null, null, changedMs, directory(itemId)).also(::write)
 
+    /**
+     * Stores a note that is new on the phone – under [itemId] when it is the same new note again (typing goes on),
+     * otherwise under an id of its own.
+     */
+    @Synchronized
+    fun putNew(path: String, text: String, state: EditState, itemId: String = newId(), changedMs: Long = System.currentTimeMillis()): PendingEdit =
+        PendingEdit(path, itemId, null, text, false, state, null, null, changedMs, directory(itemId), isNew = true).also(::write)
+
     /** The same edit with another text or state (typing goes on, "done" was pressed, a decision was taken back). */
     @Synchronized
     fun update(edit: PendingEdit, text: String = edit.text, state: EditState = edit.state, changedMs: Long = edit.changedMs): PendingEdit =
-        PendingEdit(edit.path, edit.itemId, edit.baseTag, text, edit.crlf, state, edit.remoteTag, edit.remoteText, changedMs, edit.directory)
+        PendingEdit(edit.path, edit.itemId, edit.baseTag, text, edit.crlf, state, edit.remoteTag, edit.remoteText, changedMs, edit.directory, edit.isNew)
             .also(::write)
 
     /** Marks the edit as conflicting with the version found in OneDrive ([remoteText] null: the note is gone there). */
     @Synchronized
     fun conflict(edit: PendingEdit, remoteTag: String?, remoteText: String?): PendingEdit =
-        PendingEdit(edit.path, edit.itemId, edit.baseTag, edit.text, edit.crlf, EditState.CONFLICT, remoteTag, remoteText, edit.changedMs, edit.directory)
+        PendingEdit(edit.path, edit.itemId, edit.baseTag, edit.text, edit.crlf, EditState.CONFLICT, remoteTag, remoteText, edit.changedMs, edit.directory, edit.isNew)
             .also(::write)
 
     /** The note was renamed (its tag changed): the edit goes with it. */
     @Synchronized
     fun moved(edit: PendingEdit, path: String): PendingEdit =
-        PendingEdit(path, edit.itemId, edit.baseTag, edit.text, edit.crlf, edit.state, edit.remoteTag, edit.remoteText, edit.changedMs, edit.directory)
+        PendingEdit(path, edit.itemId, edit.baseTag, edit.text, edit.crlf, edit.state, edit.remoteTag, edit.remoteText, edit.changedMs, edit.directory, edit.isNew)
             .also(::write)
 
     @Synchronized
@@ -106,6 +117,7 @@ class EditStore(private val root: File) {
             .put("remoteTag", edit.remoteTag ?: "")
             .put("hasRemote", edit.remoteText != null)
             .put("changed", edit.changedMs)
+            .put("new", edit.isNew)
         replace(File(dir, DESCRIPTION), json.toString())
     }
 
@@ -131,12 +143,16 @@ class EditStore(private val root: File) {
             remoteText = if (o.optBoolean("hasRemote")) File(dir, REMOTE).readText() else null,
             changedMs = o.optLong("changed"),
             directory = dir,
+            isNew = o.optBoolean("new"),
         )
     }.getOrNull()
 
-    private companion object {
-        const val DESCRIPTION = "edit.json"
-        const val TEXT = "text.md"
-        const val REMOTE = "remote.md"
+    companion object {
+        /** The id of a note that exists only on the phone so far. */
+        fun newId(): String = "new-" + java.util.UUID.randomUUID()
+
+        private const val DESCRIPTION = "edit.json"
+        private const val TEXT = "text.md"
+        private const val REMOTE = "remote.md"
     }
 }
