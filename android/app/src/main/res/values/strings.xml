@@ -114,4 +114,12 @@
     <string name="conflict_offline">Not saved: %1$s</string>
     <string name="conflict_no_connection">no connection to OneDrive</string>
     <string name="edit_not_sent">Edit not sent: %1$s</string>
+    <string name="tag_change">Change tag</string>
+    <string name="tag_new">New tag</string>
+    <string name="tag_use">Use</string>
+    <string name="tag_invalid">Letters, digits and \'-\' only</string>
+    <string name="tag_hint">The tag is in the file name: the note is renamed in OneDrive right away.</string>
+    <string name="tag_needs_connection">Changing the tag needs a connection to OneDrive.</string>
+    <string name="tag_not_possible">The tag of this note cannot be changed here.</string>
+    <string name="tag_failed">Tag not changed: %1$s</string>
 </resources>

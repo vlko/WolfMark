@@ -17,6 +17,7 @@ import io.github.vlko.wolfmark.core.LineDiff
 import io.github.vlko.wolfmark.core.MirrorNote
 import io.github.vlko.wolfmark.core.NoteContent
 import io.github.vlko.wolfmark.core.NotePath
+import io.github.vlko.wolfmark.core.NoteRetag
 import io.github.vlko.wolfmark.core.NoteText
 import io.github.vlko.wolfmark.core.PendingEdit
 import io.github.vlko.wolfmark.core.TagColors
@@ -58,7 +59,8 @@ data class OpenNote(val note: MirrorNote, val markdown: String?, val editable: B
  * @param started the text the field began with – [original], or an earlier draft
  */
 class EditSession(
-    val note: NotePath,
+    /** Changes when the note's tag is changed while it is edited – the text goes on under the new name. */
+    @Volatile var note: NotePath,
     val itemId: String,
     val baseTag: String?,
     val crlf: Boolean,
@@ -133,6 +135,10 @@ data class UiState(
     val pendingEdits: Int = 0,
     /** Edits that met another version in OneDrive and wait for a decision. */
     val editConflicts: Int = 0,
+    /** The list of tags to pick another one for the open note is shown. */
+    val tagPicker: Boolean = false,
+    /** A tag change is on its way to OneDrive. */
+    val tagBusy: Boolean = false,
     /** The conflict being decided; it has the screen while it is here. */
     val conflict: ConflictView? = null,
     val syncing: Boolean = false,
@@ -205,6 +211,9 @@ interface Actions {
     fun startEdit() {}
     fun finishEdit() {}
     fun setEditPreview(formatted: Boolean) {}
+    fun openTagPicker() {}
+    fun closeTagPicker() {}
+    fun changeTag(tag: String?) {}
     fun openConflict() {}
     fun resolveConflict(choice: ConflictChoice) {}
     fun closeConflict() {}
@@ -588,6 +597,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         viewModelScope.launch {
             val markdown = withContext(Dispatchers.IO) { prepare(session.note, NoteText.body(text)) }
             _state.update { if (it.edit === session) it.copy(editPreview = markdown) else it }
+        }
+    }
+
+    // The tag of the open note (M12-17).
+
+    override fun openTagPicker() = _state.update { s ->
+        if (s.open?.let { it.editable && it.note.path.isStandard } == true) s.copy(tagPicker = true, error = null) else s
+    }
+
+    override fun closeTagPicker() = _state.update { if (it.tagBusy) it else it.copy(tagPicker = false) }
+
+    /**
+     * Another tag for the open note: its file is renamed in OneDrive, now – there is no waiting list for this, so
+     * without a connection it says so and changes nothing. What is being typed stays in the editor and goes on
+     * under the new name.
+     */
+    override fun changeTag(tag: String?) {
+        val open = _state.value.open ?: return
+        if (_state.value.tagBusy) return
+        val before = open.note.path
+        if (!Net.of(app).internet) {
+            _state.update { it.copy(tagPicker = false, error = app.getString(R.string.tag_needs_connection)) }
+            return
+        }
+        _state.update { it.copy(tagBusy = true, error = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { app.retag.retag(before, tag) }.getOrElse { NoteRetag.Result.Failed(it.message ?: it.javaClass.simpleName) } }
+            val problem = when (result) {
+                is NoteRetag.Result.Renamed -> {
+                    _state.value.edit?.takeIf { it.note == before }?.note = result.path
+                    _state.update { s ->
+                        s.copy(open = s.open?.takeIf { it.note.path == before }?.let { it.copy(note = it.note.copy(path = result.path)) } ?: s.open)
+                    }
+                    null
+                }
+                NoteRetag.Result.Unchanged -> null
+                NoteRetag.Result.Offline -> app.getString(R.string.tag_needs_connection)
+                NoteRetag.Result.NotPossible -> app.getString(R.string.tag_not_possible)
+                is NoteRetag.Result.Failed -> app.getString(R.string.tag_failed, result.message)
+            }
+            _state.update { it.copy(tagBusy = false, tagPicker = false, error = problem) }
+            if (result is NoteRetag.Result.Renamed) loadNotes()
         }
     }
 

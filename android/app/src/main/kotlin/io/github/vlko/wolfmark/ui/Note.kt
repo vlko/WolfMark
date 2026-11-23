@@ -106,8 +106,12 @@ fun NoteBar(open: OpenNote, state: UiState, a: Actions, modifier: Modifier = Mod
         }
         // The tag has what the buttons leave: its own width when there is room, shortened when there is not.
         Box(Modifier.weight(1f).padding(end = 6.dp), contentAlignment = Alignment.CenterStart) {
+            // The tag is in the file name: tapping it offers another one (a rename in OneDrive, M12-17).
+            val canRetag = open.editable && note.path.isStandard
             Row(
-                Modifier.height(26.dp).clip(RoundedCornerShape(3.dp)).background(p.subtleFill).padding(horizontal = 8.dp),
+                Modifier.height(26.dp).clip(RoundedCornerShape(3.dp)).background(p.subtleFill)
+                    .then(if (canRetag) Modifier.clickable(onClickLabel = stringResource(R.string.tag_change), role = Role.Button, onClick = a::openTagPicker) else Modifier)
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(10.dp).background(p.tag(state.colors.of(note.path.tag))))

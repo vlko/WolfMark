@@ -47,6 +47,21 @@ public sealed class SharedNoteNameVectorsTests
     }
 
     [Fact]
+    public void Another_tag_changes_only_the_tag_in_the_name()
+    {
+        // The phone renames a note the same way when its tag is changed there (ADR 0018).
+        var count = 0;
+        foreach (var v in Vectors.GetProperty("retag").EnumerateArray())
+        {
+            Assert.True(NoteName.TryParse(v.GetProperty("file").GetString()!, out var name));
+            Assert.Equal(v.GetProperty("expected").GetString(), name.WithTag(v.GetProperty("tag").GetString()).FileName);
+            count++;
+        }
+
+        Assert.True(count > 5);
+    }
+
+    [Fact]
     public void A_taken_name_gets_seconds_and_then_a_number()
     {
         foreach (var v in Vectors.GetProperty("collisions").EnumerateArray())

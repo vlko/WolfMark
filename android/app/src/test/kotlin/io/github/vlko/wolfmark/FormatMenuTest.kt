@@ -3,6 +3,9 @@ package io.github.vlko.wolfmark
 import android.widget.Magnifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasSetTextAction
@@ -11,8 +14,10 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import io.github.vlko.wolfmark.core.MirrorNote
 import io.github.vlko.wolfmark.core.NotePath
 import io.github.vlko.wolfmark.ui.NoteEditor
+import io.github.vlko.wolfmark.ui.WolfMarkScreen
 import io.github.vlko.wolfmark.ui.WolfMarkTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -72,6 +77,33 @@ class FormatMenuTest {
         compose.onNodeWithText("TASK").performClick()
         compose.waitForIdle()
         assertEquals("- [ ] word and more", field.text.toString())
+    }
+
+    /** M12-17: the tag in the note's bar opens the list of tags; a tag picked there is asked for. */
+    @Test
+    fun theTagOfTheNoteOpensTheListAndATagIsPicked() {
+        val note = MirrorNote(NotePath.parse("2026/11/05/work_2208.md")!!, "Note", "", 0)
+        val asked = ArrayList<String?>()
+        var state by mutableStateOf(
+            UiState(screen = Screen.NOTES, theme = "light", notes = listOf(note), tags = listOf("meeting", "work"), open = OpenNote(note, "text", editable = true), fullNote = true),
+        )
+        val actions = object : Actions {
+            override fun openTagPicker() {
+                state = state.copy(tagPicker = true)
+            }
+
+            override fun changeTag(tag: String?) {
+                asked += tag
+            }
+        }
+        compose.setContent { WolfMarkScreen(state, actions) }
+
+        compose.onNodeWithText("WORK").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("MEETING").performClick()
+        compose.onNodeWithText("NO TAG").performClick()
+
+        assertEquals(listOf("meeting", null), asked)
     }
 
     @Test

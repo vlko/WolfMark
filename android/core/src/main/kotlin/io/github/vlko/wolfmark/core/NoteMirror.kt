@@ -274,6 +274,25 @@ class NoteMirror(private val root: File) {
         return true
     }
 
+    /**
+     * This phone has just renamed a note in OneDrive (its tag was changed): the copy follows at once, and the change
+     * feed, which reports the rename again, finds it done.
+     * @param relativePath the note's new path under the notes folder
+     */
+    @Synchronized
+    fun renamed(itemId: String, relativePath: String) {
+        val entry = entries[itemId] ?: return
+        if (entry.path == relativePath || NotePath.parse(relativePath) == null) return
+        val old = resolve(entry.path)
+        val target = resolve(relativePath) ?: return
+        if (old != null && old.isFile) {
+            target.parentFile?.mkdirs()
+            if (!old.renameTo(target)) return // the change feed will bring it
+        }
+        entry.path = relativePath
+        save()
+    }
+
     private fun remove(entry: Entry): Boolean {
         resolve(entry.path)?.delete()
         return entries.remove(entry.id) != null

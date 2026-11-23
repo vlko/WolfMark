@@ -26,6 +26,13 @@ data class NoteName(
             append(EXTENSION)
         }
 
+    /** The same note under another tag (null: without one); everything else of the name stays, as on the desktop. */
+    fun withTag(tag: String?): NoteName {
+        val normalized = tag?.let(TagName::normalize)
+        require(normalized == null || TagName.isValid(normalized)) { "Invalid tag '$tag'." }
+        return copy(tag = normalized)
+    }
+
     /** The next name to try when this one is taken: first with seconds, then -2, -3, … */
     fun nextCollisionCandidate(secondsIfMissing: Int): NoteName =
         if (!hasSeconds) copy(second = secondsIfMissing, hasSeconds = true, suffix = 0)

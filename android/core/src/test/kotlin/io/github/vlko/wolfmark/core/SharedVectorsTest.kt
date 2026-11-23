@@ -46,6 +46,17 @@ class SharedVectorsTest {
     }
 
     @Test
+    fun anotherTagChangesOnlyTheTagInTheName() {
+        val retag = vectors("note-names.json").getJSONArray("retag")
+        assertTrue(retag.length() > 5)
+        for (i in 0 until retag.length()) {
+            val v = retag.getJSONObject(i)
+            val name = NoteName.parse(v.getString("file"))!!
+            assertEquals(v.getString("file"), v.getString("expected"), name.withTag(if (v.isNull("tag")) null else v.getString("tag")).fileName)
+        }
+    }
+
+    @Test
     fun aTakenNameGetsSecondsAndThenANumber() {
         val collisions = vectors("note-names.json").getJSONArray("collisions")
         for (i in 0 until collisions.length()) {

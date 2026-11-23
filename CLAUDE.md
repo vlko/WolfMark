@@ -54,7 +54,8 @@ typovo skontroluje aj WinUI projekty (PRI/manifest kroky sú mimo Windows vypnut
   zmena pravidla = zmena oboch implementácií aj vektorov v tej istej zmene.
 - Aplikácia poznámky číta, pridáva nové (`Share_HHmm.md`, obrázky do `assets`) a upravuje existujúce (ADR 0018).
   Existujúcu poznámku prepíše **len cez verziu, z ktorej úprava vyšla** (`GraphClient.replace` s `cTag`); pri zmene
-  inde nič nezapíše a rozhodne používateľ. Nové súbory len s `conflictBehavior=fail`. Nikdy nemaže ani nepremenúva.
+  inde nič nezapíše a rozhodne používateľ. Nové súbory len s `conflictBehavior=fail`. Nikdy nemaže. Premenúva
+  **len zmenou tagu** (`NoteRetag`, meno podľa `NoteName.withTag`), len s pripojením.
 - Rozpísaný text patrí do `EditStore`, nie do kópie poznámok (`NoteMirror` je obraz OneDrive a prepisuje sa).
 
 ## Pri neistote

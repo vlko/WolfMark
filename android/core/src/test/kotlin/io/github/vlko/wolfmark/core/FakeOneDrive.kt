@@ -147,6 +147,18 @@ class FakeOneDrive(private val autoCreateFolders: Boolean = true) : AutoCloseabl
                 beforeSession?.also { beforeSession = null }?.invoke()
             }
             val node = nodes.values.firstOrNull { it.id == id } ?: return respond(x, 404, "")
+            val patch = x.requestMethod == "PATCH" || (x.requestMethod == "POST" && x.requestHeaders.getFirst("X-HTTP-Method-Override") == "PATCH")
+            if (action.isEmpty() && patch) {
+                // A rename in place: the only change of an item the app makes.
+                val name = JSONObject(x.requestBody.readBytes().toString(Charsets.UTF_8)).getString("name")
+                val target = node.path.substringBeforeLast('/') + "/" + name
+                if (nodes[target.lowercase()]?.let { it !== node } == true) return respond(x, 409, """{"error":{"code":"nameAlreadyExists"}}""")
+                nodes.remove(node.path.lowercase())
+                node.path = target
+                nodes[target.lowercase()] = node
+                changes += node to false
+                return respond(x, 200, json(node, false).toString())
+            }
             return when (action) {
                 "" -> respond(x, 200, json(node, false).toString())
                 "content" -> {
@@ -165,6 +177,11 @@ class FakeOneDrive(private val autoCreateFolders: Boolean = true) : AutoCloseabl
         }
         if (rest == "root/children") return children(x, "")
         if (!rest.startsWith("root:/")) return respond(x, 400, "unsupported $raw")
+        if (!rest.removePrefix("root:/").contains(":/")) {
+            // The item at a path, no action after it.
+            val node = nodes[decode(rest.removePrefix("root:/")).lowercase()] ?: return respond(x, 404, "")
+            return respond(x, 200, json(node, false).toString())
+        }
         val path = decode(rest.removePrefix("root:/").substringBeforeLast(":/"))
         when (val action = rest.substringAfterLast(":/")) {
             "content" -> if (x.requestMethod == "PUT") {

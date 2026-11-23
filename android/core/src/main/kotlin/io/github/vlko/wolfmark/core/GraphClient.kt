@@ -146,6 +146,36 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
         getJson("${byId(itemId)}?\$select=id,name,parentReference,file,folder,deleted,size,lastModifiedDateTime,cTag")
             ?.let(::parseItem)?.takeIf { !it.deleted }
 
+    /** The file or folder at this path; null when there is none. */
+    fun itemAt(path: String): DriveItem? =
+        getJson("${byPath(path)}?\$select=id,name,parentReference,file,folder,deleted,size,lastModifiedDateTime,cTag")
+            ?.let(::parseItem)?.takeIf { !it.deleted }
+
+    /**
+     * Gives the file another name in its folder – the only renaming the app does: a note's tag is in its name.
+     * The content is not touched, so no version is asked for.
+     * @return the item under its new name; null when that name is taken or the file is gone – nothing was renamed
+     */
+    fun rename(itemId: String, newName: String): DriveItem? {
+        val body = JSONObject().put("name", newName).toString().toByteArray()
+        val c = open(byId(itemId), "PATCH")
+        try {
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body) }
+            return when (val status = c.responseCode) {
+                200 -> {
+                    val renamed = runCatching { parseItem(JSONObject(c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8))) }.getOrNull()
+                    renamed?.takeIf { it.name.isNotEmpty() } ?: item(itemId)
+                }
+                404, 409 -> null.also { drain(c) }
+                else -> throw GraphException(status, "Renaming failed ($status).").also { drain(c) }
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
     /** The bytes of the file with this id; null when it is gone. */
     fun downloadItem(itemId: String): ByteArray? = fetch("${byId(itemId)}/content", "the file")
 
@@ -277,7 +307,15 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
 
     private fun open(url: String, method: String): HttpURLConnection {
         val c = URI(url).toURL().openConnection() as HttpURLConnection
-        c.requestMethod = method
+        try {
+            c.requestMethod = method
+        } catch (e: java.net.ProtocolException) {
+            // Android's HttpURLConnection sends PATCH; the JDK's (the unit tests) refuses the word. There the
+            // request goes as a POST that says what it is.
+            if (method != "PATCH") throw e
+            c.requestMethod = "POST"
+            c.setRequestProperty("X-HTTP-Method-Override", "PATCH")
+        }
         c.connectTimeout = TIMEOUT_MS
         c.readTimeout = TIMEOUT_MS
         c.setRequestProperty("Authorization", "Bearer ${token()}")

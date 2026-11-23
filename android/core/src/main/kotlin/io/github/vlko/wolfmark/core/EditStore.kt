@@ -77,6 +77,12 @@ class EditStore(private val root: File) {
         PendingEdit(edit.path, edit.itemId, edit.baseTag, edit.text, edit.crlf, EditState.CONFLICT, remoteTag, remoteText, edit.changedMs, edit.directory)
             .also(::write)
 
+    /** The note was renamed (its tag changed): the edit goes with it. */
+    @Synchronized
+    fun moved(edit: PendingEdit, path: String): PendingEdit =
+        PendingEdit(path, edit.itemId, edit.baseTag, edit.text, edit.crlf, edit.state, edit.remoteTag, edit.remoteText, edit.changedMs, edit.directory)
+            .also(::write)
+
     @Synchronized
     fun remove(edit: PendingEdit) {
         edit.directory.deleteRecursively()

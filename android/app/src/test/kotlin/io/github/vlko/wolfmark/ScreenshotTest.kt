@@ -181,6 +181,9 @@ class ScreenshotTest {
     )
 
     @Test
+    fun tagPicker() = shot("tag-picker", state.copy(theme = "light", tagPicker = true))
+
+    @Test
     fun editFormatted() = shot("edit-formatted", editing("light").copy(editPreview = markdown))
 
     @Test

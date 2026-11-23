@@ -96,8 +96,9 @@ fun WolfMarkTheme(theme: String, content: @Composable () -> Unit) {
 fun WolfMarkScreen(state: UiState, a: Actions) {
     WolfMarkTheme(state.theme) {
         val p = LocalPalette.current
-        BackHandler(enabled = state.conflict != null || state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
+        BackHandler(enabled = state.tagPicker || state.conflict != null || state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
             when {
+                state.tagPicker -> a.closeTagPicker()
                 state.conflict != null -> a.closeConflict()
                 // Back out of the editor keeps what was typed, like "done".
                 state.edit != null -> a.finishEdit()
@@ -117,6 +118,7 @@ fun WolfMarkScreen(state: UiState, a: Actions) {
                 Screen.SETTINGS -> SettingsScreen(state, a)
                 Screen.NOTES -> state.conflict?.let { ConflictScreen(it, state, a) } ?: Notes(state, a)
             }
+            if (state.tagPicker && state.screen == Screen.NOTES) TagPicker(state, a)
         }
     }
 }

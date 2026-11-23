@@ -7,6 +7,7 @@ import io.github.vlko.wolfmark.core.EditDelivery
 import io.github.vlko.wolfmark.core.EditStore
 import io.github.vlko.wolfmark.core.GraphClient
 import io.github.vlko.wolfmark.core.NoteMirror
+import io.github.vlko.wolfmark.core.NoteRetag
 import io.github.vlko.wolfmark.core.ShareDelivery
 import io.github.vlko.wolfmark.core.ShareDevices
 import io.github.vlko.wolfmark.core.ShareQueue
@@ -27,6 +28,9 @@ class WolfMarkApp : Application() {
     val edits by lazy { EditStore(File(filesDir, "edits")) }
 
     val editDelivery by lazy { EditDelivery(edits, mirror, ::graphOrNull, { vault }) }
+
+    /** Changing a note's tag renames its file in OneDrive – only with a connection. */
+    val retag by lazy { NoteRetag(mirror, edits, ::graphOrNull, { vault }) }
 
     private val preferences by lazy { getSharedPreferences("settings", Context.MODE_PRIVATE) }
 

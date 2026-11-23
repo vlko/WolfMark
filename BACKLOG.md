@@ -619,3 +619,13 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   Krížik alebo Späť = neskôr, úprava čaká v telefóne. Bez spojenia rozhodnutie ohlási chybu a ostane na obrazovke.
   *Stav:* rozhodnutia pokrýva `EditDeliveryTest` (M12-11), rozdiel `MarkdownVectorsTest`; obrazovka snímkami
   (svetlá, tmavá, zmazaná poznámka po slovensky). **Otvorené – na telefóne:** celý priebeh so skutočným OneDrive.
+- 🟨 **M12-17 – Zmena tagu v telefóne (len s pripojením).** Ťuknutie na štítok tagu nad poznámkou – pri čítaní
+  aj počas úprav – otvorí výber (`TagPicker`): bez tagu, existujúce tagy, nový tag s kontrolou znakov. Tag je
+  v názve súboru, takže ide o premenovanie v OneDrive hneď (`NoteRetag`, `GraphClient.rename`); bez pripojenia sa
+  nič nezmení a aplikácia to povie. Meno podľa desktopu (`NoteName.withTag`, spoločné vektory `retag`
+  v `testdata/note-names.json`), obsadené meno dostane sekundy a číslo; značka konfliktnej kópie ostáva; poznámky
+  mimo `tag_HHmm` a importy Claude Code sa nepremenúvajú. Kópia v telefóne aj rozpísaná úprava idú s poznámkou.
+  ADR 0018 a `CLAUDE.md`: telefón premenúva len zmenou tagu. *AK:* poznámka má po zmene tagu v OneDrive nové meno
+  a to isté id; nič sa neprepíše. *Stav:* `NoteRetagTest` (7) proti falošnému OneDrive, vektory v oboch jazykoch,
+  test výberu tagu, snímka. **Otvorené – na telefóne:** skutočný Graph (`PATCH` mena, správanie pri obsadenom
+  mene) a ako premenovanie dorazí na desktop (M11-17).

@@ -2,6 +2,7 @@
 
 - Stav: prijaté (2026-11-22, rozhodnutie autora)
 - Backlog: M12-11 až M12-16
+- Backlog: M12-17 (zmena tagu), M12-18 (nová poznámka)
 - Mení: pravidlo z ADR 0017 a `CLAUDE.md` „aplikácia poznámky len číta a pridáva nové“
 
 ## Kontext
@@ -27,7 +28,14 @@ má len Graph – a jeho kópia môže byť hodiny stará.
   dňa a tagu, meno ako pri druhej poznámke tej istej minúty – sekundy, potom `-2`, `-3`). Rovnaký text na oboch
   stranách konflikt nie je.
 - **Poznámka zmazaná inde** je konflikt bez druhej verzie; „ponechať moju“ ju vytvorí znova pod pôvodným menom.
-- **Telefón naďalej nič nemaže ani nepremenúva** a nové súbory vytvára len s `conflictBehavior=fail`.
+- **Telefón nič nemaže** a nové súbory vytvára len s `conflictBehavior=fail`.
+- **Premenúva len zmenou tagu** (doplnené 2026-11-23, rozhodnutie autora). Tag je v názve súboru (ADR 0010), takže
+  iný tag je premenovanie: `PATCH` položky podľa id s menom podľa pravidla desktopu (`NoteName.WithTag`, spoločné
+  vektory `retag`); obsadené meno dostane sekundy a potom `-2`, `-3` ako pri `ChangeTagAsync`. Len **s pripojením
+  a hneď** – žiadna fronta: premenovanie, ktoré by čakalo, by sa mohlo stretnúť s iným menom, a jeho zlyhanie by
+  nemal kto rozhodnúť. Je **nepodmienené** (bez `If-Match`): obsah sa ním nestráca, a ak tag medzitým zmenil aj
+  počítač, platí posledná zmena. Čo Graph spraví pri premenovaní na obsadené meno, dokumentácia nehovorí – telefón
+  si preto meno najprv overí a 409 berie ako obsadené. Rozpísaná úprava ide s poznámkou (viaže sa na id).
 - **Text ako na desktope:** v editore `\n`, pri zápise konce riadkov, aké mal súbor; UTF-8 bez BOM. Prázdny text sa
   zapíše ako jeden koniec riadka (reláciou sa prázdny súbor nahrať nedá). Importy z Claude Code (tag `ClaudeCode`
   alebo `source: claudecode`) sa neupravujú – prepisuje ich synchronizácia.

@@ -20,7 +20,10 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
   ([ADR 0018](../docs/adr/0018-android-editing.md)): when the note changed elsewhere meanwhile, nothing is
   overwritten: the app shows the difference line by line – what only the phone has, what only OneDrive has – and
   you choose: save yours as a new note beside the original, keep yours, or take the other version. Deciding can
-  wait; the edit stays on the phone. Imports from Claude Code are not edited. The app never renames or deletes a note.
+  wait; the edit stays on the phone. Imports from Claude Code are not edited.
+- **Change the tag** of a note by tapping it above the note: pick another one, none, or type a new one. The tag
+  is part of the file name, so this renames the note in OneDrive at once – it needs a connection. The app never
+  deletes a note, and renames one only for this.
 
 <table>
 <tr>

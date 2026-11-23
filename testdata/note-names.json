@@ -18,6 +18,16 @@
     "praca_1403-1.md", "praca_1403-02.md", "praca_1403-.md", "praca_1403-2-.md", "pra ca_1403.md", "pr:aca_1403.md",
     "_1403.md", "a_b_1403.md", ".md", "praca_1403x.md"
   ],
+  "retag": [
+    { "file": "praca_1403.md", "tag": "doma", "expected": "doma_1403.md" },
+    { "file": "praca_1403.md", "tag": null, "expected": "1403.md" },
+    { "file": "1403.md", "tag": "Share", "expected": "Share_1403.md" },
+    { "file": "praca_140327-2.md", "tag": "doma", "expected": "doma_140327-2.md" },
+    { "file": "praca_1403-NAZOVPC.md", "tag": "doma", "expected": "doma_1403-NAZOVPC.md" },
+    { "file": "praca_1403-2-NAZOVPC.md", "tag": null, "expected": "1403-2-NAZOVPC.md" },
+    { "file": "praca_1403.md", "tag": "praca", "expected": "praca_1403.md" },
+    { "file": "práca_0905.md", "tag": "ďalší-tag", "expected": "ďalší-tag_0905.md" }
+  ],
   "collisions": [
     { "tag": "Share", "hour": 14, "minute": 3, "second": 27, "candidates": ["Share_1403.md", "Share_140327.md", "Share_140327-2.md", "Share_140327-3.md"] },
     { "tag": null, "hour": 9, "minute": 5, "second": 0, "candidates": ["0905.md", "090500.md", "090500-2.md"] }

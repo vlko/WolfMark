@@ -122,4 +122,12 @@
     <string name="conflict_offline">Neuložené: %1$s</string>
     <string name="conflict_no_connection">bez spojenia s OneDrive</string>
     <string name="edit_not_sent">Úprava neodoslaná: %1$s</string>
+    <string name="tag_change">Zmeniť tag</string>
+    <string name="tag_new">Nový tag</string>
+    <string name="tag_use">Použiť</string>
+    <string name="tag_invalid">Len písmená, číslice a \'-\'</string>
+    <string name="tag_hint">Tag je v názve súboru: poznámka sa v OneDrive hneď premenuje.</string>
+    <string name="tag_needs_connection">Zmena tagu potrebuje spojenie s OneDrive.</string>
+    <string name="tag_not_possible">Tag tejto poznámky sa tu zmeniť nedá.</string>
+    <string name="tag_failed">Tag sa nezmenil: %1$s</string>
 </resources>
