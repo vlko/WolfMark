@@ -638,6 +638,7 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   a to isté id; nič sa neprepíše. *Stav:* `NoteRetagTest` (7) proti falošnému OneDrive, vektory v oboch jazykoch,
   test výberu tagu, snímka. **Otvorené – na telefóne:** skutočný Graph (`PATCH` mena, správanie pri obsadenom
   mene) a ako premenovanie dorazí na desktop (M11-17).
+  Autor potvrdil, že aplikácia na telefóne funguje (2026-12-05); jednotlivé otvorené body vyššie nemenoval.
 - 🟨 **M12-18 – Nová poznámka v telefóne.** Tlačidlo + v hornej lište otvorí prázdny editor pre dnešok a aktuálny
   čas; tag je ten, podľa ktorého sa práve filtruje (inak žiadny), a mení sa ťuknutím na štítok – kým poznámka nie
   je v OneDrive, je to len jej budúce meno, takže to ide aj bez pripojenia. Poznámka, do ktorej sa nič nenapísalo,
@@ -648,3 +649,4 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   objaví na počítači pod menom `tag_HHmm.md` dňa, keď vznikla, raz. *Stav:* `EditDeliveryTest` (+2: offline a raz,
   obsadené meno, prázdna nevznikne), snímka prázdneho editora. View model bez unit testov. **Otvorené – na
   telefóne:** celý priebeh, aj v režime lietadlo a po zabití aplikácie s rozpísanou novou poznámkou.
+  Autor potvrdil, že aplikácia na telefóne funguje (2026-12-05); jednotlivé otvorené body vyššie nemenoval.
