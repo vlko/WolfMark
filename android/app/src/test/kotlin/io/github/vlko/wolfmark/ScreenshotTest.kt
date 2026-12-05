@@ -198,6 +198,11 @@ class ScreenshotTest {
     fun tagPicker() = shot("tag-picker", state.copy(theme = "light", tagPicker = true))
 
     @Test
+    @Config(qualifiers = "sk-w360dp-h780dp-xxhdpi")
+    fun tagPickerSaysWhyTheTagWasNotChanged() =
+        shot("tag-picker-offline-sk", state.copy(theme = "light", tagPicker = true, tagMessage = "Zmena tagu potrebuje spojenie s OneDrive."))
+
+    @Test
     fun editFormatted() = shot("edit-formatted", editing("light").copy(editPreview = markdown))
 
     @Test

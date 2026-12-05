@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -73,10 +74,22 @@ fun TagPicker(state: UiState, a: Actions) {
                 Spacer(Modifier.weight(1f))
                 IconBtn(Icons.Close, stringResource(R.string.back), a::closeTagPicker, enabled = !state.tagBusy)
             }
+            Box(Modifier.fillMaxWidth().height(2.dp).padding(top = 1.dp).background(p.divider))
             if (state.tagBusy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = p.accent, trackColor = p.window)
-            } else {
-                Box(Modifier.fillMaxWidth().height(2.dp).padding(top = 1.dp).background(p.divider))
+                // The rename is a few calls to OneDrive: seconds in which nothing else on this panel can be done –
+                // said plainly, in place of the list, so the app does not look stuck.
+                Row(Modifier.fillMaxWidth().padding(vertical = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    CircularProgressIndicator(Modifier.size(22.dp), color = p.accent, strokeWidth = 2.5.dp)
+                    Text(stringResource(R.string.tag_changing), Modifier.padding(start = 12.dp), style = TextStyle(fontSize = 15.sp, color = p.ink))
+                }
+                return@Column
+            }
+            state.tagMessage?.let {
+                Text(
+                    it,
+                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp).clip(RoundedCornerShape(3.dp)).background(p.error.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 8.dp),
+                    style = TextStyle(fontSize = 14.sp, lineHeight = 19.sp, color = p.error),
+                )
             }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
                 item { TagRow(stringResource(R.string.no_tag), p.tag(state.colors.of(null)), current == null, !state.tagBusy) { a.changeTag(null) } }

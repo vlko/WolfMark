@@ -145,6 +145,8 @@ data class UiState(
     val tagPicker: Boolean = false,
     /** A tag change is on its way to OneDrive. */
     val tagBusy: Boolean = false,
+    /** Why the tag was not changed – said in the list of tags itself, where the tap was. */
+    val tagMessage: String? = null,
     /** The conflict being decided; it has the screen while it is here. */
     val conflict: ConflictView? = null,
     val syncing: Boolean = false,
@@ -673,10 +675,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     // The tag of the open note (M12-17).
 
     override fun openTagPicker() = _state.update { s ->
-        if (s.open?.let { it.editable && it.note.path.isStandard } == true) s.copy(tagPicker = true, error = null) else s
+        if (s.open?.let { it.editable && it.note.path.isStandard } == true) s.copy(tagPicker = true, tagMessage = null, error = null) else s
     }
 
-    override fun closeTagPicker() = _state.update { if (it.tagBusy) it else it.copy(tagPicker = false) }
+    override fun closeTagPicker() = _state.update { if (it.tagBusy) it else it.copy(tagPicker = false, tagMessage = null) }
 
     /**
      * Another tag for the open note: its file is renamed in OneDrive, now – there is no waiting list for this, so
@@ -693,10 +695,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
             return
         }
         if (!Net.of(app).internet) {
-            _state.update { it.copy(tagPicker = false, error = app.getString(R.string.tag_needs_connection)) }
+            // Said where the tap was: the list stays, with the reason in it.
+            _state.update { it.copy(tagMessage = app.getString(R.string.tag_needs_connection)) }
             return
         }
-        _state.update { it.copy(tagBusy = true, error = null) }
+        _state.update { it.copy(tagBusy = true, tagMessage = null, error = null) }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { app.retag.retag(before, tag) }.getOrElse { NoteRetag.Result.Failed(it.message ?: it.javaClass.simpleName) } }
             val problem = when (result) {
@@ -712,7 +715,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 NoteRetag.Result.NotPossible -> app.getString(R.string.tag_not_possible)
                 is NoteRetag.Result.Failed -> app.getString(R.string.tag_failed, result.message)
             }
-            _state.update { it.copy(tagBusy = false, tagPicker = false, error = problem) }
+            // Changed: the list closes. Not changed: it stays and says why.
+            _state.update { it.copy(tagBusy = false, tagPicker = problem != null, tagMessage = problem) }
             if (result is NoteRetag.Result.Renamed) loadNotes()
         }
     }
@@ -727,7 +731,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         val path = NotePath.parse(before.relativePath.substringBeforeLast('/') + "/" + target.fileName) ?: return
         session?.note = path
         _state.update { s ->
-            s.copy(tagPicker = false, open = s.open?.takeIf { it.note.path == before }?.let { it.copy(note = it.note.copy(path = path)) } ?: s.open)
+            s.copy(tagPicker = false, tagMessage = null, open = s.open?.takeIf { it.note.path == before }?.let { it.copy(note = it.note.copy(path = path)) } ?: s.open)
         }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { runCatching { unsentAt(before)?.let { app.edits.moved(it, path.relativePath) } } }

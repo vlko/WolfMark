@@ -124,4 +124,5 @@
     <string name="tag_failed">Tag not changed: %1$s</string>
     <string name="new_note">New note</string>
     <string name="editor_placeholder">Start writing…</string>
+    <string name="tag_changing">Changing the tag in OneDrive…</string>
 </resources>
