@@ -27,6 +27,10 @@ má len Graph – a jeho kópia môže byť hodiny stará.
   konflikt sa ukáže znova), *vziať novšiu* (úprava sa zahodí), *uložiť moju ako novú* (nová poznámka toho istého
   dňa a tagu, meno ako pri druhej poznámke tej istej minúty – sekundy, potom `-2`, `-3`). Rovnaký text na oboch
   stranách konflikt nie je.
+  Štvrtá voľba *upraviť ručne* (doplnené 2026-12-07): obe verzie v jednom texte, rozdiely medzi značkami
+  `<<<<<<<` / `=======` / `>>>>>>>` ako vo verzionovacom systéme, v editore. Úprava je potom založená na verzii
+  OneDrive, ktorá bola zobrazená; s ponechanými značkami sa neodošle. Nie je to automatické zlučovanie – text
+  skladá človek.
 - **Poznámka zmazaná inde** je konflikt bez druhej verzie; „ponechať moju“ ju vytvorí znova pod pôvodným menom.
 - **Telefón nič nemaže** a nové súbory vytvára len s `conflictBehavior=fail`.
 - **Premenúva len zmenou tagu** (doplnené 2026-11-23, rozhodnutie autora). Tag je v názve súboru (ADR 0010), takže

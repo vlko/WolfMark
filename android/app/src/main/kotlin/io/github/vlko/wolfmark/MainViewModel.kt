@@ -98,6 +98,12 @@ enum class ConflictChoice {
 
     /** The phone's text becomes a note of its own beside the original. */
     BOTH,
+
+    /**
+     * Both versions in one text with the differences marked (`<<<<<<<` … `>>>>>>>`), opened in the editor to be put
+     * right by hand; what is saved then goes over the version in OneDrive that was shown.
+     */
+    BY_HAND,
 }
 
 data class FolderPicker(val path: String, val folders: List<String>?, val loading: Boolean)
@@ -766,6 +772,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     override fun resolveConflict(choice: ConflictChoice) {
         val shown = _state.value.conflict ?: return
         if (shown.busy) return
+        if (choice == ConflictChoice.BY_HAND) return mergeByHand(shown)
         _state.update { it.copy(conflict = shown.copy(busy = true, message = null)) }
         viewModelScope.launch {
             val next = withContext(Dispatchers.IO) {
@@ -795,6 +802,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         }
     }
 
+    /**
+     * The conflict is put right by hand: the edit becomes a draft that holds both versions, based on the version of
+     * OneDrive that was shown, and the editor opens on it. Nothing is sent while the markers are in the text.
+     */
+    private fun mergeByHand(shown: ConflictView) {
+        if (shown.remoteMissing) return
+        viewModelScope.launch {
+            val ready = withContext(Dispatchers.IO) {
+                runCatching {
+                    val edit = app.edits.find(shown.itemId)?.takeIf { it.state == EditState.CONFLICT } ?: return@runCatching false
+                    val theirs = edit.remoteText ?: return@runCatching false
+                    val merged = LineDiff.merged(edit.text, theirs, app.getString(R.string.conflict_marker_mine), app.getString(R.string.conflict_marker_theirs))
+                    app.edits.put(edit.path, edit.itemId, edit.remoteTag, merged, edit.crlf, EditState.DRAFT)
+                    true
+                }.getOrDefault(false)
+            }
+            if (!ready) {
+                _state.update { it.copy(conflict = it.conflict?.copy(message = app.getString(R.string.conflict_gone))) }
+                return@launch
+            }
+            val note = _state.value.notes.firstOrNull { it.path.relativePath.equals(shown.path, ignoreCase = true) }
+            _state.update { s ->
+                val opened = if (note != null) s.opened(note).copy(open = OpenNote(note, s.open?.takeIf { it.note.path == note.path }?.markdown, editable = true, pending = EditState.DRAFT)) else s
+                opened.copy(conflict = null, error = null)
+            }
+            loadNotes()
+            if (note != null) startEdit()
+        }
+    }
+
     private fun keep(session: EditSession, text: String, state: EditState, baseTag: String? = session.baseTag) =
         if (session.isNew) app.edits.putNew(session.note.relativePath, text, state, session.itemId)
         else app.edits.put(session.note.relativePath, session.itemId, baseTag, text, session.crlf, state)
@@ -809,6 +846,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         val text = session.field.text.toString()
         _state.update { it.copy(edit = null, editPreview = null) }
         viewModelScope.launch {
+            var unfinished = false
             val send = withContext(Dispatchers.IO) {
                 runCatching {
                     if (session.isNew) {
@@ -822,6 +860,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                     }
                     if (text == session.original) {
                         app.edits.find(session.itemId)?.let(app.edits::remove)
+                        return@runCatching false
+                    }
+                    // A conflict being put right by hand that still has its markers is not finished: it stays a
+                    // draft – a note with "<<<<<<<" in it must not reach OneDrive by leaving the editor.
+                    if (LineDiff.hasMarkers(text)) {
+                        keep(session, text, EditState.DRAFT)
+                        unfinished = true
                         return@runCatching false
                     }
                     // The copy may hold the very text this edit began with under a newer tag (the earlier edit of
@@ -840,6 +885,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
             } else {
                 // A new note left empty was never a note: whatever was open last is shown again.
                 if (session.isNew) _state.update { if (it.open?.note?.path == session.note) it.copy(open = null) else it }
+                if (unfinished) _state.update { it.copy(error = app.getString(R.string.conflict_markers_left)) }
                 loadNotes()
                 _state.value.open?.takeIf { it.note.path == session.note }?.let { load(it.note) }
             }

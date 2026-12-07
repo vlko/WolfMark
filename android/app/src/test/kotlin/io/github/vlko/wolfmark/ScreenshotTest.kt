@@ -167,6 +167,16 @@ class ScreenshotTest {
         conflict = ConflictView("id1", notes.first().path.relativePath, LineDiff.compact(LineDiff.diff(mine, theirs)), remoteMissing = false),
     )
 
+    /** "Edit by hand": both versions in the editor, the differences between markers. */
+    @Test
+    fun conflictByHand() {
+        val merged = LineDiff.merged(mine, theirs, "phone", "OneDrive")
+        shot(
+            "conflict-by-hand",
+            state.copy(theme = "light", edit = EditSession(notes.first().path, "id1", "c:2", false, theirs, merged, TextFieldState(merged, TextRange(merged.indexOf("<<<<<<<"))))),
+        )
+    }
+
     @Test
     fun conflictLight() = shot("conflict-light", conflict("light"))
 

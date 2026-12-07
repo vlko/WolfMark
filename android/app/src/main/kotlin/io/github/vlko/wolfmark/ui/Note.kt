@@ -74,6 +74,7 @@ import io.github.vlko.wolfmark.OpenNote
 import io.github.vlko.wolfmark.R
 import io.github.vlko.wolfmark.UiState
 import io.github.vlko.wolfmark.core.EditState
+import io.github.vlko.wolfmark.core.LineDiff
 import io.github.vlko.wolfmark.core.LineInfo
 import io.github.vlko.wolfmark.core.MarkdownEditing
 import io.github.vlko.wolfmark.core.MarkdownHighlight
@@ -245,9 +246,24 @@ private class MarkdownColours(private val p: Palette, private val base: Float) :
 
     private val styles = MarkdownTokenKind.entries.associateWith(::style)
 
+    /** The lines that fence two versions of a conflict being put right by hand: they must not be overlooked. */
+    private val marker = SpanStyle(color = p.error, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Normal, fontFamily = mono, background = p.error.copy(alpha = 0.12f))
+
     override fun TextFieldBuffer.transformOutput() {
-        for (range in MarkdownHighlight.ranges(asCharSequence())) {
+        val text = asCharSequence()
+        for (range in MarkdownHighlight.ranges(text)) {
             addStyle(styles.getValue(range.kind), range.start, range.end)
+        }
+        if (!LineDiff.hasMarkers(text.toString())) return
+        var start = 0
+        while (start <= text.length) {
+            var end = start
+            while (end < text.length && text[end] != '\n') end++
+            val line = text.subSequence(start, end)
+            if (end > start && (line.startsWith(LineDiff.MARK_MINE) || line.startsWith(LineDiff.MARK_THEIRS) || line.toString() == LineDiff.MARK_BETWEEN)) {
+                addStyle(marker, start, end)
+            }
+            start = end + 1
         }
     }
 }

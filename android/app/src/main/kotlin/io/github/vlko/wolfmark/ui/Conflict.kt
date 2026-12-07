@@ -86,6 +86,8 @@ fun ConflictScreen(conflict: ConflictView, state: UiState, a: Actions) {
             } else {
                 // The one that loses nothing first.
                 FlatBtn(stringResource(R.string.conflict_keep_both), { a.resolveConflict(ConflictChoice.BOTH) }, Modifier.fillMaxWidth(), fill = p.ink, ink = p.window, enabled = enabled)
+                // Both versions in one text, to be put right in the editor.
+                FlatBtn(stringResource(R.string.conflict_by_hand), { a.resolveConflict(ConflictChoice.BY_HAND) }, Modifier.fillMaxWidth(), enabled = enabled)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FlatBtn(stringResource(R.string.conflict_keep_mine), { a.resolveConflict(ConflictChoice.MINE) }, Modifier.weight(1f), enabled = enabled)
                     FlatBtn(stringResource(R.string.conflict_take_theirs), { a.resolveConflict(ConflictChoice.THEIRS) }, Modifier.weight(1f), enabled = enabled)

@@ -87,6 +87,63 @@ object LineDiff {
     }
 
     /**
+     * Both versions in one text, to be put right by hand: what they share once, and every place where they differ
+     * as a block between markers, the way version control shows a conflict –
+     * ```
+     * <<<<<<< phone
+     * the phone's lines
+     * =======
+     * OneDrive's lines
+     * >>>>>>> OneDrive
+     * ```
+     * A side that has nothing at such a place leaves its half empty.
+     */
+    fun merged(mine: String, theirs: String, mineLabel: String, theirsLabel: String): String {
+        val out = ArrayList<String>()
+        val mineRun = ArrayList<String>()
+        val theirsRun = ArrayList<String>()
+        fun flush() {
+            if (mineRun.isEmpty() && theirsRun.isEmpty()) return
+            out += "$MARK_MINE $mineLabel"
+            out += mineRun
+            out += MARK_BETWEEN
+            out += theirsRun
+            out += "$MARK_THEIRS $theirsLabel"
+            mineRun.clear()
+            theirsRun.clear()
+        }
+        for (line in diff(mine, theirs)) {
+            when (line.kind) {
+                DiffKind.MINE -> mineRun += line.text
+                DiffKind.THEIRS -> theirsRun += line.text
+                else -> {
+                    flush()
+                    out += line.text
+                }
+            }
+        }
+        flush()
+        return out.joinToString("\n")
+    }
+
+    /**
+     * True while a text still has a block of [merged] in it – a note in that state is not finished. (A lone line of
+     * equals signs is ordinary Markdown: only the opening and the closing marker together count.)
+     */
+    fun hasMarkers(text: String): Boolean {
+        var opened = false
+        for (line in text.split('\n')) {
+            if (line.startsWith("$MARK_MINE ") || line == MARK_MINE) opened = true
+            if (opened && (line.startsWith("$MARK_THEIRS ") || line == MARK_THEIRS)) return true
+        }
+        return false
+    }
+
+    const val MARK_MINE = "<<<<<<<"
+    const val MARK_BETWEEN = "======="
+    const val MARK_THEIRS = ">>>>>>>"
+
+    /**
      * The difference with long unchanged stretches folded: [context] lines stay around every change, the rest become
      * one [DiffKind.GAP] line carrying their count.
      */

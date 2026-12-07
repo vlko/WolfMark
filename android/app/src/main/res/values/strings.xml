@@ -125,4 +125,9 @@
     <string name="new_note">New note</string>
     <string name="editor_placeholder">Start writing…</string>
     <string name="tag_changing">Changing the tag in OneDrive…</string>
+    <string name="conflict_by_hand">Edit by hand</string>
+    <string name="conflict_marker_mine">phone</string>
+    <string name="conflict_marker_theirs" translatable="false">OneDrive</string>
+    <string name="conflict_markers_left">Not sent: the text still has the marks of the two versions (&lt;&lt;&lt;&lt;&lt;&lt;&lt; and &gt;&gt;&gt;&gt;&gt;&gt;&gt;). It is kept as a draft.</string>
+    <string name="conflict_gone">This edit is no longer waiting.</string>
 </resources>

@@ -627,7 +627,13 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   znova, ukáže sa nový rozdiel), *Vziať novšiu*. Poznámka zmazaná inde: *Uložiť môj text znova* / *Zahodiť môj text*.
   Krížik alebo Späť = neskôr, úprava čaká v telefóne. Bez spojenia rozhodnutie ohlási chybu a ostane na obrazovke.
   *Stav:* rozhodnutia pokrýva `EditDeliveryTest` (M12-11), rozdiel `MarkdownVectorsTest`; obrazovka snímkami
-  (svetlá, tmavá, zmazaná poznámka po slovensky). **Otvorené – na telefóne:** celý priebeh so skutočným OneDrive.
+  (svetlá, tmavá, zmazaná poznámka po slovensky). Autor potvrdil, že sa konflikt na telefóne zobrazil (2026-12-07).
+  Doplnená štvrtá voľba *Upraviť ručne* (návrh autora): obe verzie sa spoja do jedného textu, rozdielne miesta sú
+  medzi značkami `<<<<<<< telefón` / `=======` / `>>>>>>> OneDrive` (`LineDiff.merged`), a otvorí sa editor; značky
+  sú v ňom zvýraznené. Výsledok sa zapíše cez verziu OneDrive, ktorá bola zobrazená. Kým sú značky v texte,
+  úprava sa neodošle a ostane ako koncept (`LineDiff.hasMarkers`) – aby sa `<<<<<<<` nedostalo do poznámky
+  odchodom z editora. *Stav:* test spojenia a značiek v jadre, snímka editora so spojeným textom; view model bez
+  unit testov. **Otvorené – na telefóne:** ručná úprava so skutočným OneDrive.
 - 🟨 **M12-17 – Zmena tagu v telefóne (len s pripojením).** Ťuknutie na štítok tagu nad poznámkou – pri čítaní
   aj počas úprav – otvorí výber (`TagPicker`): bez tagu, existujúce tagy, nový tag s kontrolou znakov. Tag je
   v názve súboru, takže ide o premenovanie v OneDrive hneď (`NoteRetag`, `GraphClient.rename`); bez pripojenia sa

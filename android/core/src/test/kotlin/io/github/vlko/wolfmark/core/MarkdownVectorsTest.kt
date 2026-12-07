@@ -154,6 +154,43 @@ class MarkdownVectorsTest {
     }
 
     @Test
+    fun bothVersionsGoIntoOneTextWithTheDifferencesMarked() {
+        val mine = "# Porada\n\n- [x] zavolať\n- [ ] poslať\nkoniec\nlen v telefóne"
+        val theirs = "# Porada\n\n- [ ] zavolať\n- [ ] poslať\npridané na počítači\nkoniec"
+
+        val merged = LineDiff.merged(mine, theirs, "telefón", "OneDrive")
+
+        assertEquals(
+            """
+            # Porada
+
+            <<<<<<< telefón
+            - [x] zavolať
+            =======
+            - [ ] zavolať
+            >>>>>>> OneDrive
+            - [ ] poslať
+            <<<<<<< telefón
+            =======
+            pridané na počítači
+            >>>>>>> OneDrive
+            koniec
+            <<<<<<< telefón
+            len v telefóne
+            =======
+            >>>>>>> OneDrive
+            """.trimIndent(),
+            merged,
+        )
+        assertTrue(LineDiff.hasMarkers(merged))
+        assertEquals(mine, LineDiff.merged(mine, mine, "a", "b"))
+        // Tidied up by hand: no markers left. A heading underlined with equals signs is not one.
+        assertTrue(!LineDiff.hasMarkers("# Porada\n\nNadpis\n=======\n- [x] zavolať"))
+        assertTrue(!LineDiff.hasMarkers(">>>>>>> citát v citáte\n<<<<<<< nie je blok"))
+        assertTrue(LineDiff.hasMarkers("a\n<<<<<<< telefón\nb\n>>>>>>> OneDrive"))
+    }
+
+    @Test
     fun longUnchangedStretchesAreFolded() {
         val same = (1..20).map { "riadok $it" }
         val mine = (same.take(10) + "moje" + same.drop(10)).joinToString("\n")

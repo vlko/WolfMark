@@ -19,7 +19,9 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
   is no connection now. An edit is written **only over the version it started from**
   ([ADR 0018](../docs/adr/0018-android-editing.md)): when the note changed elsewhere meanwhile, nothing is
   overwritten: the app shows the difference line by line – what only the phone has, what only OneDrive has – and
-  you choose: save yours as a new note beside the original, keep yours, or take the other version. Deciding can
+  you choose: save yours as a new note beside the original, keep yours, take the other version, or *edit by
+  hand* – both versions in the editor with the differences between `<<<<<<<` and `>>>>>>>`, sent once the marks
+  are gone. Deciding can
   wait; the edit stays on the phone. Imports from Claude Code are not edited.
 - **Write a new note** with the + at the top: an empty editor for today, under the tag the list is narrowed to.
   It is in the history at once and reaches OneDrive when you are done – later if there is no connection now. A
