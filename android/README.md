@@ -51,13 +51,26 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
 <td><img src="../docs/screenshots/android/edit-light.png" alt="A note being edited: highlighted Markdown, the caret's line, undo and done" width="210"></td>
 <td><img src="../docs/screenshots/android/edit-dark.png" alt="The editor in the dark theme" width="210"></td>
 <td><img src="../docs/screenshots/android/format-menu.png" alt="The menu over a selection: cut, copy, paste and formatting" width="210"></td>
-<td><img src="../docs/screenshots/android/conflict-light.png" alt="A note changed elsewhere: the difference and the three choices" width="210"></td>
+<td><img src="../docs/screenshots/android/conflict-light.png" alt="A note changed elsewhere: the difference and the choices" width="210"></td>
 </tr>
 <tr>
 <td align="center">Editing</td>
 <td align="center">Editing, dark</td>
 <td align="center">Menu over a selection</td>
 <td align="center">Changed elsewhere</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td><img src="../docs/screenshots/android/conflict-by-hand.png" alt="Both versions in the editor, the differences between the marks" width="210"></td>
+<td><img src="../docs/screenshots/android/tag-picker.png" alt="The list of tags over the note, with a field for a new one" width="210"></td>
+<td><img src="../docs/screenshots/android/tables-light.png" alt="Tables as grids: aligned columns, a wrapped cell" width="210"></td>
+</tr>
+<tr>
+<td align="center">Put right by hand</td>
+<td align="center">Changing the tag</td>
+<td align="center">Tables</td>
 </tr>
 </table>
 
@@ -132,7 +145,7 @@ cd android
 ./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintDebug        # warnings are errors
 ./gradlew :app:testDebugUnitTest -Pscreenshots   # draws the screens to app/build/outputs/roborazzi (no device)
-./gradlew :app:assembleRelease -Pwolfmark.version=0.9.0   # signed only with a key of your own (below)
+./gradlew :app:assembleRelease -Pwolfmark.version=0.10.0  # signed only with a key of your own (below)
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

@@ -69,7 +69,7 @@ notebook unless I ask.
 | **Trash** | Deleted notes go to a trash folder next to the notes on every system; Settings → *Trash* lists them, restores them to where they were, and empties it |
 | **Quick note** | A small window for a new note of today without the main window: a global shortcut on Windows, `--quick-note` for a shortcut of the system elsewhere |
 | **Links** | `wolfmark://today`, `day/…`, `note/…`, `new`, `search?q=…` open the app where you point them; New note / Today / Search in the taskbar jump list, the Dock menu and Linux launcher actions |
-| **Android companion** | Share a link, a text or pictures from the phone into a note tagged `Share`, and read and edit your notes there, for notes kept in OneDrive ([below](#android-share-to-your-notes-and-read-them)) |
+| **Android companion** | Share a link, a text or pictures from the phone into a note tagged `Share`, and read and edit your notes there, for notes kept in OneDrive ([below](#android-share-read-and-edit-your-notes)) |
 | **Claude Code sync** | Human prompts from `~/.claude/projects` become notes, per session and day, secrets redacted |
 | **Markdown files anywhere** | WolfMark can open every `.md` file: notes switch the main window, other files open in their own window with *Save*, a status bar and *Copy to my notes* |
 | **Full view** | `F11` (macOS `Ctrl+Cmd+F`): only the formatting buttons and the note |
@@ -309,8 +309,8 @@ self-contained, no installer and no .NET runtime needed:
   is not notarised, so macOS says it *could not verify "WolfMark" is free of malware*. Click *Done*, then open
   **System Settings → Privacy & Security** and choose **Open Anyway** next to the WolfMark message (or run
   `xattr -dr com.apple.quarantine /Applications/WolfMark.app`). Data lives in `~/Library/Application Support/WolfMark`.
-- **Android** (`WolfMark-<version>-android.apk`): a companion for sharing into your notes and reading them, see
-  [below](#android-share-to-your-notes-and-read-them).
+- **Android** (`WolfMark-<version>-android.apk`): a companion for sharing into your notes, reading and editing them, see
+  [below](#android-share-read-and-edit-your-notes).
 - **Linux x64** (`WolfMark-<version>-linux-x64.tar.gz`): unpack and run `./wolfmark`; `INSTALL.txt` inside adds a menu
   entry. Data lives in `~/.local/share/WolfMark`; notes default to a `WolfMark` folder in your Documents folder (XDG
   user dirs, else home).
@@ -398,7 +398,7 @@ WolfMark.App.exe --demo %TEMP%\WolfMarkDemo --screenshots docs\screenshots   # c
 The macOS/Linux app takes the same switches (`WolfMark.Desktop --demo … --screenshots …`); it draws its windows into
 the images itself, so it also works without a screen (under Xvfb, as the smoke test does).
 
-## Android: share to your notes and read them
+## Android: share, read and edit your notes
 
 <table>
 <tr>
@@ -408,7 +408,7 @@ the images itself, so it also works without a screen (under Xvfb, as the smoke t
 </tr>
 </table>
 
-There is a small Android app in the [`android/`](android/README.md) folder. It does two things:
+There is a small Android app in the [`android/`](android/README.md) folder. It does three things:
 
 - **Sharing.** Share a link, a selection, a whole text or pictures from any app on the phone and it becomes a note
   with the tag `Share` (`YYYY/MM/DD/Share_HHmm.md`, pictures in the day's `assets`).
@@ -419,15 +419,28 @@ There is a small Android app in the [`android/`](android/README.md) folder. It d
   - WolfMark on the computer says when a share arrives – a notice with the note's title and *Open*, on Windows also a
     system notification when the window is hidden.
 - **Reading.** The app shows your notes in the look of the desktop: the day, the week band coloured by tags, the
-  month, tag tabs and rendered Markdown, with a copy on the phone for reading without a connection.
+  month, tag tabs and rendered Markdown, with a copy on the phone for reading without a connection. Tables are
+  grids and pictures small previews, as on the desktop; tap a picture to see it whole.
+- **Writing and editing.** The + starts a new note of today; the pencil above a note opens it as Markdown, coloured
+  as the desktop colours it in raw mode, with the screen to itself. Select some text and the menu over it has the
+  desktop's formatting – bold, italic, code, link, headings, list, task, quote. *Format* beside *Raw* shows how it
+  will read. *done* sends the note to OneDrive at once, or later when the phone is offline now. Tapping a note's tag
+  changes it (a rename in OneDrive, so only with a connection).
+
+<table>
+<tr>
+<td><img src="docs/screenshots/android/edit-light.png" alt="Android: a note being edited, Markdown highlighted" width="230"></td>
+<td><img src="docs/screenshots/android/format-menu.png" alt="Android: the formatting menu over a selection" width="230"></td>
+<td><img src="docs/screenshots/android/conflict-light.png" alt="Android: a note changed elsewhere, the difference and the choices" width="230"></td>
+</tr>
+</table>
 
 Two things to know before you try it:
 
-- **Writing and editing are careful.** The + starts a new note; the pencil above a note opens it as plain Markdown; *done* saves it to OneDrive, also
-  later when the phone is offline now. An edit is written only over the version it started from – if the note
-  changed elsewhere in the meantime nothing is overwritten: the app shows the difference and you choose which
-  version stays, or keep both. Tapping a note's tag changes it (a rename
-  in OneDrive, so only with a connection); the app never deletes a note.
+- **Editing is careful.** An edit is written only over the version it started from. If the note changed elsewhere
+  in the meantime nothing is overwritten: the app shows the difference line by line and you choose – keep yours,
+  take the other version, save yours as a new note beside it, or *edit by hand* with both versions in the editor
+  between `<<<<<<<` and `>>>>>>>`. The app never deletes a note, and renames one only when you change its tag.
 - **It needs your notes in OneDrive.** The phone signs in to your Microsoft account and reads the notes folder
   there, so it works only when the desktop app keeps its notes in OneDrive (the default on Windows). Notes in
   another folder, in portable mode or in a different cloud are out of its reach.
