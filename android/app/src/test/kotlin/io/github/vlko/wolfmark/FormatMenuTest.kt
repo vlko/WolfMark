@@ -8,6 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.doubleClick
@@ -104,6 +108,27 @@ class FormatMenuTest {
         compose.onNodeWithText("NO TAG").performClick()
 
         assertEquals(listOf("meeting", null), asked)
+    }
+
+    /** M12-19: a picture in a note is a preview; tapping it asks for the picture whole. */
+    @Test
+    fun aTapOnAPictureAsksForItWhole() {
+        TestImages.loadInPlace()
+        val link = TestImages.picture(400, 300)
+        val note = MirrorNote(NotePath.parse("2026/11/05/work_2208.md")!!, "Note", "", 0)
+        val asked = ArrayList<String>()
+        val actions = object : Actions {
+            override fun openImage(link: String) {
+                asked += link
+            }
+        }
+        val state = UiState(screen = Screen.NOTES, theme = "light", notes = listOf(note), open = OpenNote(note, "Text\n\n![a picture]($link)\n"), fullNote = true)
+        compose.setContent { WolfMarkScreen(state, actions) }
+
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Image) and hasClickAction()).performClick()
+
+        assertEquals(listOf(link), asked)
+        TestImages.reset()
     }
 
     @Test

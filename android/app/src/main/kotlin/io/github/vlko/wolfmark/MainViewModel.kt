@@ -147,6 +147,8 @@ data class UiState(
     val editConflicts: Int = 0,
     /** Paths (lower case) of notes written on the phone that OneDrive does not have yet. */
     val unsent: Set<String> = emptySet(),
+    /** The picture of a note shown whole, over everything: its link as the reader has it. */
+    val image: String? = null,
     /** The list of tags to pick another one for the open note is shown. */
     val tagPicker: Boolean = false,
     /** A tag change is on its way to OneDrive. */
@@ -226,6 +228,8 @@ interface Actions {
     fun startEdit() {}
     fun finishEdit() {}
     fun setEditPreview(formatted: Boolean) {}
+    fun openImage(link: String) {}
+    fun closeImage() {}
     fun openTagPicker() {}
     fun closeTagPicker() {}
     fun changeTag(tag: String?) {}
@@ -677,6 +681,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
             _state.update { if (it.edit === session) it.copy(editPreview = markdown) else it }
         }
     }
+
+    // A picture of the note, whole (M12-19).
+
+    override fun openImage(link: String) = _state.update { it.copy(image = link) }
+
+    override fun closeImage() = _state.update { it.copy(image = null) }
 
     // The tag of the open note (M12-17).
 

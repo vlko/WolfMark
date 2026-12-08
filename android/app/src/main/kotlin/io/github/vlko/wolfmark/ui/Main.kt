@@ -96,8 +96,9 @@ fun WolfMarkTheme(theme: String, content: @Composable () -> Unit) {
 fun WolfMarkScreen(state: UiState, a: Actions) {
     WolfMarkTheme(state.theme) {
         val p = LocalPalette.current
-        BackHandler(enabled = state.tagPicker || state.conflict != null || state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
+        BackHandler(enabled = state.image != null || state.tagPicker || state.conflict != null || state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
             when {
+                state.image != null -> a.closeImage()
                 state.tagPicker -> a.closeTagPicker()
                 state.conflict != null -> a.closeConflict()
                 // Back out of the editor keeps what was typed, like "done".
@@ -119,6 +120,7 @@ fun WolfMarkScreen(state: UiState, a: Actions) {
                 Screen.NOTES -> state.conflict?.let { ConflictScreen(it, state, a) } ?: Notes(state, a)
             }
             if (state.tagPicker && state.screen == Screen.NOTES) TagPicker(state, a)
+            state.image?.let { ImageViewer(it, a::closeImage) }
         }
     }
 }
@@ -215,9 +217,9 @@ private fun NoteBody(open: OpenNote, state: UiState, a: Actions, modifier: Modif
     val edit = state.edit
     val preview = state.editPreview
     when {
-        edit != null && preview != null -> NoteView(open.copy(markdown = preview), state.textScale, a::setTextScale, modifier)
+        edit != null && preview != null -> NoteView(open.copy(markdown = preview), state.textScale, a::setTextScale, modifier, a::openImage)
         edit != null -> NoteEditor(edit, state.textScale, modifier)
-        else -> NoteView(open, state.textScale, a::setTextScale, modifier)
+        else -> NoteView(open, state.textScale, a::setTextScale, modifier, a::openImage)
     }
 }
 

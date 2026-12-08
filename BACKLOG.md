@@ -564,8 +564,8 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   vektory `testdata/tag-colors.json`), kalendárový model, počty úloh. *Stav:* `:core:test` 44 testov, xUnit test
   vektorov farieb, lint čistý; obrazovky vykreslené na JVM (Roborazzi, 9 snímok, svetlá, tmavá aj slovenčina)
   a porovnané so snímkami desktopu. Na telefóne (Android 16) autor potvrdil vzhľad, zoom dvoma prstami a ťahanie deliča
-  s pamätaním polohy (2026-11-18). **Otvorené:** tabuľky bez rámika, prepínač „Otvorené úlohy“ a štítky medzi
-  týždňami v mesiaci nie sú.
+  s pamätaním polohy (2026-11-18). **Otvorené:** prepínač „Otvorené úlohy“ a štítky medzi
+  týždňami v mesiaci nie sú (tabuľky s mriežkou: M12-19).
 - 🟨 **M12-11 – Úprava poznámok: bezpečný zápis a fronta úprav (jadro).** ADR 0018. `GraphClient.replace` – nová
   verzia existujúcej poznámky podľa id, len cez verziu, z ktorej úprava vyšla (porovnanie `cTag`, potom nahrávacia
   relácia s `If-Match`); `EditStore` (jedna úprava na poznámku: koncept / hotová / konflikt, prežije zabitie
@@ -659,3 +659,14 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   obsadené meno, prázdna nevznikne), snímka prázdneho editora. View model bez unit testov. **Otvorené – na
   telefóne:** celý priebeh, aj v režime lietadlo a po zabití aplikácie s rozpísanou novou poznámkou.
   Autor potvrdil, že aplikácia na telefóne funguje (2026-12-05); jednotlivé otvorené body vyššie nemenoval.
+- 🟨 **M12-19 – Čítačka: tabuľky s mriežkou a obrázky ako na desktope.** Tabuľka je vlastný komponent (`NoteTable`)
+  podľa desktopového `TableElementGenerator`: rámik, zvislé čiary medzi stĺpcami, hrubšia čiara pod hlavičkou,
+  hlavička tučná na podfarbenom riadku, zarovnanie podľa oddeľovacieho riadka; stĺpce sú široké podľa textu a keď
+  sa tabuľka nezmestí, široké sa zúžia a text sa zalomí (`TableColumns.fit` = desktopové `FitColumns`). Formát
+  v bunkách (tučné, kód, odkazy, prečiarknuté) kreslí lexer z M12-12. Obrázok je náhľad vysoký najviac 5 riadkov
+  textu, menší ostane menší, nikdy širší než text (`NotePicture`, pravidlo `PreviewSize`); ťuknutie ho otvorí na
+  celú obrazovku s priblížením dvoma prstami (`ImageViewer`, v aplikácii – súbory z kópie sa nedávajú iným
+  aplikáciám). Platí aj v náhľade FORMAT. Knižnica kreslí každý obrázok ako vlastný blok, preto sa nahrádza blok,
+  nie veľkosť v texte. Tým je uzavretý bod „tabuľky bez rámika“ z M12-09. *Stav:* testy šírok a delenia riadka
+  v jadre, snímky (tri tabuľky svetlá/tmavá, náhľad obrázka zo súboru, celá obrazovka), test ťuknutia na obrázok.
+  **Otvorené – na telefóne:** skutočné poznámky s obrázkami, priblíženie prstami.

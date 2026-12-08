@@ -191,6 +191,25 @@ class MarkdownVectorsTest {
     }
 
     @Test
+    fun tableColumnsKeepTheirWidthUntilTheTableNoLongerFits() {
+        // The desktop's cases (MarkdownTableTests).
+        assertEquals(listOf(50.0, 80.0), TableColumns.fit(listOf(50.0, 80.0), 200.0, 30.0).toList())
+        assertEquals(listOf(40.0, 130.0, 130.0), TableColumns.fit(listOf(40.0, 500.0, 300.0), 300.0, 30.0).toList())
+        assertEquals(listOf(30.0, 30.0), TableColumns.fit(listOf(10.0, 500.0), 40.0, 30.0).toList())
+        assertEquals(emptyList<Double>(), TableColumns.fit(emptyList(), 100.0, 30.0).toList())
+    }
+
+    @Test
+    fun aTableLineIsCutAtItsPipes() {
+        assertEquals(listOf("Area", "Status"), TableColumns.cells("| Area | Status |"))
+        assertEquals(listOf("Area", "Status"), TableColumns.cells("Area | Status"))
+        assertEquals(listOf("a | b", "", "c"), TableColumns.cells("| a \\| b |  | c |"))
+        assertEquals(listOf(TableAlign.LEFT, TableAlign.CENTER, TableAlign.RIGHT, TableAlign.LEFT), TableColumns.alignments("|---|:---:|--:|:--|"))
+        assertNull(TableColumns.alignments("| Area | Status |"))
+        assertNull(TableColumns.alignments("| :: | --- |"))
+    }
+
+    @Test
     fun longUnchangedStretchesAreFolded() {
         val same = (1..20).map { "riadok $it" }
         val mine = (same.take(10) + "moje" + same.drop(10)).joinToString("\n")

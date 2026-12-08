@@ -8,7 +8,8 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
   share waits on the phone and is sent later, once.
 - **Read** your notes in a window that looks like the desktop's: the day and the week band coloured by tags, the
   tag tabs at the right edge, the open note with the history under it, the month on its own view. Pinch a note
-  with two fingers to change its text size. A copy is kept on the phone for reading without a connection.
+  with two fingers to change its text size. Tables are grids and pictures are small previews, as on the desktop;
+  tap a picture to see it whole. A copy is kept on the phone for reading without a connection.
 - **Edit** a note: the pencil above it opens the text as Markdown, coloured as the desktop's editor colours it in
   RAW mode, with the line of the caret shown beside undo and *done*. Enter continues a list. *Format* beside *Raw*
   shows what you typed the way it will read; you type in *Raw*. Select some text and the menu over it has, under

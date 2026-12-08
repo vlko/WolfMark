@@ -130,4 +130,6 @@
     <string name="conflict_marker_theirs" translatable="false">OneDrive</string>
     <string name="conflict_markers_left">Not sent: the text still has the marks of the two versions (&lt;&lt;&lt;&lt;&lt;&lt;&lt; and &gt;&gt;&gt;&gt;&gt;&gt;&gt;). It is kept as a draft.</string>
     <string name="conflict_gone">This edit is no longer waiting.</string>
+    <string name="image_open">Open the picture</string>
+    <string name="image_close">Close</string>
 </resources>

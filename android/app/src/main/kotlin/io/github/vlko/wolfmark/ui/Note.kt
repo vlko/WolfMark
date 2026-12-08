@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
+import com.mikepenz.markdown.compose.components.MarkdownComponentModel
+import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
@@ -293,7 +295,7 @@ fun keyboardCover(): KeyboardCover {
  * Two fingers change the text size; one scrolls.
  */
 @Composable
-fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, modifier: Modifier = Modifier, onImage: (String) -> Unit = {}) {
     val p = LocalPalette.current
     val current = rememberUpdatedState(scale)
     val change = rememberUpdatedState(onScale)
@@ -346,6 +348,17 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                             textLink = TextLinkStyles(style = SpanStyle(color = p.link, textDecoration = TextDecoration.Underline)),
                         ),
                         imageTransformer = Coil3ImageTransformerImpl,
+                        // Tables as grids, pictures as previews that open whole – as the desktop shows them. (The
+                        // renderer draws every picture as a block of its own, so the block is what is replaced.)
+                        components = remember(text, base, onImage) {
+                            val picture: @Composable (MarkdownComponentModel) -> Unit = { model ->
+                                NotePicture(model.content.substring(model.node.startOffset, model.node.endOffset), (base * 1.45f * 5).sp.let { with(LocalDensity.current) { it.toDp() } }, onImage)
+                            }
+                            markdownComponents(
+                                table = { model -> NoteTable(model.content.substring(model.node.startOffset, model.node.endOffset), text) },
+                                image = picture,
+                            )
+                        },
                     )
                 }
             }

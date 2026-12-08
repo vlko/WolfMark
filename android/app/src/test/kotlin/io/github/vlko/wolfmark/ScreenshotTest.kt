@@ -204,6 +204,43 @@ class ScreenshotTest {
         )
     }
 
+    private val tables = """
+        # Tables
+
+        | Area | Status |
+        |---|---|
+        | Week strip | done |
+        | Month labels | **review** |
+
+        | Left | Centre | Right |
+        |:---|:---:|---:|
+        | a | b | 1 |
+        | longer text | `code` | 1 234 |
+
+        | What | A column with a long text that has to wrap on a phone | Third |
+        |---|---|---|
+        | One | The quick brown fox jumps over the lazy dog, twice, and then once more for good measure. | [link](https://example.com) |
+        | Two | short | ~~gone~~ |
+    """.trimIndent()
+
+    /** M12-19: tables as grids – as wide as their text, wrapped when they do not fit. */
+    @Test
+    fun tablesAreGrids() {
+        shot("tables-light", state.copy(theme = "light", fullNote = true, open = state.open!!.copy(markdown = tables)))
+        shot("tables-dark", state.copy(theme = "dark", fullNote = true, open = state.open.copy(markdown = tables)))
+    }
+
+    /** M12-19: a picture is a preview a few lines high; a tap shows it whole. */
+    @Test
+    fun aPictureIsAPreviewAndOpensWhole() {
+        TestImages.loadInPlace()
+        val link = TestImages.picture(1200, 900)
+        val text = "# A picture\n\nBefore the picture.\n\n![a picture]($link)\n\nAfter the picture, and inline ![small]($link) too."
+        shot("picture-preview", state.copy(theme = "light", fullNote = true, open = state.open!!.copy(markdown = text)))
+        shot("picture-whole", state.copy(theme = "light", fullNote = true, open = state.open.copy(markdown = text), image = link))
+        TestImages.reset()
+    }
+
     @Test
     fun tagPicker() = shot("tag-picker", state.copy(theme = "light", tagPicker = true))
 

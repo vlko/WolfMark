@@ -137,4 +137,6 @@
     <string name="conflict_marker_mine">telefón</string>
     <string name="conflict_markers_left">Neodoslané: v texte sú ešte značky dvoch verzií (&lt;&lt;&lt;&lt;&lt;&lt;&lt; a &gt;&gt;&gt;&gt;&gt;&gt;&gt;). Ostáva ako koncept.</string>
     <string name="conflict_gone">Táto úprava už nečaká.</string>
+    <string name="image_open">Otvoriť obrázok</string>
+    <string name="image_close">Zavrieť</string>
 </resources>
