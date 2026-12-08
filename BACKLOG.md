@@ -620,7 +620,7 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   (`LocalTextContextMenuToolbarProvider`). Bez výberu sa menu neukáže – vedome. *Stav:* `FormatMenuTest` (označenie
   slova dvojitým ťuknutím → panel so systémovými položkami → tučné / úloha, výber ostane), test príkazov v jadre,
   snímka panelu. **Otvorené – na telefóne:** poloha panela pri výbere hore a dole, rúčky výberu, vloženie zo schránky.
-- 🟨 **M12-15 – Konflikt s rozdielom.** Úprava, ktorá v OneDrive našla inú verziu, sa otvorí z výstražnej ikony
+- ✅ **M12-15 – Konflikt s rozdielom.** Úprava, ktorá v OneDrive našla inú verziu, sa otvorí z výstražnej ikony
   v lište poznámky alebo zo stavového riadka (`ConflictScreen`): riadkový rozdiel (`LineDiff`, nezmenené úseky
   zbalené) – modrou to, čo má len telefón, žltou to, čo má len OneDrive – a tri rozhodnutia: *Uložiť moju ako novú*
   (nič sa nestratí, prvá voľba), *Ponechať moju* (zápis cez verziu, ktorá je zobrazená; ak sa medzitým zmenila
@@ -633,7 +633,7 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   sú v ňom zvýraznené. Výsledok sa zapíše cez verziu OneDrive, ktorá bola zobrazená. Kým sú značky v texte,
   úprava sa neodošle a ostane ako koncept (`LineDiff.hasMarkers`) – aby sa `<<<<<<<` nedostalo do poznámky
   odchodom z editora. *Stav:* test spojenia a značiek v jadre, snímka editora so spojeným textom; view model bez
-  unit testov. **Otvorené – na telefóne:** ručná úprava so skutočným OneDrive.
+  unit testov. Autor potvrdil na telefóne aj ručnú úpravu konfliktu (2026-12-08).
 - 🟨 **M12-17 – Zmena tagu v telefóne (len s pripojením).** Ťuknutie na štítok tagu nad poznámkou – pri čítaní
   aj počas úprav – otvorí výber (`TagPicker`): bez tagu, existujúce tagy, nový tag s kontrolou znakov. Tag je
   v názve súboru, takže ide o premenovanie v OneDrive hneď (`NoteRetag`, `GraphClient.rename`); bez pripojenia sa
@@ -659,7 +659,7 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   obsadené meno, prázdna nevznikne), snímka prázdneho editora. View model bez unit testov. **Otvorené – na
   telefóne:** celý priebeh, aj v režime lietadlo a po zabití aplikácie s rozpísanou novou poznámkou.
   Autor potvrdil, že aplikácia na telefóne funguje (2026-12-05); jednotlivé otvorené body vyššie nemenoval.
-- 🟨 **M12-19 – Čítačka: tabuľky s mriežkou a obrázky ako na desktope.** Tabuľka je vlastný komponent (`NoteTable`)
+- ✅ **M12-19 – Čítačka: tabuľky s mriežkou a obrázky ako na desktope.** Tabuľka je vlastný komponent (`NoteTable`)
   podľa desktopového `TableElementGenerator`: rámik, zvislé čiary medzi stĺpcami, hrubšia čiara pod hlavičkou,
   hlavička tučná na podfarbenom riadku, zarovnanie podľa oddeľovacieho riadka; stĺpce sú široké podľa textu a keď
   sa tabuľka nezmestí, široké sa zúžia a text sa zalomí (`TableColumns.fit` = desktopové `FitColumns`). Formát
@@ -669,4 +669,4 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   aplikáciám). Platí aj v náhľade FORMAT. Knižnica kreslí každý obrázok ako vlastný blok, preto sa nahrádza blok,
   nie veľkosť v texte. Tým je uzavretý bod „tabuľky bez rámika“ z M12-09. *Stav:* testy šírok a delenia riadka
   v jadre, snímky (tri tabuľky svetlá/tmavá, náhľad obrázka zo súboru, celá obrazovka), test ťuknutia na obrázok.
-  **Otvorené – na telefóne:** skutočné poznámky s obrázkami, priblíženie prstami.
+  Autor potvrdil na telefóne (2026-12-08).
