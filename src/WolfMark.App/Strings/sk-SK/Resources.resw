@@ -348,6 +348,18 @@
   <data name="Claude_TurnUnfinished" xml:space="preserve">
     <value>nedokončené</value>
   </data>
+  <data name="Claude_FormatWarning" xml:space="preserve">
+    <value>Import tomuto transkriptu nerozumie (Claude Code {0}): {1}. Niečo tu môže chýbať – WolfMark treba aktualizovať.</value>
+  </data>
+  <data name="Claude_FormatUnreadable" xml:space="preserve">
+    <value>záznamy bez času</value>
+  </data>
+  <data name="Claude_FormatNoPrompts" xml:space="preserve">
+    <value>nenašli sa prompty</value>
+  </data>
+  <data name="Claude_FormatNoTurnEnd" xml:space="preserve">
+    <value>nenašiel sa koniec ťahu</value>
+  </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>Nastavenia</value>
   </data>

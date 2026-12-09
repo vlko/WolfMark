@@ -27,7 +27,7 @@ internal readonly record struct TranscriptRecord(TranscriptRecordKind Kind, Date
 /// Puts a transcript's lines together into turns: a human prompt and what Claude did until the next one (M13-01).
 /// Only the transcript decides the result, so the same transcript always gives the same turns.
 /// </summary>
-internal sealed class TurnAssembler
+internal sealed class TurnAssembler(TranscriptHealth? health = null)
 {
     private ClaudePrompt? _prompt;
     private DateTimeOffset _end;
@@ -41,19 +41,31 @@ internal sealed class TurnAssembler
     /// <summary>Takes the next line; returns the previous prompt when this line is a new one and so closes its turn.</summary>
     public ClaudePrompt? Add(string line)
     {
-        if (!TranscriptParser.TryReadRecord(line, out var record))
+        if (!TranscriptParser.TryReadRecord(line, out var record, health))
         {
             return null;
         }
 
         if (record.Prompt is { } next)
         {
+            if (health is not null)
+            {
+                health.Prompts++;
+            }
             var closed = Close(record.Queued ? TurnOutcome.Continued : TurnOutcome.Unfinished);
             _prompt = next;
             _end = next.Timestamp;
             _worked = _finished = _interrupted = false;
             _durationMs = 0;
             return closed;
+        }
+
+        if (record.Kind == TranscriptRecordKind.Assistant)
+        {
+            if (health is not null)
+            {
+                health.Answers++;
+            }
         }
 
         if (_prompt is null)
@@ -108,6 +120,18 @@ internal sealed class TurnAssembler
         }
 
         var outcome = _interrupted ? TurnOutcome.Interrupted : _finished ? TurnOutcome.Completed : whenNotFinished;
+        if (health is not null)
+        {
+            if (outcome == TurnOutcome.Completed)
+            {
+                health.EndedTurns++;
+            }
+            else if (outcome is TurnOutcome.Continued or TurnOutcome.Unfinished)
+            {
+                health.EndlessTurns++;
+            }
+        }
+
         var span = _end - _prompt.Timestamp;
         var own = TimeSpan.FromMilliseconds(_durationMs);
         var worked = own > TimeSpan.Zero && own < span ? own : span;

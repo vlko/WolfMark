@@ -348,6 +348,18 @@
   <data name="Claude_TurnUnfinished" xml:space="preserve">
     <value>unfinished</value>
   </data>
+  <data name="Claude_FormatWarning" xml:space="preserve">
+    <value>The import does not understand this transcript (Claude Code {0}): {1}. Something may be missing here – WolfMark needs an update.</value>
+  </data>
+  <data name="Claude_FormatUnreadable" xml:space="preserve">
+    <value>records without a time</value>
+  </data>
+  <data name="Claude_FormatNoPrompts" xml:space="preserve">
+    <value>no prompts found</value>
+  </data>
+  <data name="Claude_FormatNoTurnEnd" xml:space="preserve">
+    <value>no end of a turn found</value>
+  </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>Settings</value>
   </data>

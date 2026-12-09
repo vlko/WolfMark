@@ -226,6 +226,25 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_transcript_that_is_not_understood_says_so_in_its_note()
+    {
+        // A later Claude Code renamed stop_reason: prompts are still found, the end of the turns is not.
+        await File.WriteAllLinesAsync(Transcript, Enumerable.Range(0, 4).SelectMany(i => new[]
+        {
+            Samples.User("u" + i, $"2026-10-15T1{i}:00:00Z", Samples.Text("Prompt " + i)).Replace("\"version\":\"2.1.0\"", "\"version\":\"2.4.0\"", StringComparison.Ordinal),
+            Samples.Assistant("a" + i, $"2026-10-15T1{i}:00:05Z"),
+            Samples.Assistant("e" + i, $"2026-10-15T1{i}:01:00Z", "end_turn").Replace("\"stop_reason\"", "\"stopReason\"", StringComparison.Ordinal),
+        }), Ct);
+
+        var result = await CreateSync().SyncAsync(Ct);
+
+        Assert.Equal(1, result.NotUnderstood);
+        var note = await File.ReadAllTextAsync(Path.Combine(Root, Assert.Single(NoteFiles())), Ct);
+        Assert.Contains("\n> ⚠ The import does not understand this transcript (Claude Code 2.4.0): no end of a turn found.", note);
+        Assert.Contains("### 10:00\n\nPrompt 0\n", note); // what was understood is still imported
+    }
+
+    [Fact]
     public async Task Modification_time_is_the_last_prompt_of_each_day()
     {
         await File.WriteAllLinesAsync(Transcript,

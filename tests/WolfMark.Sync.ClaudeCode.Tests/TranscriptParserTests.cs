@@ -30,7 +30,7 @@ public sealed class TranscriptParserTests
         var bytes = System.Text.Encoding.UTF8.GetBytes(string.Join('\n', Samples.MixedTranscript));
         using var stream = new MemoryStream(bytes);
         var count = 0;
-        await foreach (var _ in TranscriptParser.ReadAsync(stream, TestContext.Current.CancellationToken))
+        await foreach (var _ in TranscriptParser.ReadAsync(stream, cancellationToken: TestContext.Current.CancellationToken))
         {
             count++;
         }

@@ -26,6 +26,10 @@ internal static class Samples
     public static string Bookkeeping(string timestamp) =>
         $$"""{"type":"api-request","timestamp":"{{timestamp}}","sessionId":"{{Session}}","requestId":"r"}""";
 
+    /// <summary>A message sent while Claude works: handed over inside the turn as an attachment, not a user record.</summary>
+    public static string QueuedPrompt(string uuid, string typedAt, string deliveredAt, string text, string mode = "prompt", string origin = "human") =>
+        $$"""{"parentUuid":"p","isSidechain":false,"type":"attachment","attachment":{"type":"queued_command","prompt":{{Text(text)}},"source_uuid":"{{uuid}}","commandMode":"{{mode}}","origin":{"kind":"{{origin}}"},"timestamp":"{{typedAt}}","humanTurn":true},"uuid":"att-{{uuid}}","timestamp":"{{deliveredAt}}","sessionId":"{{Session}}","cwd":"/work/WolfMark","gitBranch":"main","version":"2.1.339"}""";
+
     public static string Text(string text) => System.Text.Json.JsonSerializer.Serialize(text, SampleJson.Default.String);
 
     public static readonly string[] MixedTranscript =

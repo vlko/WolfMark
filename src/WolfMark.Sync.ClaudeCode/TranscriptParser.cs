@@ -17,10 +17,11 @@ public static partial class TranscriptParser
     /// The prompts of a transcript, each with the work that followed it (<see cref="ClaudePrompt.Turn"/>). A prompt is
     /// returned once its turn is closed – by the next prompt or by the end of the transcript.
     /// </summary>
-    public static async IAsyncEnumerable<ClaudePrompt> ReadAsync(Stream stream, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+    /// <param name="health">Filled with what the reading saw, to tell a transcript the parser no longer understands (M13-07).</param>
+    public static async IAsyncEnumerable<ClaudePrompt> ReadAsync(Stream stream, TranscriptHealth? health = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        var turns = new TurnAssembler();
+        var turns = new TurnAssembler(health);
         while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
         {
             if (turns.Add(line) is { } closed)
@@ -36,9 +37,9 @@ public static partial class TranscriptParser
     }
 
     /// <inheritdoc cref="ReadAsync"/>
-    public static IEnumerable<ClaudePrompt> Parse(IEnumerable<string> lines)
+    public static IEnumerable<ClaudePrompt> Parse(IEnumerable<string> lines, TranscriptHealth? health = null)
     {
-        var turns = new TurnAssembler();
+        var turns = new TurnAssembler(health);
         foreach (var line in lines)
         {
             if (turns.Add(line) is { } closed)
@@ -71,7 +72,7 @@ public static partial class TranscriptParser
     /// a tool result, an interruption, the turn's duration). Everything else – bookkeeping records, subagent
     /// transcripts (<c>isSidechain</c>), broken lines – is not a record.
     /// </summary>
-    internal static bool TryReadRecord(string line, out TranscriptRecord record)
+    internal static bool TryReadRecord(string line, out TranscriptRecord record, TranscriptHealth? health = null)
     {
         record = default;
         if (string.IsNullOrWhiteSpace(line) || line[0] != '{')
@@ -88,7 +89,30 @@ public static partial class TranscriptParser
                 return false;
             }
 
-            switch (GetString(root, "type"))
+            if (health is not null && GetString(root, "version") is { } version)
+            {
+                health.Version = version;
+            }
+
+            var type = GetString(root, "type");
+            if (type is "user" or "assistant")
+            {
+                // The two records everything here is read from: one without a time or a message is a changed format.
+                if (health is not null)
+                {
+                    health.Messages++;
+                }
+                if (!TryGetTimestamp(root, out _) || !root.TryGetProperty("message", out var body) || body.ValueKind != JsonValueKind.Object)
+                {
+                    if (health is not null)
+                    {
+                        health.Unreadable++;
+                    }
+                    return false;
+                }
+            }
+
+            switch (type)
             {
                 case "user":
                     if (TryParsePrompt(root, out var prompt))
@@ -105,14 +129,20 @@ public static partial class TranscriptParser
 
                     return false;
 
-                case "assistant":
-                    if (!TryGetTimestamp(root, out var answerTime))
+                case "attachment":
+                    if (TryParseQueuedPrompt(root, out var queued))
                     {
-                        return false;
+                        record = new TranscriptRecord(TranscriptRecordKind.Prompt, queued.Timestamp) { Prompt = queued, Queued = true };
+                        return true;
                     }
 
+                    return false;
+
+                case "assistant":
+                    TryGetTimestamp(root, out var answerTime);
+
                     // tool_use: more work follows; no stop reason: a partial record of a streamed answer.
-                    var stop = root.TryGetProperty("message", out var answer) && answer.ValueKind == JsonValueKind.Object ? GetString(answer, "stop_reason") : null;
+                    var stop = GetString(root.GetProperty("message"), "stop_reason");
                     record = new TranscriptRecord(TranscriptRecordKind.Assistant, answerTime) { EndsTurn = stop is not (null or "tool_use" or "pause_turn") };
                     return true;
 
@@ -208,14 +238,50 @@ public static partial class TranscriptParser
             && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out timestamp);
     }
 
-    internal static bool TryGetHumanText(JsonElement message, out string text)
+    /// <summary>
+    /// A message the human sent while Claude was working (M13-09): Claude Code hands it over inside the running turn
+    /// as an attachment, not as a <c>user</c> record. The same attachment carries task notifications – those are not
+    /// the human's.
+    /// </summary>
+    private static bool TryParseQueuedPrompt(JsonElement root, out ClaudePrompt prompt)
     {
-        text = string.Empty;
-        if (!message.TryGetProperty("content", out var content))
+        prompt = null!;
+        if (!root.TryGetProperty("attachment", out var attachment) || attachment.ValueKind != JsonValueKind.Object
+            || GetString(attachment, "type") != "queued_command"
+            || (GetString(attachment, "commandMode") is { } mode && mode != "prompt")
+            || (attachment.TryGetProperty("origin", out var origin) && origin.ValueKind == JsonValueKind.Object && GetString(origin, "kind") is { } kind && kind != "human")
+            || !attachment.TryGetProperty("prompt", out var content)
+            || !TryGetContentText(content, out var text)
+            || GetString(root, "sessionId") is not { } sessionId)
         {
             return false;
         }
 
+        // The attachment's own time is when the message was typed; the record's is when it was handed over.
+        if (!TryGetTimestamp(attachment, out var timestamp) && !TryGetTimestamp(root, out timestamp))
+        {
+            return false;
+        }
+
+        prompt = new ClaudePrompt(
+            sessionId,
+            GetString(attachment, "source_uuid") ?? GetString(root, "uuid") ?? string.Empty,
+            timestamp,
+            GetString(root, "cwd"),
+            GetString(root, "gitBranch"),
+            text);
+        return true;
+    }
+
+    internal static bool TryGetHumanText(JsonElement message, out string text)
+    {
+        text = string.Empty;
+        return message.TryGetProperty("content", out var content) && TryGetContentText(content, out text);
+    }
+
+    private static bool TryGetContentText(JsonElement content, out string text)
+    {
+        text = string.Empty;
         string raw;
         if (content.ValueKind == JsonValueKind.String)
         {

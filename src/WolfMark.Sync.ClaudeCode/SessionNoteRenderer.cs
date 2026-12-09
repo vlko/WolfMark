@@ -12,8 +12,9 @@ public static class SessionNoteRenderer
     /// <summary>A front matter value stays on its line: a line break in it could end the block or add keys of its own.</summary>
     private static string OneLine(string value) => value.ReplaceLineEndings(" ").Trim();
 
+    /// <param name="problems">What the parser did not find in the transcript (M13-07) – written under the header, so the reader knows the note may be incomplete.</param>
     /// <param name="zone">The zone the prompts' local times are in – the end of a turn is shown in it too.</param>
-    public static string Render(string sessionId, IReadOnlyList<(DateTime LocalTime, ClaudePrompt Prompt)> prompts, TimeZoneInfo? zone = null, TurnLabels? labels = null)
+    public static string Render(string sessionId, IReadOnlyList<(DateTime LocalTime, ClaudePrompt Prompt)> prompts, TimeZoneInfo? zone = null, TurnLabels? labels = null, IReadOnlyList<TranscriptProblem>? problems = null, string? version = null)
     {
         zone ??= TimeZoneInfo.Utc;
         labels ??= TurnLabels.Default;
@@ -47,6 +48,12 @@ public static class SessionNoteRenderer
 
         sb.Append(" · ").Append(first.SessionId.Length > 8 ? first.SessionId[..8] : first.SessionId).Append('\n');
 
+        if (problems is { Count: > 0 })
+        {
+            sb.Append('\n');
+            sb.Append("> ⚠ ").Append(FormatWarning(labels, problems, version)).Append('\n');
+        }
+
         foreach (var (time, prompt) in prompts)
         {
             sb.Append('\n');
@@ -61,6 +68,19 @@ public static class SessionNoteRenderer
         }
 
         return sb.ToString();
+    }
+
+    internal static string FormatWarning(TurnLabels labels, IReadOnlyList<TranscriptProblem> problems, string? version)
+    {
+        var what = string.Join(", ", problems.Select(p => p switch
+        {
+            TranscriptProblem.UnreadableRecords => labels.UnreadableRecords,
+            TranscriptProblem.NoPrompts => labels.NoPrompts,
+            _ => labels.NoTurnEnd,
+        }));
+
+        // Not string.Format: the text comes from resources and a stray brace in it must not throw.
+        return OneLine(labels.FormatWarning.Replace("{0}", string.IsNullOrWhiteSpace(version) ? "?" : version, StringComparison.Ordinal).Replace("{1}", what, StringComparison.Ordinal));
     }
 
     /// <summary>

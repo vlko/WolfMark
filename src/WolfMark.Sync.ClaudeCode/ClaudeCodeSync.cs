@@ -22,7 +22,8 @@ public sealed class ClaudeCodeSyncOptions
     public TurnLabels Labels { get; init; } = TurnLabels.Default;
 }
 
-public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpdated, int PromptsSeen);
+/// <param name="NotUnderstood">Transcripts read in this run that the parser does not understand (M13-07).</param>
+public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpdated, int PromptsSeen, int NotUnderstood = 0);
 
 /// <summary>
 /// Imports human prompts from Claude Code transcripts as <c>ClaudeCode_HHmm.md</c> notes – one per
@@ -34,8 +35,9 @@ public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpda
 /// </summary>
 public sealed partial class ClaudeCodeSync
 {
-    /// <summary>Raised whenever the same transcript should give a different note than before (2: the turn's line, M13-01).</summary>
-    private const string RenderVersion = "2";
+    /// <summary>Raised whenever the same transcript should give a different note than before (2: the turn's line, M13-01;
+    /// 3: prompts sent during the work, M13-09, and the warning of a transcript not understood, M13-07).</summary>
+    private const string RenderVersion = "3";
 
     private const string RenderStampKey = "claude_sync_render";
 
@@ -83,10 +85,10 @@ public sealed partial class ClaudeCodeSync
 
         await EnsureTablesAsync(ct).ConfigureAwait(false);
         var known = await _db.ReadAsync(LoadFileState, ct).ConfigureAwait(false);
-        var stamp = string.Join('|', RenderVersion, _options.Labels.Interrupted, _options.Labels.Unfinished);
+        var stamp = RenderVersion + "|" + _options.Labels.Stamp;
         var rerender = await _db.ReadAsync(LoadRenderStamp, ct).ConfigureAwait(false) != stamp;
 
-        int parsed = 0, created = 0, updated = 0, prompts = 0;
+        int parsed = 0, created = 0, updated = 0, prompts = 0, notUnderstood = 0;
         var transcripts = Directory.EnumerateFiles(ProjectsDirectory, "*.jsonl", new EnumerationOptions { RecurseSubdirectories = false, IgnoreInaccessible = true })
             .Concat(Directory.EnumerateDirectories(ProjectsDirectory).SelectMany(d => Directory.EnumerateFiles(d, "*.jsonl")))
             .Select(p => new FileInfo(p))
@@ -104,10 +106,11 @@ public sealed partial class ClaudeCodeSync
             }
 
             var sessionPrompts = new List<ClaudePrompt>();
+            var health = new TranscriptHealth();
             try
             {
                 await using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                await foreach (var prompt in TranscriptParser.ReadAsync(stream, ct).ConfigureAwait(false))
+                await foreach (var prompt in TranscriptParser.ReadAsync(stream, health, ct).ConfigureAwait(false))
                 {
                     if (!IsExcluded(prompt.Cwd))
                     {
@@ -123,6 +126,12 @@ public sealed partial class ClaudeCodeSync
 
             parsed++;
             prompts += sessionPrompts.Count;
+            var problems = health.Problems;
+            if (problems.Count > 0)
+            {
+                notUnderstood++;
+                LogNotUnderstood(file.FullName, health.Version ?? "?", string.Join(", ", problems));
+            }
 
             var tz = _time.LocalTimeZone;
             var groups = sessionPrompts
@@ -134,7 +143,7 @@ public sealed partial class ClaudeCodeSync
             foreach (var group in groups)
             {
                 var items = group.ToList();
-                var content = SessionNoteRenderer.Render(group.Key.SessionId, items, tz, _options.Labels);
+                var content = SessionNoteRenderer.Render(group.Key.SessionId, items, tz, _options.Labels, problems, health.Version);
                 // The note's modification time is its last prompt, not the time the sync ran.
                 var lastPromptUtc = items[^1].Prompt.Timestamp.UtcDateTime;
                 var result = await WriteSessionNoteAsync(group.Key.SessionId, group.Key.Day, items[0].Local, lastPromptUtc, content, createMissing: !unchanged, ct).ConfigureAwait(false);
@@ -157,7 +166,7 @@ public sealed partial class ClaudeCodeSync
         }
 
         LogSynced(parsed, created, updated);
-        return new SyncResult(parsed, created, updated, prompts);
+        return new SyncResult(parsed, created, updated, prompts, notUnderstood);
     }
 
     private bool IsExcluded(string? cwd) => cwd is not null && _options.ExcludedProjects.Any(p => IsSameOrUnder(cwd, p));
@@ -306,6 +315,9 @@ public sealed partial class ClaudeCodeSync
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Claude Code sync: {Parsed} transcripts parsed, {Created} notes created, {Updated} updated")]
     private partial void LogSynced(int parsed, int created, int updated);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Transcript {Path} (Claude Code {Version}) is not understood: {Problems}")]
+    private partial void LogNotUnderstood(string path, string version, string problems);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read transcript {Path}")]
     private partial void LogReadFailed(Exception ex, string path);

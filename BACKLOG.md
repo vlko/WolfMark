@@ -691,7 +691,7 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   ťahu, alebo transkript v ťahu končí – vtedy „14:03 – … · nedokončené“ bez konca, aby sa poznámka počas práce
   neprepisovala pri každom importe); prompt napísaný počas práce (`promptSource: queued`) ťah neoznačuje. Slová sú
   v jazyku aplikácie (sk/en). Existujúce poznámky sa po aktualizácii raz prepíšu (pečiatka tvaru v `meta`); poznámku,
-  ktorú používateľ odstránil, prepis nevráti. Demo dáta majú dokončené ťahy. Overené: 787 testov, build riešenia,
+  ktorú používateľ odstránil, prepis nevráti. Demo dáta majú dokončené ťahy. Overené: testy (786 prešlo), build riešenia,
   `smoke-linux.sh` 28/28; na 580 skutočných ťahoch tohto projektu 523 dokončených, 8 prerušených, 3 pokračujúce,
   1 otvorený, 45 bez práce (lokálne príkazy). Windows aplikácia má tú istú logiku (spoločný `AppHost`), spustená
   nebola.
@@ -706,15 +706,26 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   nadväzuje na M9-09. *Otvorené:* model (API kľúč alebo lokálny), cena, nedeterministický výsledok vs. M7-04.
 - ⬜ **M13-06 – ⚪ Zápis v reálnom čase cez hooky.** `Stop`/`PostToolUse` popri `UserPromptSubmit` z M7-08 –
   nezávislé od formátu transkriptu; vyžaduje inštaláciu hookov a CLI.
-- ⬜ **M13-07 – 🟡 Kontrola čítania transkriptu.** Formát je interný; keď sa zmení, import potichu prestane niečo
-  vidieť. Import má poznať, že transkriptu nerozumie (záznamy `user`/`assistant` bez času, ťahy bez jediného konca,
-  správy bez promptu…), a napísať to do poznámky aj s verziou Claude Code z transkriptu – podnet na opravu alebo novú
-  verziu. Bez falošných poplachov na starých a krátkych sedeniach. (Podnet autora 2026-12-09.)
+- 🟨 **M13-07 – 🟡 Kontrola čítania transkriptu.** Formát je interný; keď sa zmení, import potichu prestane niečo
+  vidieť. Import má poznať, že transkriptu nerozumie, a napísať to do poznámky aj s verziou Claude Code z transkriptu
+  – podnet na opravu alebo novú verziu. Bez falošných poplachov na starých a krátkych sedeniach. (Podnet autora
+  2026-12-09.)
+  *Stav (2026-12-09):* `TranscriptHealth` počíta pri čítaní a hlási tri veci: záznamy `user`/`assistant` bez času
+  alebo správy (≥ 3 a aspoň pätina), odpovede bez jediného promptu (≥ 3 odpovede), ťahy bez konca (≥ 3 za sebou
+  nasledujúce a žiadny dokončený). Pod hlavičkou poznámky potom riadok `> ⚠ Import tomuto transkriptu nerozumie
+  (Claude Code 2.4.0): nenašiel sa koniec ťahu. …` (sk/en), v logu varovanie, v `SyncResult.NotUnderstood` počet.
+  Čo sa prečítať dalo, importuje sa ďalej. Testy: premenované `stop_reason`, `timestamp`, `type: user`; krátke
+  a nedokončené sedenia bez poplachu; 57 skutočných transkriptov (verzie 2.1.300 – 2.1.339) bez hlásenia.
+  *Otvorené:* keď sa nenájde žiadny prompt, poznámka nevznikne a hlásenie je len v logu – chýba oznam v aplikácii
+  (obe; vzor: upozornenie na `cleanupPeriodDays`). Kontrola nepozná zmeny, ktoré pribudnú v M13-02/03 (nástroje,
+  text odpovede) – doplniť s nimi.
 - ⬜ **M13-08 – 🟡 Skladací blok v editore.** Markdown prvok, ktorý ukáže prvé tri riadky textu a zvyšok až po
   rozkliknutí – pre záverečnú odpoveď (M13-03) a stopu (M13-02). Lexer je dvakrát (C#, Kotlin; `testdata`), editor
   trikrát (WinUI, Avalonia, Android). *Otvorené:* syntax – `<details>`/`<summary>` (číta ho aj GitHub a iné
   prehliadače), alebo dlhý citát `>` skladaný len zobrazením (súbor ostáva čistý Markdown). (Podnet autora 2026-12-09.)
-- ⬜ **M13-09 – 🟢 Prompty napísané počas práce chýbajú.** Správa odoslaná, kým Claude pracuje, je v transkripte ako
+- ✅ **M13-09 – 🟢 Prompty napísané počas práce chýbali.** Správa odoslaná, kým Claude pracuje, je v transkripte ako
   `attachment` typu `queued_command` (`commandMode: prompt`, `origin.kind: human`), nie ako `user` – M7-02 ju
-  neimportuje (46 promptov v transkriptoch tohto projektu). Tie isté záznamy nesú aj `task-notification` – tie nie.
-
+  neimportoval. Tie isté záznamy nesú aj `task-notification` – tie nie.
+  *Stav (2026-12-09):* importuje sa s časom napísania (`attachment.timestamp`); ťah pred ňou ostáva bez značky
+  (pokračuje). Test; na skutočných transkriptoch pribudlo ~100 promptov, žiadny dvakrát. Existujúce poznámky sa
+  doplnia pri jednorazovom prepise (spolu s M13-01).
