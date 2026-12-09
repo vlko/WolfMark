@@ -275,6 +275,7 @@ class MarkdownVectorsTest {
             QuoteFolds.collapse("> odsek\n>\n>\n> a\n> b\n> c\n> d\nhneď za citátom", emptySet(), "menej", more),
         )
 
+        assertEquals("odsek\n\n- a\n> vnorený\n| A | B |\nbez značky", QuoteFolds.unquote("> odsek\n>\n> - a\n>> vnorený\n  >| A | B |\nbez značky"))
         assertEquals(12, QuoteFolds.linkTarget("wolfmark-fold:12"))
         assertNull(QuoteFolds.linkTarget("https://example.com"))
         assertNull(QuoteFolds.linkTarget("wolfmark-fold:x"))

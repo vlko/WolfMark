@@ -40,8 +40,9 @@ public sealed partial class ClaudeCodeSync
 {
     /// <summary>Raised whenever the same transcript should give a different note than before (2: the turn's line, M13-01;
     /// 3: prompts sent during the work, M13-09, and the warning of a transcript not understood, M13-07;
-    /// 4: the trace of the tool calls, M13-02, and the final answer, M13-03).</summary>
-    private const string RenderVersion = "4";
+    /// 4: the trace of the tool calls, M13-02, and the final answer, M13-03;
+    /// 5: the counts in the turn's first line, trace and answer in one quote).</summary>
+    private const string RenderVersion = "5";
 
     private const string RenderStampKey = "claude_sync_render";
 

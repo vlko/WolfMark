@@ -712,6 +712,11 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   Volanie zapísané dvakrát (rovnaké `id`) sa počíta raz. Čítanie a hľadanie stopu nenechávajú. Otvorený ťah stopu
   nemá (poznámka by sa prepisovala pri každom volaní). Filter citlivých údajov platí aj tu; výstupy nástrojov sa
   nečítajú. Úpravy súborov cez shell (`python`, `sed`) sa medzi súbory nedostanú – sú len medzi príkazmi.
+  *Zmena tvaru (autor, 2026-12-09):* počty sú v prvom riadku za časom (`· súbory 2 · príkazy 12 · testy 2 ·
+  commit 1 · podagenti 1 · web 2` – slovo pred číslom, aby nebolo treba skloňovať), zoznam pod ním nesie už len
+  mená; stopa a odpoveď sú jeden citát, oddelené prázdnym riadkom citátu. Zložený citát tak ukazuje riadok času
+  s počtami a prvé dve položky zoznamu, odpoveď je celá až po otvorení. Android kreslí citát sám (čiara, bežné
+  medzery odsekov) – knižnica kreslila prázdny riadok citátu ako veľkú medzeru.
 - ✅ **M13-03 – 🟡 Claudova záverečná odpoveď.** Posledný text ťahu (`stop_reason: end_turn`) pod promptom;
   voliteľné v Nastavenia → Claude Code (obe aplikácie).
   *Stav (2026-12-09):* celá odpoveď (rozhodnutie autora) ako vlastný citát pod stopou – editor ju zloží na prvé tri

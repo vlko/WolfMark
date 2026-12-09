@@ -125,6 +125,17 @@ object QuoteFolds {
         return out.toString()
     }
 
+    /**
+     * The text inside a block quote: every line without its first quote marker (`> a` → `a`, `>> b` → `> b`; a
+     * line that has none – a lazy continuation – as it is). The note view renders it as Markdown of its own beside
+     * the quote's bar.
+     */
+    fun unquote(quote: String): String = quote.split('\n').joinToString("\n") { line ->
+        var pos = 0
+        while (pos < line.length && pos < 3 && line[pos] == ' ') pos++
+        if (pos < line.length && line[pos] == '>') line.substring(if (pos + 1 < line.length && line[pos + 1] == ' ') pos + 2 else pos + 1) else line
+    }
+
     /** The first line of the fold a link opens or folds again, or null for any other link. */
     fun linkTarget(url: String): Int? = if (url.startsWith(LINK_SCHEME)) url.substring(LINK_SCHEME.length).toIntOrNull() else null
 }

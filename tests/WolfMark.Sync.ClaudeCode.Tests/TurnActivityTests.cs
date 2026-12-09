@@ -83,14 +83,12 @@ public sealed class TurnActivityTests
 
             Oprav testy
 
-            > 14:03 – 14:10 · 7 min
-            > - súbory (2): `Parser.cs`, `ParserTests.cs`
-            > - príkazy (3): Run all tests · cd android && ./gradlew :core:test :app:assembleDebug · Commit the fix
-            > - testy: 2×
+            > 14:03 – 14:10 · 7 min · súbory 2 · príkazy 3 · testy 2 · commit 1 · podagenti 1 · web 2
+            > - súbory: `Parser.cs`, `ParserTests.cs`
+            > - príkazy: Run all tests · cd android && ./gradlew :core:test :app:assembleDebug · Commit the fix
             > - commit: Parser: read the time of the attachment
-            > - podagenti (1): Find callers of Parse
-            > - web: 2×
-
+            > - podagenti: Find callers of Parse
+            >
             > Testy prechádzajú.
             >
             > - `Parser.cs`: číta čas prílohy
@@ -101,7 +99,7 @@ public sealed class TurnActivityTests
 
         // Without the answers (Settings → Claude Code) the trace stays.
         var bare = SessionNoteRenderer.Render(Samples.Session, [(new DateTime(2026, 10, 15, 14, 3, 0), prompt)], TimeZoneInfo.Utc, labels, answers: false);
-        Assert.EndsWith("> - web: 2×\n", bare);
+        Assert.EndsWith("> - podagenti: Find callers of Parse\n", bare);
     }
 
     [Fact]
@@ -122,8 +120,9 @@ public sealed class TurnActivityTests
 
         var note = SessionNoteRenderer.Render("s", [(DateTime.UnixEpoch, prompt)]);
 
-        Assert.Contains("> - files (9): `F1.cs`, `F2.cs`, `F3.cs`, `F4.cs`, `F5.cs`, `F6.cs`, +3\n", note);
-        Assert.Contains("> - commands (12): Step 1 / piped · Step 2 / piped · Step 3 / piped · Step 4 / piped +8\n", note);
+        Assert.Contains("> 00:00 – 00:01 · 1 min · interrupted · files 9 · commands 12 · commit 5\n", note);
+        Assert.Contains("> - files: `F1.cs`, `F2.cs`, `F3.cs`, `F4.cs`, `F5.cs`, `F6.cs`, +3\n", note);
+        Assert.Contains("> - commands: Step 1 / piped · Step 2 / piped · Step 3 / piped · Step 4 / piped +8\n", note);
         Assert.Contains("> - commit: Commit 3\n> - commit: +2\n", note);
         Assert.DoesNotContain("|", note.Split("###")[1]); // a quote line with pipes could be taken for a table row
     }
@@ -145,6 +144,6 @@ public sealed class TurnActivityTests
 
         Assert.DoesNotContain("ghp_", note);
         Assert.DoesNotContain("supersecretvalue", note);
-        Assert.Contains("> Hotovo, token je [REDACTED].", note);
+        Assert.Contains(">\n> Hotovo, token je [REDACTED].", note);
     }
 }

@@ -42,6 +42,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -68,11 +70,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
+import com.mikepenz.markdown.compose.LocalImageTransformer
+import com.mikepenz.markdown.compose.LocalMarkdownColors
+import com.mikepenz.markdown.compose.LocalMarkdownComponents
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.rememberMarkdownState
 import io.github.vlko.wolfmark.Actions
 import io.github.vlko.wolfmark.EditSession
@@ -337,6 +343,15 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                     val text = TextStyle(fontSize = base.sp, lineHeight = (base * 1.45f).sp, color = p.text)
                     fun heading(times: Float) = TextStyle(fontSize = (base * times).sp, lineHeight = (base * times * 1.25f).sp, fontWeight = FontWeight.Bold, color = p.heading)
                     val code = TextStyle(fontFamily = FontFamily.Monospace, fontSize = (base * 0.92f).sp, lineHeight = (base * 1.4f).sp, color = p.code)
+                    // Text inside a block quote: the quote's colour, slanted – as the desktop shows it.
+                    val quoteText = text.copy(color = p.quote, fontStyle = FontStyle.Italic)
+                    val quoted = markdownTypography(
+                        h1 = heading(1.6f), h2 = heading(1.35f), h3 = heading(1.18f),
+                        h4 = heading(1.05f), h5 = heading(1.05f), h6 = heading(1.05f),
+                        text = quoteText, paragraph = quoteText, ordered = quoteText, bullet = quoteText, list = quoteText, table = text,
+                        code = code, inlineCode = code, quote = quoteText,
+                        textLink = TextLinkStyles(style = SpanStyle(color = p.link, textDecoration = TextDecoration.Underline)),
+                    )
                     // Long quotes are folded (M13-08, as on the desktop): the renderer gets their first lines and a
                     // link in place of the rest; tapping the link opens that quote, the link after an opened one folds it again.
                     var openFolds by remember { mutableStateOf(emptySet<Int>()) }
@@ -371,16 +386,16 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                     // falls to its top. Put back as soon as the page is long enough again.
                     LaunchedEffect(shown) {
                         val target = restore ?: return@LaunchedEffect
-                        var emptied = false
-                        withTimeoutOrNull(1_000) {
-                            // Until the page has been short and is long enough again (then once more, and done);
-                            // when it never gets short there is nothing to undo, and the second is all it costs.
-                            snapshotFlow { scroll.value to scroll.maxValue }.first { (at, max) ->
+                        // Wait until the page has been short and is long enough again – however long the renderer
+                        // takes over a long note – and put it back then. (A page that stood at its top needs no wait.)
+                        var emptied = target == 0
+                        withTimeoutOrNull(5_000) {
+                            snapshotFlow { scroll.maxValue }.first { max ->
                                 if (max < target) emptied = true
-                                if (max >= target && at != target) scroll.scrollTo(target)
                                 emptied && max >= target
                             }
                         }
+                        scroll.scrollTo(target)
                         restore = null
                     }
                     // A note of ordinary size is laid out at once (no empty flash when switching notes); a very
@@ -406,13 +421,14 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                         imageTransformer = Coil3ImageTransformerImpl,
                         // Tables as grids, pictures as previews that open whole – as the desktop shows them. (The
                         // renderer draws every picture as a block of its own, so the block is what is replaced.)
-                        components = remember(text, base, onImage) {
+                        components = remember(text, base, onImage, quoted) {
                             val picture: @Composable (MarkdownComponentModel) -> Unit = { model ->
                                 NotePicture(model.content.substring(model.node.startOffset, model.node.endOffset), (base * 1.45f * 5).sp.let { with(LocalDensity.current) { it.toDp() } }, onImage)
                             }
                             markdownComponents(
                                 table = { model -> NoteTable(model.content.substring(model.node.startOffset, model.node.endOffset), text) },
                                 image = picture,
+                                blockQuote = { model -> NoteQuote(model.content.substring(model.node.startOffset, model.node.endOffset), quoted) },
                             )
                         },
                     )
@@ -420,5 +436,30 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                 }
             }
         }
+    }
+}
+
+/**
+ * A block quote: a bar down its left side and, beside it, what the quote holds rendered as Markdown of its own –
+ * paragraphs, lists and tables with their usual spacing. (The renderer's own quote draws every empty quote line as
+ * a wide gap; imports from Claude Code have one between the trace of a turn and the answer, and between the
+ * paragraphs of the answer.)
+ */
+@Composable
+private fun NoteQuote(source: String, typography: MarkdownTypography) {
+    val p = LocalPalette.current
+    val inner = remember(source) { QuoteFolds.unquote(source) }
+    Box(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .drawBehind { drawRect(p.muted, size = Size(3.dp.toPx(), size.height)) }
+            .padding(start = 14.dp),
+    ) {
+        Markdown(
+            markdownState = rememberMarkdownState(inner, immediate = true),
+            colors = LocalMarkdownColors.current,
+            typography = typography,
+            imageTransformer = LocalImageTransformer.current,
+            components = LocalMarkdownComponents.current,
+        )
     }
 }

@@ -64,10 +64,16 @@ public static class SessionNoteRenderer
             if (prompt.Turn is { } turn)
             {
                 sb.Append('\n');
-                sb.Append("> ").Append(TurnLine(time, turn, zone, labels)).Append('\n');
-                if (turn.Outcome != TurnOutcome.Open)
+                sb.Append("> ").Append(TurnLine(time, turn, zone, labels));
+                if (turn.Outcome == TurnOutcome.Open)
                 {
-                    // Not while the turn is open: the note would be rewritten with every tool call.
+                    sb.Append('\n'); // no trace while the turn is open: the note would be rewritten with every tool call
+                }
+                else
+                {
+                    // One quote for the turn: the line of the time with the counts, the names under it and – after
+                    // an empty quote line – the answer. The editor folds it to its first lines (ADR 0019).
+                    sb.Append(ActivitySummary(turn.Activity, labels)).Append('\n');
                     AppendActivity(sb, turn.Activity, labels);
                     if (answers)
                     {
@@ -86,8 +92,38 @@ public static class SessionNoteRenderer
     private const int MaxAgents = 3;
 
     /// <summary>
-    /// The trace of the tool calls as a short list in the quote of the turn's line (M13-02): a line for what there
-    /// was, names up to a few and the count of the rest.
+    /// The counts of the trace for the turn's first line: " · files 2 · commands 12 · tests 2 · commit 1" (M13-02).
+    /// The label before the number: the same form of the word for every count, in every language.
+    /// </summary>
+    internal static string ActivitySummary(TurnActivity? activity, TurnLabels labels)
+    {
+        if (activity is null)
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder();
+        void Count(string label, int count)
+        {
+            if (count > 0)
+            {
+                sb.Append(" · ").Append(OneLine(label)).Append(' ').Append(count.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        Count(labels.Files, activity.Files.Count);
+        Count(labels.Commands, activity.CommandCount);
+        Count(labels.Tests, activity.TestRuns);
+        Count(labels.Commit, activity.Commits.Count);
+        Count(labels.Agents, activity.Agents.Count);
+        Count(labels.Web, activity.Web);
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// The names behind the counts, as a short list under the turn's line: files, commands (by their description),
+    /// commit messages, subagents – up to a few of each and the number of the rest. What is only a count (test
+    /// runs, the web) is in the first line alone.
     /// </summary>
     private static void AppendActivity(StringBuilder sb, TurnActivity? activity, TurnLabels labels)
     {
@@ -106,11 +142,6 @@ public static class SessionNoteRenderer
             Item(sb, labels.Commands, activity.CommandCount, activity.Commands.Select(Plain), MaxCommands, " · ");
         }
 
-        if (activity.TestRuns > 0)
-        {
-            sb.Append("> - ").Append(OneLine(labels.Tests)).Append(": ").Append(activity.TestRuns.ToString(CultureInfo.InvariantCulture)).Append("×\n");
-        }
-
         foreach (var commit in activity.Commits.Take(MaxCommits))
         {
             sb.Append("> - ").Append(OneLine(labels.Commit)).Append(": ").Append(Plain(commit)).Append('\n');
@@ -125,17 +156,12 @@ public static class SessionNoteRenderer
         {
             Item(sb, labels.Agents, activity.Agents.Count, activity.Agents.Select(Plain), MaxAgents, " · ");
         }
-
-        if (activity.Web > 0)
-        {
-            sb.Append("> - ").Append(OneLine(labels.Web)).Append(": ").Append(activity.Web.ToString(CultureInfo.InvariantCulture)).Append("×\n");
-        }
     }
 
     private static void Item(StringBuilder sb, string label, int count, IEnumerable<string> names, int max, string separator)
     {
         var shown = names.Take(max).ToList();
-        sb.Append("> - ").Append(OneLine(label)).Append(" (").Append(count.ToString(CultureInfo.InvariantCulture)).Append("): ").AppendJoin(separator, shown);
+        sb.Append("> - ").Append(OneLine(label)).Append(": ").AppendJoin(separator, shown);
         if (count > shown.Count)
         {
             sb.Append(separator == ", " ? ", " : " ").Append('+').Append((count - shown.Count).ToString(CultureInfo.InvariantCulture));
@@ -151,8 +177,8 @@ public static class SessionNoteRenderer
     private static string Plain(string text) => OneLine(text).Replace('|', '/');
 
     /// <summary>
-    /// Claude's final answer as a quote of its own under the turn's quote (M13-03) – whole; the editor folds a long
-    /// quote to its first lines (ADR 0019).
+    /// Claude's final answer (M13-03), whole, in the turn's quote after an empty quote line – a block of its own, but
+    /// one quote with the trace.
     /// </summary>
     private static void AppendAnswer(StringBuilder sb, string? answer)
     {
@@ -161,7 +187,7 @@ public static class SessionNoteRenderer
             return;
         }
 
-        sb.Append('\n');
+        sb.Append(">\n");
         foreach (var line in answer.ReplaceLineEndings("\n").Trim().Split('\n'))
         {
             var text = line.TrimEnd();

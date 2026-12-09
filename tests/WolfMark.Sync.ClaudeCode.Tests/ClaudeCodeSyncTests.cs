@@ -80,7 +80,7 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
         Assert.Contains(texts, t => t.Contains("# infra-terraform", StringComparison.Ordinal));
         Assert.DoesNotContain(texts, t => t.Contains("sk-ant-api03-DEMO", StringComparison.Ordinal) || t.Contains("Caveat:", StringComparison.Ordinal));
         Assert.Contains(claude, f => f.StartsWith("2026/10/16/", StringComparison.Ordinal));
-        Assert.All(texts, t => Assert.Matches(@"\n> \d\d:\d\d – \d\d:\d\d · \d+ (s|min)\n", t)); // every demo turn is finished
+        Assert.All(texts, t => Assert.Matches(@"\n> \d\d:\d\d – \d\d:\d\d · \d+ (s|min) · files 1 · commands 1 · tests 1\n", t)); // every demo turn is finished
     }
 
     [Fact]
@@ -173,11 +173,11 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
         Assert.Equal(["2026/10/15/ClaudeCode_1403.md", "2026/10/16/ClaudeCode_0800.md"], NoteFiles());
         var first = await File.ReadAllTextAsync(Path.Combine(Root, NoteFiles()[0]), Ct);
         Assert.EndsWith(
-            "### 14:03\n\nOprav testy\n\n> 14:03 – 14:41 · 2 min\n> - commands (1): Run tests\n> - tests: 1×\n\n> Hotovo.\n\n### 23:50\n\nEšte benchmark\n\n> 23:50 – 00:20 · 30 min\n> - commands (1): Run tests\n> - tests: 1×\n\n> Hotovo.\n",
+            "### 14:03\n\nOprav testy\n\n> 14:03 – 14:41 · 2 min · commands 1 · tests 1\n> - commands: Run tests\n>\n> Hotovo.\n\n### 23:50\n\nEšte benchmark\n\n> 23:50 – 00:20 · 30 min · commands 1 · tests 1\n> - commands: Run tests\n>\n> Hotovo.\n",
             first);
         var second = await File.ReadAllTextAsync(Path.Combine(Root, NoteFiles()[1]), Ct);
         Assert.EndsWith(
-            "### 08:00\n\nCommitni to\n\n> 08:00 – 08:00 · 31 s · interrupted\n> - commands (1): Run tests\n> - tests: 1×\n\n### 08:05\n\nSkús znova\n\n> 08:05 – … · unfinished\n",
+            "### 08:00\n\nCommitni to\n\n> 08:00 – 08:00 · 31 s · interrupted · commands 1 · tests 1\n> - commands: Run tests\n\n### 08:05\n\nSkús znova\n\n> 08:05 – … · unfinished\n",
             second);
 
         // The same transcript read again – with the state of the import lost – gives the same notes.
@@ -195,7 +195,7 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
         await File.AppendAllLinesAsync(Transcript, [Samples.Assistant("d3", "2026-10-16T08:09:00Z", "end_turn")], Ct);
         var after = await sync.SyncAsync(Ct);
         Assert.Equal(1, after.NotesUpdated);
-        Assert.EndsWith("> 08:05 – 08:09 · 4 min\n> - commands (1): Run tests\n> - tests: 1×\n\n> Hotovo.\n", await File.ReadAllTextAsync(Path.Combine(Root, NoteFiles()[1]), Ct));
+        Assert.EndsWith("> 08:05 – 08:09 · 4 min · commands 1 · tests 1\n> - commands: Run tests\n>\n> Hotovo.\n", await File.ReadAllTextAsync(Path.Combine(Root, NoteFiles()[1]), Ct));
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
         var current = await File.ReadAllTextAsync(kept, Ct);
 
         // As an older version left it: notes of prompts only, the transcript known and unchanged, no stamp of the form.
-        await File.WriteAllTextAsync(kept, current.Replace("\n> 14:03 – 14:41 · 2 min\n> - commands (1): Run tests\n> - tests: 1×\n\n> Hotovo.\n", string.Empty, StringComparison.Ordinal), Ct);
+        await File.WriteAllTextAsync(kept, current.Replace("\n> 14:03 – 14:41 · 2 min · commands 1 · tests 1\n> - commands: Run tests\n>\n> Hotovo.\n", string.Empty, StringComparison.Ordinal), Ct);
         File.Delete(Path.Combine(Root, "2026/10/16/ClaudeCode_0800.md")); // the user removed this one
         await _db.WriteAsync(c => c.Execute("DELETE FROM meta WHERE key = 'claude_sync_render';"), Ct);
 
@@ -223,7 +223,7 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
         var plain = await new ClaudeCodeSync(_engine, _db, new ClaudeCodeSyncOptions { ClaudeDirectory = Claude, ImportAnswers = false }, new UtcTimeProvider(), NullLogger<ClaudeCodeSync>.Instance).SyncAsync(Ct);
         Assert.Equal((1, 1), (plain.FilesParsed, plain.NotesUpdated));
         Assert.DoesNotContain("Hotovo.", await File.ReadAllTextAsync(kept, Ct));
-        Assert.Contains("> - commands (1): Run tests", await File.ReadAllTextAsync(kept, Ct));
+        Assert.Contains("> - commands: Run tests", await File.ReadAllTextAsync(kept, Ct));
 
         // Another language of the app: the words in the notes follow it.
         var slovak = await CreateSync(new TurnLabels("prerušené", "nedokončené")).SyncAsync(Ct);

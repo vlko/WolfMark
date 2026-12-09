@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -63,7 +64,10 @@ class QuoteFoldTest {
         compose.onNodeWithText("Show all (+57)").performScrollTo()
         compose.onNodeWithText("Show all (+57)").performTouchInput { click(Offset(24f, centerY)) }
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(2_000)
+        // The renderer lays the page out anew, in its own time; then the page is put back.
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("line 30 of the answer", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
 
         // Still at the quote – not back at the first paragraph of the note.
         compose.onNodeWithText("Paragraph 1 before the quote.").assertIsNotDisplayed()
@@ -73,7 +77,9 @@ class QuoteFoldTest {
         compose.onNodeWithText("Show less").performScrollTo()
         compose.onNodeWithText("Show less").performTouchInput { click(Offset(24f, centerY)) }
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Show all (+57)").fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
 
         compose.onNodeWithText("Paragraph 1 before the quote.").assertIsNotDisplayed()
         compose.onNodeWithText("Show all (+57)").assertIsDisplayed()

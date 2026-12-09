@@ -233,9 +233,14 @@ class ScreenshotTest {
     /** M13-08: a long quote – the trace of a Claude Code turn – shows its first lines and a link to the rest. */
     @Test
     fun aLongQuoteIsFolded() {
-        val text = "# WolfMark\n\n### 14:03\n\nFix the failing tests\n\n> 14:03 – 14:41 · 38 min\n\n" +
+        // As the import writes a turn: the time with the counts, the names, an empty quote line, the answer.
+        val text = "# WolfMark\n\n### 14:03\n\nFix the failing tests\n\n" +
+            "> 14:03 – 14:41 · 38 min · files 1 · commands 3 · tests 2\n> - files: `TranscriptParser.cs`\n> - commands: Run the sync tests · Build the solution\n>\n" +
             "> The tests pass again: the parser skipped records without a time.\n>\n> - `TranscriptParser.cs`: reads the time of the attachment\n> - 794 tests passed\n>\n> Not run: the Windows app.\n\n### 15:10\n\nCommit it"
         shot("quote-folded", state.copy(theme = "light", fullNote = true, open = state.open!!.copy(markdown = text)))
+        // Short enough to stay whole: the gaps between the blocks of a quote are those of ordinary paragraphs.
+        val whole = "### 14:03\n\nPrompt\n\n> 14:03 – 14:05 · 2 min · commands 1\n> - commands: Run the tests\n>\n> Done – **all** tests pass.\n\nAfter the quote."
+        shot("quote-whole", state.copy(theme = "light", fullNote = true, open = state.open.copy(markdown = whole)))
         // A table in a quote is a grid too (Claude's answers bring them).
         val table = "Before.\n\n> Results:\n>\n> | Where | Result |\n> |---|---|\n> | tests | 810 passed |\n\nAfter."
         shot("quote-table", state.copy(theme = "light", fullNote = true, open = state.open.copy(markdown = table)))
