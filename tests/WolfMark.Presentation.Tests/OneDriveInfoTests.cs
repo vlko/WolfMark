@@ -43,7 +43,10 @@ public sealed class OneDriveInfoTests : IAsyncLifetime
     [Fact]
     public async Task The_check_finds_what_is_on_disk_and_the_section_counts_it()
     {
-        await _host.CheckFolderAsync(); // also waits out the start-up scan
+        // The demo's Claude Code import starts after the start-up scan and writes notes of its own; counted before
+        // it has finished, they would look like notes the check found.
+        await _host.FirstClaudeSync.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        await _host.CheckFolderAsync(); // what the import wrote is in the index now, whatever the watcher has said
         var before = (await _host.History.GetStatsAsync(Ct)).Notes;
         await _host.StopWatcherAsync();
         var old = DateTime.Today.AddYears(-1);
