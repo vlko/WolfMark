@@ -230,7 +230,7 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
 - ✅ **M7-06 – Filter citlivých údajov** a vylúčenie projektov.
 - ✅ **M7-07 – Upozornenie na `cleanupPeriodDays`.**
   *Stav:* Kontrola + zápis do `settings.json` (test); InfoBar v UI.
-- ⬜ **M7-08 – ⚪ Hook `UserPromptSubmit`** + malý CLI `wolfmark-cli capture` pre real-time zápis.
+- ⬜ **M7-08 – ⚪ Hook `UserPromptSubmit`** + malý CLI `wolfmark-cli capture` pre real-time zápis. Pozri aj M13-06.
 
 ## M8 – Pohodlie a integrácia s Windows 🟡
 
@@ -670,3 +670,28 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   nie veľkosť v texte. Tým je uzavretý bod „tabuľky bez rámika“ z M12-09. *Stav:* testy šírok a delenia riadka
   v jadre, snímky (tri tabuľky svetlá/tmavá, náhľad obrázka zo súboru, celá obrazovka), test ťuknutia na obrázok.
   Autor potvrdil na telefóne (2026-12-08).
+
+## M13 – Claude Code: čo sa dialo po prompte 🟡
+
+Import (M7) zapisuje len prompty človeka; z poznámky nevidno, čo po nich Claude robil. Cieľ: pod každým promptom
+(`### HH:mm`) stopa práce, v tom istom súbore `ClaudeCode_HHmm.md` – prežije zmazanie transkriptu
+(`cleanupPeriodDays`) a dá sa v nej hľadať. Prieskum transkriptov 2026-12-09: formát je interný a mení sa
+s verziami, všetko čítať tolerantne (M7-01). Pre všetky položky platí: import ostáva idempotentný (M7-04) – stopa
+vyjde z toho istého transkriptu vždy rovnako; filter citlivých údajov aj na nový obsah (M7-06); výstupy nástrojov
+sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy človeka; ťah cez polnoc (M7-03).
+
+- ⬜ **M13-01 – 🟡 Čas práce po prompte.** K promptu „14:03 – 14:41 · 38 min“ z časov záznamov ťahu
+  (`timestamp`, `system/turn_duration`). Prerušený alebo nedokončený ťah sa označí.
+  *AK:* testy na vzorových transkriptoch (ťah s nástrojmi, prerušený, cez polnoc, s podagentom); opakovaný import
+  nič nezmení.
+- ⬜ **M13-02 – 🟡 Stopa činnosti z nástrojov.** Počítané fakty z `tool_use`: upravené súbory (`Edit`/`Write`,
+  mená), spustené príkazy podľa `Bash.description`, behy testov, commity so správou (`git commit`), podagenti,
+  web. Bez LLM. *Otvorené:* čo z toho a v akom tvare (riadok / krátky zoznam), koľko mien súborov vypísať.
+- ⬜ **M13-03 – 🟡 Claudova záverečná odpoveď.** Posledný text ťahu (`stop_reason: end_turn`) pod promptom,
+  skrátený alebo celý; voliteľné v Nastavenia → Claude Code (obe aplikácie). *Otvorené:* dĺžka a skracovanie.
+- ⬜ **M13-04 – ⚪ Hotové súhrny z Claude Code.** Názov sedenia (`custom-title`, inak `ai-title`) do titulku
+  poznámky; `away_summary` a zhrnutie po `/compact` tam, kde v transkripte sú. Nie sú v každom sedení.
+- ⬜ **M13-05 – ⚪ LLM zhrnutie sedenia alebo dňa.** Vlastné zhrnutie modelom nad stopou z M13-01 až 03;
+  nadväzuje na M9-09. *Otvorené:* model (API kľúč alebo lokálny), cena, nedeterministický výsledok vs. M7-04.
+- ⬜ **M13-06 – ⚪ Zápis v reálnom čase cez hooky.** `Stop`/`PostToolUse` popri `UserPromptSubmit` z M7-08 –
+  nezávislé od formátu transkriptu; vyžaduje inštaláciu hookov a CLI.
