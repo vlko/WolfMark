@@ -145,7 +145,9 @@ public sealed partial class MarkdownEditor
     }
 
     /// <summary>A line's height on screen: its text, plus the picture below it (or, for a block, only the picture).</summary>
-    private double LineHeight(int line)
+    private double LineHeight(int line) => LineBodyHeight(line) + FoldCloseHeight(line);
+
+    private double LineBodyHeight(int line)
     {
         if (FoldLineHeight(line) is { } fold)
         {
@@ -335,7 +337,7 @@ public sealed partial class MarkdownEditor
         }
 
         // Over a task box: the hand too (a click toggles it).
-        var overTask = over is null && point is { } q && (TaskBoxAt(q) is not null || FoldRowAt(q) is not null); // a fold's row opens by a click too
+        var overTask = over is null && point is { } q && (TaskBoxAt(q) is not null || FoldRowAt(q) is not null || FoldCloseRowAt(q) is not null); // a fold's rows work by a click too
         if (overTask != _hoverTask)
         {
             _hoverTask = overTask;

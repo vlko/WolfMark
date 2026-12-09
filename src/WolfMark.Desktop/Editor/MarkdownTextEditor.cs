@@ -64,6 +64,7 @@ internal sealed class MarkdownTextEditor : UserControl
     private string? _menuLink; // web link under the last right click, offered by the context menu
     private string? _menuNote; // wiki link under the last right click
     private readonly LineNumberMargin _lineNumbers;
+    private readonly QuoteBarMargin _quoteBar; // the quotes' bar when the line numbers, which draw it otherwise, are off
     private readonly MarkerChips _chips;
     private int _caretLine;
     private int _maxLineLength;
@@ -88,6 +89,8 @@ internal sealed class MarkdownTextEditor : UserControl
         _editor.Options.AllowScrollBelowDocument = false; // no empty page after the last line
         _lineNumbers = new LineNumberMargin(this);
         _editor.TextArea.LeftMargins.Insert(0, _lineNumbers);
+        _quoteBar = new QuoteBarMargin(this) { IsVisible = false };
+        _editor.TextArea.LeftMargins.Add(_quoteBar);
         _chips = new MarkerChips(this, _editor.TextArea.TextView);
         _editor.TextArea.Caret.PositionChanged += (_, _) => OnCaretMoved();
         _editor.ContextMenu = BuildContextMenu();
@@ -290,7 +293,11 @@ internal sealed class MarkdownTextEditor : UserControl
     public bool ShowLineNumbers
     {
         get => _lineNumbers.IsVisible;
-        set => _lineNumbers.IsVisible = value;
+        set
+        {
+            _lineNumbers.IsVisible = value;
+            _quoteBar.IsVisible = !value;
+        }
     }
 
     /// <summary>1-based line of the caret (the line-number margin draws it darker, the chips sit on it).</summary>
@@ -442,6 +449,11 @@ internal sealed class MarkdownTextEditor : UserControl
             return null;
         }
 
+        if (QuoteFold.At(_quotes, table.LastLine) is { } quote && quote.Hides(table.LastLine) && !_openQuotes.Contains(quote.FirstLine))
+        {
+            return null; // a folded quote hides the table's end: its shown lines stay text until the quote is opened
+        }
+
         var doc = _editor.Document;
         for (var i = table.FirstLine; i <= table.LastLine; i++)
         {
@@ -541,9 +553,9 @@ internal sealed class MarkdownTextEditor : UserControl
         _tables = MarkdownTable.Find(lines.Length, i => lines[i].Text, i => lines[i].Tokens.Any(t =>
             t.Kind is MarkdownTokenKind.CodeFence or MarkdownTokenKind.CodeBlock or MarkdownTokenKind.FrontMatter));
         _activeTable = ActiveTable();
-        UpdateTableFolds();
-        _quotes = QuoteFold.Find(lines.Length, i => QuoteFold.IsQuoteLine(lines[i].Tokens));
+        _quotes = QuoteFold.Find(lines.Length, i => QuoteFold.IsQuoteLine(lines[i].Tokens), i => lines[i].Text);
         OpenQuoteAtCaret();
+        UpdateTableFolds(); // after the quotes: a table a folded quote cuts is no grid
         UpdateQuoteFolds();
         Redraw();
         Reveal();
@@ -570,6 +582,7 @@ internal sealed class MarkdownTextEditor : UserControl
 
         if (OpenQuoteAtCaret())
         {
+            UpdateTableFolds();
             UpdateQuoteFolds();
             Redraw();
         }
@@ -627,11 +640,57 @@ internal sealed class MarkdownTextEditor : UserControl
         }
     }
 
+    /// <summary>A line (1-based) of a block quote in formatted mode – the margin draws its bar.</summary>
+    internal bool IsQuoteLine(int lineNumber) =>
+        _mode == EditorMode.Formatted && lineNumber >= 1 && lineNumber <= _editor.Document.LineCount
+        && TokensOf(_editor.Document.GetLineByNumber(lineNumber)) is { } tokens && QuoteFold.IsQuoteLine(tokens);
+
+    /// <summary>The text of the row under an opened quote that folds it again.</summary>
+    public string FoldLessText { get; set; } = "Show less";
+
+    /// <summary>The opened quote that ends with a line (1-based), tokens current: the row that folds it again stands after it.</summary>
+    internal QuoteFold? OpenQuoteEndingAt(int lineNumber) =>
+        _mode == EditorMode.Formatted && _openQuotes.Count > 0 && QuoteFold.At(_quotes, lineNumber - 1) is { } fold
+        && fold.LastLine == lineNumber - 1 && _openQuotes.Contains(fold.FirstLine) && fold.LastLine < _editor.Document.LineCount
+        && TokensOf(_editor.Document.GetLineByNumber(lineNumber)) is not null ? fold : null;
+
+    /// <summary>
+    /// A click on the row under an opened quote: folded again. A caret in the lines that go moves to the end of the
+    /// last shown one (inside, it would open the quote at once); the quote's start is brought into view.
+    /// </summary>
+    internal void CloseQuote(int firstLine)
+    {
+        if (!_openQuotes.Remove(firstLine) || QuoteFold.At(_quotes, firstLine) is not { } fold || fold.LastLine >= _editor.Document.LineCount)
+        {
+            return;
+        }
+
+        var doc = _editor.Document;
+        var hiddenFrom = doc.GetLineByNumber(fold.FirstHidden + 1).Offset;
+        var hiddenTo = doc.GetLineByNumber(fold.LastLine + 1).EndOffset;
+        if ((_editor.CaretOffset >= hiddenFrom && _editor.CaretOffset <= hiddenTo)
+            || (_editor.SelectionLength > 0 && _editor.SelectionStart <= hiddenTo && _editor.SelectionStart + _editor.SelectionLength >= hiddenFrom))
+        {
+            _editor.SelectionLength = 0;
+            _editor.CaretOffset = doc.GetLineByNumber(fold.FirstHidden).EndOffset;
+        }
+
+        UpdateTableFolds();
+        UpdateQuoteFolds();
+        Redraw();
+        var view = _editor.TextArea.TextView;
+        if (view.GetVisualLine(fold.FirstLine + 1) is not { } first || first.VisualTop < view.VerticalOffset)
+        {
+            _editor.ScrollToLine(fold.FirstLine + 1);
+        }
+    }
+
     /// <summary>A click on the row of a folded quote.</summary>
     internal void OpenQuote(int firstLine)
     {
         if (_openQuotes.Add(firstLine))
         {
+            UpdateTableFolds(); // its tables can be grids now
             UpdateQuoteFolds();
             Redraw();
         }

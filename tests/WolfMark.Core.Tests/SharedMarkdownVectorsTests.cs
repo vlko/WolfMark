@@ -104,21 +104,22 @@ public sealed class SharedMarkdownVectorsTests
             var folds = QuoteFold.Find(lines);
 
             Assert.True(
-                c.GetProperty("folds").EnumerateArray().Select(f => f.GetString()).SequenceEqual(folds.Select(f => $"{f.FirstLine} {f.LineCount}")),
+                c.GetProperty("folds").EnumerateArray().Select(f => f.GetString()).SequenceEqual(folds.Select(f => $"{f.FirstLine} {f.LineCount} {f.ShownCount}")),
                 c.GetProperty("name").GetString());
             foreach (var fold in folds)
             {
                 Assert.Same(fold, QuoteFold.At(folds, fold.FirstLine));
                 Assert.Same(fold, QuoteFold.At(folds, fold.LastLine));
-                Assert.False(fold.Hides(fold.FirstLine + QuoteFold.ShownLines - 1));
+                Assert.False(fold.Hides(fold.FirstLine + fold.ShownCount - 1));
                 Assert.True(fold.Hides(fold.FirstHidden) && fold.Hides(fold.LastLine));
-                Assert.Equal(fold.LineCount - QuoteFold.ShownLines, fold.HiddenCount);
+                Assert.Equal(fold.LineCount - fold.ShownCount, fold.HiddenCount);
+                Assert.True(fold.HiddenCount >= QuoteFold.MinHidden && fold.ShownCount >= 1);
             }
 
             Assert.Null(QuoteFold.At(folds, lines.Count));
             count++;
         }
 
-        Assert.True(count >= 15);
+        Assert.True(count >= 24);
     }
 }

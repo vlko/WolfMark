@@ -9,8 +9,8 @@ namespace WolfMark.Editor;
 /// Long block quotes in formatted mode (M13-08, <see cref="QuoteFold"/>): the first lines and, in place of the first
 /// hidden line, a row that opens the rest; the other hidden lines take no room – as the lines under a table's grid.
 /// A fold opens by a click on its row or when the caret or the selection gets into its hidden lines (typing, find,
-/// arrow right at the end of the last shown line), and stays open until another note is loaded. Arrows up and down
-/// step over a closed fold; a click or a drag never lands inside one.
+/// arrow right at the end of the last shown line), and stays open until another note is loaded or the row under its
+/// last line closes it again. Arrows up and down step over a closed fold; a click or a drag never lands inside one.
 /// </summary>
 public sealed partial class MarkdownEditor
 {
@@ -22,7 +22,10 @@ public sealed partial class MarkdownEditor
     /// <summary>The text of the row that opens a fold; {0} = the number of hidden lines.</summary>
     public string FoldMoreText { get; set; } = "Show all (+{0})";
 
-    private List<QuoteFold> Folds => _folds ??= QuoteFold.Find(_doc.LineCount, line => QuoteFold.IsQuoteLine(_doc.GetTokenArray(line)));
+    /// <summary>The text of the row under an opened fold that closes it again.</summary>
+    public string FoldLessText { get; set; } = "Show less";
+
+    private List<QuoteFold> Folds => _folds ??= QuoteFold.Find(_doc.LineCount, line => QuoteFold.IsQuoteLine(_doc.GetTokenArray(line)), _doc.GetLineText);
 
     /// <summary>The text changed: folds are found again when next asked for.</summary>
     private void InvalidateFolds() => _folds = null;
@@ -51,6 +54,73 @@ public sealed partial class MarkdownEditor
     /// <summary>The fold row in place of the first hidden line, 0 for the other hidden lines; null: the line is shown.</summary>
     private double? FoldLineHeight(int line) =>
         HidingFold(line) is not { } fold ? null : line == fold.FirstHidden ? _emptyLineHeight + FoldRowGap : 0;
+
+    /// <summary>The opened fold that ends with this line: the row that closes it stands under the line.</summary>
+    private QuoteFold? OpenFoldEndingAt(int line) =>
+        _mode == MarkdownEditorMode.Formatted && _openFolds.Count > 0 && _lines.Count > 0
+        && QuoteFold.At(Folds, line) is { } fold && fold.LastLine == line && _openFolds.Contains(fold.FirstLine) ? fold : null;
+
+    /// <summary>The room under a line for the row that closes its fold.</summary>
+    private double FoldCloseHeight(int line) => OpenFoldEndingAt(line) is null ? 0 : _emptyLineHeight + FoldRowGap;
+
+    /// <summary>The opened fold whose closing row is under a point.</summary>
+    private QuoteFold? FoldCloseRowAt(Point point)
+    {
+        if (_lines.Count == 0 || point.Y < PadTop || _openFolds.Count == 0)
+        {
+            return null;
+        }
+
+        var line = LineAtY(point.Y);
+        if (OpenFoldEndingAt(line) is not { } fold)
+        {
+            return null;
+        }
+
+        var bottom = LineTop(line) + LineHeight(line);
+        return point.Y >= bottom - FoldCloseHeight(line) && point.Y < bottom ? fold : null;
+    }
+
+    /// <summary>
+    /// Folds the quote again. A caret left in the lines that go moves to the end of the last shown one (it would
+    /// open the fold at once); a fold whose start is above the view is brought into it – the text under the
+    /// pointer would otherwise be something else all of a sudden.
+    /// </summary>
+    private void CloseFold(QuoteFold fold)
+    {
+        _openFolds.Remove(fold.FirstLine);
+        _topsDirty = true;
+        if (HidingFold(_doc.GetLineAtOffset(_caret)) is not null || HidingFold(_doc.GetLineAtOffset(_anchor)) is not null)
+        {
+            _caret = _anchor = FoldEdgeOffset(fold.FirstHidden) ?? _caret;
+            _preferredX = -1;
+            RestartBlink();
+            RefreshActiveFormats();
+            SyncIme();
+        }
+
+        UpdateCanvasSize();
+        var top = LineTop(fold.FirstLine);
+        if (top < _scroll.VerticalOffset)
+        {
+            _scroll.ChangeView(null, Math.Max(0, top - 24), null, disableAnimation: true);
+        }
+
+        _canvas.Invalidate();
+    }
+
+    private void DrawFoldCloseRow(CanvasDrawingSession ds, int line, double top)
+    {
+        if (OpenFoldEndingAt(line) is null)
+        {
+            return;
+        }
+
+        var text = "▴ " + FoldLessText;
+        using var layout = new CanvasTextLayout(ds, text, _format, _layoutWidth, 0) { WordWrapping = CanvasWordWrapping.NoWrap };
+        layout.SetFontSize(0, text.Length, (float)_theme.FontSize * 0.9f);
+        ds.DrawTextLayout(layout, (float)PadLeft, (float)(top + LineHeight(line) - FoldCloseHeight(line) + FoldRowGap), _theme.Link);
+    }
 
     /// <summary>The caret or the other end of the selection got into hidden lines: their fold opens.</summary>
     private void SyncFolds()
@@ -95,6 +165,29 @@ public sealed partial class MarkdownEditor
         _canvas.Invalidate();
     }
 
+    private const float QuoteBarWidth = 3;
+
+    /// <summary>
+    /// A block quote is told from other text by a bar down its left side, in the margin before the text (formatted
+    /// mode hides the <c>&gt;</c>) – over every row a quote line takes: wrapped rows, a table's grid, the fold's row.
+    /// </summary>
+    private void DrawQuoteBar(CanvasDrawingSession ds, int line, double top)
+    {
+        if (_mode != MarkdownEditorMode.Formatted || !QuoteFold.IsQuoteLine(_doc.GetTokenArray(line)))
+        {
+            return;
+        }
+
+        var height = LineHeight(line);
+        if (height > 0)
+        {
+            // Inside the number column, along its right edge (DrawGutterBand ends 4 before the text): the last strip of
+            // the band, right of the numbers and the ↪ of wrapped rows (they end 10 before the edge). Without line
+            // numbers there is no band – the bar stands at the same place before the text.
+            ds.FillRectangle((float)PadLeft - 4 - QuoteBarWidth, (float)top, QuoteBarWidth, (float)height, WithAlpha(_theme.Quote, 0x70));
+        }
+    }
+
     private void DrawFoldRow(CanvasDrawingSession ds, QuoteFold fold, double top)
     {
         var text = "▸ " + FoldMoreText.Replace("{0}", fold.HiddenCount.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
@@ -121,7 +214,18 @@ public sealed partial class MarkdownEditor
     /// <summary>For an arrow up or down that would land in a closed fold's row: the y of the line beyond it.</summary>
     private double SkipFoldRow(double y, int direction)
     {
-        if (y < PadTop || _lines.Count == 0 || HidingFold(LineAtY(y)) is not { } fold)
+        if (y < PadTop || _lines.Count == 0)
+        {
+            return y;
+        }
+
+        if (direction > 0 && FoldCloseRowAt(new Point(0, y)) is { } open)
+        {
+            // Under the last line of an opened fold is its closing row, not text: on to the line after it.
+            return open.LastLine + 1 < _lines.Count ? LineTop(open.LastLine + 1) + 1 : y;
+        }
+
+        if (HidingFold(LineAtY(y)) is not { } fold)
         {
             return y;
         }

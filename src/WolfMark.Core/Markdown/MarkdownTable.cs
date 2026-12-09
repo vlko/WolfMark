@@ -12,6 +12,8 @@ public enum TableAlign : byte
 /// A GFM pipe table: a header row, the delimiter row (<c>|---|:-:|</c>) and the body rows below it, up to the first
 /// line without a pipe (GFM also ends it at a blank line; a line without any pipe is taken as text, not as a row).
 /// Lines are document line numbers; the delimiter row is <see cref="FirstLine"/> + 1.
+/// A table can stand in a block quote (<c>&gt; | a | b |</c>): every line of it then carries the same quote markers,
+/// which are no part of any cell (<see cref="QuotePrefix"/>).
 /// </summary>
 public sealed record MarkdownTable(int FirstLine, int LineCount, IReadOnlyList<TableAlign> Aligns)
 {
@@ -43,8 +45,15 @@ public sealed record MarkdownTable(int FirstLine, int LineCount, IReadOnlyList<T
                 continue;
             }
 
+            QuotePrefix(header, out var depth);
+            QuotePrefix(lineText(line), out var delimiterDepth);
+            if (depth != delimiterDepth)
+            {
+                continue; // one line in a quote, the other not: two different blocks
+            }
+
             var last = line;
-            while (last + 1 < lineCount && !isCode(last + 1) && IsRow(lineText(last + 1)))
+            while (last + 1 < lineCount && !isCode(last + 1) && IsRow(lineText(last + 1)) && SameDepth(lineText(last + 1), depth))
             {
                 last++;
             }
@@ -54,6 +63,44 @@ public sealed record MarkdownTable(int FirstLine, int LineCount, IReadOnlyList<T
         }
 
         return tables;
+    }
+
+    private static bool SameDepth(string line, int depth)
+    {
+        QuotePrefix(line, out var own);
+        return own == depth;
+    }
+
+    /// <summary>
+    /// The length of the block quote markers a line starts with (<c>&gt; </c>, <c>&gt;&gt; </c>, as the lexer takes
+    /// them: any indent, then markers with spaces between), 0 for a line outside a quote; <paramref name="depth"/> is
+    /// the number of markers.
+    /// </summary>
+    public static int QuotePrefix(ReadOnlySpan<char> line, out int depth)
+    {
+        depth = 0;
+        var pos = 0;
+        while (pos < line.Length && line[pos] == ' ')
+        {
+            pos++;
+        }
+
+        if (pos >= line.Length || line[pos] != '>')
+        {
+            return 0;
+        }
+
+        while (pos < line.Length && line[pos] == '>')
+        {
+            depth++;
+            pos++;
+            while (pos < line.Length && line[pos] == ' ')
+            {
+                pos++;
+            }
+        }
+
+        return pos;
     }
 
     /// <summary>A body row: some text with an unescaped pipe.</summary>
@@ -108,11 +155,11 @@ public sealed record MarkdownTable(int FirstLine, int LineCount, IReadOnlyList<T
     public static (int Start, int Length)[] Cells(string line)
     {
         var pipes = Pipes(line);
-        var start = 0;
+        var start = QuotePrefix(line, out _); // quote markers are before the first cell, not in it
         var end = line.Length;
         var first = 0;
         var count = pipes.Count;
-        var leading = line.AsSpan().TrimStart().Length;
+        var leading = line.AsSpan(start).TrimStart().Length;
         if (count > 0 && pipes[0] == line.Length - leading)
         {
             start = pipes[0] + 1; // leading pipe

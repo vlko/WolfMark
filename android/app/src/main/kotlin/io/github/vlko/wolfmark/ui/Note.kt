@@ -334,16 +334,21 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                     fun heading(times: Float) = TextStyle(fontSize = (base * times).sp, lineHeight = (base * times * 1.25f).sp, fontWeight = FontWeight.Bold, color = p.heading)
                     val code = TextStyle(fontFamily = FontFamily.Monospace, fontSize = (base * 0.92f).sp, lineHeight = (base * 1.4f).sp, color = p.code)
                     // Long quotes are folded (M13-08, as on the desktop): the renderer gets their first lines and a
-                    // link in place of the rest; tapping the link opens that quote for as long as the note is shown.
+                    // link in place of the rest; tapping the link opens that quote, the link after an opened one folds it again.
                     var openFolds by remember { mutableStateOf(emptySet<Int>()) }
                     val more = stringResource(R.string.fold_more)
-                    val shown = remember(markdown, openFolds, more) { QuoteFolds.collapse(markdown, openFolds) { hidden -> more.format(hidden) } }
+                    val less = stringResource(R.string.fold_less)
+                    val shown = remember(markdown, openFolds, more, less) { QuoteFolds.collapse(markdown, openFolds, less) { hidden -> more.format(hidden) } }
                     val links = LocalUriHandler.current
                     val foldLinks = remember(links) {
                         object : UriHandler {
                             override fun openUri(uri: String) {
                                 val fold = QuoteFolds.linkTarget(uri)
-                                if (fold != null) openFolds = openFolds + fold else links.openUri(uri)
+                                when (fold) {
+                                    null -> links.openUri(uri)
+                                    in openFolds -> openFolds = openFolds - fold
+                                    else -> openFolds = openFolds + fold
+                                }
                             }
                         }
                     }

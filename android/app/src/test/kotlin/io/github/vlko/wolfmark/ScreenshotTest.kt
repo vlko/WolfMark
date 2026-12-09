@@ -236,6 +236,9 @@ class ScreenshotTest {
         val text = "# WolfMark\n\n### 14:03\n\nFix the failing tests\n\n> 14:03 – 14:41 · 38 min\n\n" +
             "> The tests pass again: the parser skipped records without a time.\n>\n> - `TranscriptParser.cs`: reads the time of the attachment\n> - 794 tests passed\n>\n> Not run: the Windows app.\n\n### 15:10\n\nCommit it"
         shot("quote-folded", state.copy(theme = "light", fullNote = true, open = state.open!!.copy(markdown = text)))
+        // A table in a quote is a grid too (Claude's answers bring them).
+        val table = "Before.\n\n> Results:\n>\n> | Where | Result |\n> |---|---|\n> | tests | 810 passed |\n\nAfter."
+        shot("quote-table", state.copy(theme = "light", fullNote = true, open = state.open.copy(markdown = table)))
     }
 
     /** M12-19: a picture is a preview a few lines high; a tap shows it whole. */

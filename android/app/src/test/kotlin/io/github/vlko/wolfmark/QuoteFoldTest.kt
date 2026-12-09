@@ -40,5 +40,11 @@ class QuoteFoldTest {
 
         compose.onNodeWithText("line 7 of the answer", substring = true).assertExists()
         compose.onNodeWithText("Show all", substring = true).assertDoesNotExist()
+
+        // And folded again by the link after it.
+        compose.onNodeWithText("Show less").performTouchInput { click(Offset(24f, centerY)) }
+        compose.waitForIdle()
+        compose.onNodeWithText("line 7 of the answer", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Show all (+11)", substring = true).assertExists()
     }
 }

@@ -152,6 +152,7 @@ internal static partial class DesktopStrings
         [R.Editor_DropImage] = "Vložiť obrázok",
         [R.Editor_OpenImage] = "Dvojklikom otvoríte",
         [R.Editor_FoldMore] = "Zobraziť všetko (+{0})",
+        [R.Editor_FoldLess] = "Zobraziť menej",
         [R.Settings_Monospace] = "Písmo s pevnou šírkou pre celý text",
         [R.Settings_LineNumbers] = "Čísla riadkov",
         [R.Settings_MonoFont] = "Písmo s pevnou šírkou",

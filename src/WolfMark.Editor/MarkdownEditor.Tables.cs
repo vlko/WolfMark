@@ -119,7 +119,10 @@ public sealed partial class MarkdownEditor
 
     /// <summary>The table drawn as a grid over this line: formatted mode, caret elsewhere.</summary>
     private MarkdownTable? ShownTable(int line) =>
-        _mode == MarkdownEditorMode.Formatted && _lines.Count > 0 && TableAt(line) is { } t && !t.Contains(_doc.GetLineAtOffset(_caret)) ? t : null;
+        _mode == MarkdownEditorMode.Formatted && _lines.Count > 0 && TableAt(line) is { } t && !t.Contains(_doc.GetLineAtOffset(_caret))
+        && HidingFold(t.LastLine) is null // a folded quote hides its end: its shown lines stay text until the quote is opened
+            ? t
+            : null;
 
     /// <summary>
     /// The caret went into or out of a table: its lines change between grid and source, the heights with them.

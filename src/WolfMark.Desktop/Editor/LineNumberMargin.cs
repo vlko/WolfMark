@@ -15,6 +15,7 @@ internal sealed class LineNumberMargin(MarkdownTextEditor owner) : AbstractMargi
 {
     // Clear strip between the band and the text: the marker chips before a line's first character sit there.
     private const double ChipGap = 12;
+    private const double QuoteBarWidth = 3;
 
     private double NumberSize => Math.Round(owner.MarkdownTheme.FontSize * 0.78);
 
@@ -64,9 +65,18 @@ internal sealed class LineNumberMargin(MarkdownTextEditor owner) : AbstractMargi
         var caretLine = owner.CaretLine;
         var rowHeight = theme.FontSize * 1.4;
         var right = Bounds.Width - 12 - ChipGap;
+        var quoteBar = new SolidColorBrush(theme.Quote, 0.45);
         foreach (var visualLine in view.VisualLines)
         {
             var number = visualLine.FirstDocumentLine.LineNumber;
+            if (owner.IsQuoteLine(number))
+            {
+                // A block quote's bar: inside the band, along its right edge – its last strip, right of the numbers
+                // and the wrap marks (they end 8 before the edge). Over every row the line takes (wrapped rows, a
+                // grid, a fold's row).
+                context.FillRectangle(quoteBar, new Rect(Bounds.Width - 4 - ChipGap - QuoteBarWidth, visualLine.VisualTop - view.VerticalOffset, QuoteBarWidth, visualLine.Height));
+            }
+
             if (visualLine.LastDocumentLine.LineNumber > number && owner.GridOf(number - 1) is { } grid && visualLine.TextLines.Count > 0)
             {
                 DrawTableNumbers(context, visualLine, grid, view.VerticalOffset, right, muted);
@@ -86,6 +96,11 @@ internal sealed class LineNumberMargin(MarkdownTextEditor owner) : AbstractMargi
                 var baseline = row.Height > rowHeight * 2.2 ? top + (rowHeight * 0.78) : top + row.Baseline;
                 if (!first)
                 {
+                    if (ReferenceEquals(row, visualLine.TextLines[^1]) && owner.OpenQuoteEndingAt(visualLine.LastDocumentLine.LineNumber) is not null)
+                    {
+                        continue; // the row that folds an opened quote again is no wrapped text
+                    }
+
                     DrawWrapMark(context, right, baseline, NumberSize * 0.85, muted);
                     continue;
                 }

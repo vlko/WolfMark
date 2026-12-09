@@ -3,16 +3,17 @@ package io.github.vlko.wolfmark.core
 /**
  * A long block quote, folded when shown (M13-08, the desktop's `QuoteFold`): its first [SHOWN_LINES] lines stay, the
  * rest waits behind one row that opens it. Only how the note is shown – the file keeps every line. A quote is a run
- * of lines the lexer takes for a quote; it folds when at least [MIN_HIDDEN] lines would be hidden. Held to the
+ * of lines the lexer takes for a quote; it folds when at least [MIN_HIDDEN] lines would be hidden. A table is never
+ * cut: one that would cross the edge is hidden whole, or – when the quote starts with it – shown whole. Held to the
  * desktop's rule by `testdata/quote-folds.json`.
  */
-data class QuoteFold(val firstLine: Int, val lineCount: Int) {
+data class QuoteFold(val firstLine: Int, val lineCount: Int, val shownCount: Int = QuoteFolds.SHOWN_LINES) {
     val lastLine get() = firstLine + lineCount - 1
 
     /** The first line that is not shown while folded. */
-    val firstHidden get() = firstLine + QuoteFolds.SHOWN_LINES
+    val firstHidden get() = firstLine + shownCount
 
-    val hiddenCount get() = lineCount - QuoteFolds.SHOWN_LINES
+    val hiddenCount get() = lineCount - shownCount
 }
 
 object QuoteFolds {
@@ -38,28 +39,76 @@ object QuoteFolds {
             if (quote) {
                 if (first < 0) first = i
             } else if (first >= 0) {
-                if (i - first >= SHOWN_LINES + MIN_HIDDEN) folds.add(QuoteFold(first, i - first))
+                if (i - first >= SHOWN_LINES + MIN_HIDDEN) {
+                    val shown = shown(lines, first, i - 1)
+                    if (i - first - shown >= MIN_HIDDEN) folds.add(QuoteFold(first, i - first, shown))
+                }
                 first = -1
             }
         }
         return folds
     }
 
+    /** How many lines of the quote [first, last] stay shown: [SHOWN_LINES], moved off a table that would be cut. */
+    private fun shown(lines: List<String>, first: Int, last: Int): Int {
+        val edge = first + SHOWN_LINES // the first hidden line
+        var line = first
+        while (line < edge && line < last) {
+            val header = lines[line]
+            val aligns = if (hasPipe(header)) TableColumns.alignments(lines[line + 1]) else null
+            if (aligns == null || !hasPipe(lines[line + 1]) || TableColumns.cells(header).size != aligns.size || depth(lines[line + 1]) != depth(header)) {
+                line++
+                continue
+            }
+            var end = line + 1
+            while (end + 1 <= last && lines[end + 1].isNotBlank() && hasPipe(lines[end + 1]) && depth(lines[end + 1]) == depth(header)) end++
+            if (end >= edge) return if (line == first) end - first + 1 else line - first
+            line = end + 1
+        }
+        return SHOWN_LINES
+    }
+
+    /** An unescaped pipe: what makes a line a row of a table. */
+    private fun hasPipe(line: String): Boolean {
+        var i = 0
+        while (i < line.length) {
+            if (line[i] == '\\') i++ else if (line[i] == '|') return true
+            i++
+        }
+        return false
+    }
+
+    /** The number of block quote markers a line starts with. */
+    private fun depth(line: String): Int {
+        var pos = 0
+        var depth = 0
+        while (pos < line.length && line[pos] == ' ') pos++
+        while (pos < line.length && line[pos] == '>') {
+            depth++
+            pos++
+            while (pos < line.length && line[pos] == ' ') pos++
+        }
+        return depth
+    }
+
     /**
      * The note as it is handed to the renderer: of every fold that is not [open] only the shown lines, and after
-     * them one more quote line with a link ([LINK_SCHEME]) that opens it; [more] is the link's text for a number of
-     * hidden lines. A text without folds comes back as it is.
+     * them one more quote line with a link ([LINK_SCHEME]) that opens it; an opened fold is whole, with a link after
+     * it that folds it again. [more] is the opening link's text for a number of hidden lines, [less] the closing
+     * link's. A text without folds comes back as it is.
      */
-    fun collapse(markdown: String, open: Set<Int>, more: (Int) -> String): String {
+    fun collapse(markdown: String, open: Set<Int>, less: String, more: (Int) -> String): String {
         val lines = markdown.split('\n')
-        val folds = find(lines).filter { it.firstLine !in open }
+        val folds = find(lines)
         if (folds.isEmpty()) return markdown
-        val out = StringBuilder(markdown.length)
+        fun plain(text: String) = text.replace("[", "").replace("]", "")
+        val out = StringBuilder(markdown.length + folds.size * 48)
         var next = 0
         for (fold in folds) {
-            for (i in next until fold.firstHidden) out.append(lines[i]).append('\n')
-            // An empty quote line first: the link is a paragraph of its own, not the end of the last shown line.
-            out.append(">\n> [").append(more(fold.hiddenCount).replace("[", "").replace("]", "")).append("](").append(LINK_SCHEME).append(fold.firstLine).append(")\n")
+            val opened = fold.firstLine in open
+            for (i in next until (if (opened) fold.lastLine + 1 else fold.firstHidden)) out.append(lines[i]).append('\n')
+            // An empty quote line first: the link is a paragraph of its own, not the end of the line before it.
+            out.append(">\n> [").append(plain(if (opened) less else more(fold.hiddenCount))).append("](").append(LINK_SCHEME).append(fold.firstLine).append(")\n")
             next = fold.lastLine + 1
         }
         for (i in next until lines.size) {
@@ -71,6 +120,6 @@ object QuoteFolds {
         return out.toString()
     }
 
-    /** The first line of the fold a link opens, or null for any other link. */
+    /** The first line of the fold a link opens or folds again, or null for any other link. */
     fun linkTarget(url: String): Int? = if (url.startsWith(LINK_SCHEME)) url.substring(LINK_SCHEME.length).toIntOrNull() else null
 }

@@ -44,6 +44,24 @@ public sealed class MarkdownTableTests
     public void Code_blocks_hold_no_table() => Assert.Empty(Find("```\nA | B\n--|--\n```", 0, 1, 2, 3));
 
     [Fact]
+    public void A_table_can_stand_in_a_block_quote()
+    {
+        var table = Assert.Single(Find("> text\n> | A | B |\n> |---|:-:|\n> | 1 | 2 |\n>> | 3 | 4 |\n| 5 | 6 |"));
+
+        Assert.Equal((1, 3), (table.FirstLine, table.LineCount)); // the deeper quote and the line outside are not its rows
+        Assert.Equal([TableAlign.Default, TableAlign.Center], table.Aligns);
+        Assert.Equal(["1", "2"], CellTexts("> | 1 | 2 |"));
+        Assert.Equal(["a", "b"], CellTexts("  >> a | b"));
+        Assert.Equal((4, 1), MarkdownTable.Cells("> | 1 | 2 |")[0]); // source columns: a click lands in the cell
+        Assert.Equal(2, MarkdownTable.QuotePrefix("> | 1", out var depth));
+        Assert.Equal(1, depth);
+        Assert.Equal(0, MarkdownTable.QuotePrefix("| 1 > 2 |", out _));
+
+        // The header in a quote and the delimiter outside it are two blocks, not a table.
+        Assert.Empty(Find("> A | B\n--|--\n1 | 2"));
+    }
+
+    [Fact]
     public void Finds_two_tables()
     {
         var tables = Find("A|B\n-|-\n1|2\n\nC|D\n-|-");

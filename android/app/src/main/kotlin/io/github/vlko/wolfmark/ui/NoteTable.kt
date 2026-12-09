@@ -41,7 +41,7 @@ import kotlin.math.roundToInt
 @Composable
 fun NoteTable(source: String, style: TextStyle, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    val lines = source.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+    val lines = source.split('\n').map { TableColumns.withoutQuote(it).trim() }.filter { it.isNotEmpty() } // in a quote: every line but the first comes with its marker
     val aligns = lines.getOrNull(1)?.let(TableColumns::alignments)
     if (lines.size < 2 || aligns == null) {
         // Not a table after all: shown as it was written.

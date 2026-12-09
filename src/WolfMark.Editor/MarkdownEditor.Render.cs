@@ -93,6 +93,8 @@ public sealed partial class MarkdownEditor
                 break;
             }
 
+            DrawQuoteBar(ds, i, top);
+            DrawFoldCloseRow(ds, i, top);
             if (HidingFold(i) is { } fold)
             {
                 // A closed fold: its row at the first hidden line, the other hidden lines take no room.

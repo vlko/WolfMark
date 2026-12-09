@@ -644,6 +644,13 @@ public sealed partial class MarkdownEditor
             return;
         }
 
+        if (FoldCloseRowAt(point.Position) is { } opened)
+        {
+            CloseFold(opened);
+            e.Handled = true;
+            return;
+        }
+
         if (IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift) && WikiLinkAt(OffsetAt(point.Position)) is { } note)
         {
             // Ctrl+click follows a wiki link; a plain click places the caret in it, so it can be edited.

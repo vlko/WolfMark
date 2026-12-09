@@ -149,6 +149,7 @@ internal static class R
     public const string Editor_DropImage = nameof(Editor_DropImage);
     public const string Editor_OpenImage = nameof(Editor_OpenImage);
     public const string Editor_FoldMore = nameof(Editor_FoldMore);
+    public const string Editor_FoldLess = nameof(Editor_FoldLess);
     public const string Settings_Monospace = nameof(Settings_Monospace);
     public const string Settings_LineNumbers = nameof(Settings_LineNumbers);
     public const string Settings_MonoFont = nameof(Settings_MonoFont);

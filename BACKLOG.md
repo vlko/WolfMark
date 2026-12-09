@@ -742,8 +742,12 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   vektormi `testdata/quote-folds.json`. macOS/Linux: overené na obrázkoch (zložené, otvorené), `smoke-linux.sh`.
   Android: test ťuknutia na odkaz (Robolectric), snímka `quote-folded`. Windows: napísané podľa vzoru tabuliek,
   prekladá sa, **nespustené** – overiť: klik na riadok, šípky cez zložený citát, hľadanie textu v skrytej časti,
-  poznámka končiaca citátom. *Otvorené:* zbaliť späť sa nedá (len znovuotvorením poznámky); čísla riadkov zloženú
-  časť preskočia.
+  poznámka končiaca citátom.
+  *Doplnené 2026-12-09 (pripomienky autora po vyskúšaní):* citát má zvislú čiaru vo vnútri stĺpca čísel pri jeho pravom okraji (predtým
+  ho vo formátovanom režime odlišovala len kurzíva); tabuľka v citáte je mriežka (desktop aj Android) a zloženie ju
+  nikdy nepretne; otvorený citát sa dá zložiť späť („Zobraziť menej“). Overené: macOS/Linux na obrázkoch, Android
+  testom ťuknutia tam aj späť a snímkou; Windows znova len preložené – overiť aj „Zobraziť menej“ a čiaru pri
+  zalomenom riadku.
 - ✅ **M13-09 – 🟢 Prompty napísané počas práce chýbali.** Správa odoslaná, kým Claude pracuje, je v transkripte ako
   `attachment` typu `queued_command` (`commandMode: prompt`, `origin.kind: human`), nie ako `user` – M7-02 ju
   neimportoval. Tie isté záznamy nesú aj `task-notification` – tie nie.

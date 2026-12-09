@@ -1,5 +1,5 @@
 {
-  "about": "Long block quotes folded when shown (desktop QuoteFold, Android QuoteFolds.kt; M13-08). The lines are lexed from the start of a document; a fold is \"first line, number of lines\" (0-based) of a run of quote lines that is long enough: 3 lines stay shown and at least 2 would be hidden.",
+  "about": "Long block quotes folded when shown (desktop QuoteFold, Android QuoteFolds.kt; M13-08). The lines are lexed from the start of a document; a fold is \"first line, number of lines, shown lines\" (0-based) of a run of quote lines that is long enough: 3 lines stay shown and at least 2 would be hidden. A table is never cut: one that would cross the edge is hidden whole, or shown whole when the quote starts with it.",
   "shownLines": 3,
   "minHidden": 2,
   "cases": [
@@ -13,7 +13,7 @@
         "> riadok 5"
       ],
       "folds": [
-        "0 5"
+        "0 5 3"
       ]
     },
     {
@@ -52,7 +52,7 @@
         "koniec"
       ],
       "folds": [
-        "3 7"
+        "3 7 3"
       ]
     },
     {
@@ -85,8 +85,8 @@
         "> riadok 6"
       ],
       "folds": [
-        "0 5",
-        "6 6"
+        "0 5 3",
+        "6 6 3"
       ]
     },
     {
@@ -99,7 +99,7 @@
         "> tretí odsek"
       ],
       "folds": [
-        "0 5"
+        "0 5 3"
       ]
     },
     {
@@ -124,7 +124,7 @@
         ">e"
       ],
       "folds": [
-        "0 5"
+        "0 5 3"
       ]
     },
     {
@@ -138,7 +138,7 @@
         "> f"
       ],
       "folds": [
-        "0 6"
+        "0 6 3"
       ]
     },
     {
@@ -151,7 +151,7 @@
         "> e"
       ],
       "folds": [
-        "0 5"
+        "0 5 3"
       ]
     },
     {
@@ -181,7 +181,7 @@
         "> riadok 5"
       ],
       "folds": [
-        "3 5"
+        "3 5 3"
       ]
     },
     {
@@ -201,7 +201,7 @@
         "> riadok 5"
       ],
       "folds": [
-        "7 5"
+        "7 5 3"
       ]
     },
     {
@@ -219,13 +219,137 @@
         "> riadok 9"
       ],
       "folds": [
-        "1 9"
+        "1 9 3"
       ]
     },
     {
       "name": "empty text",
       "lines": [],
       "folds": []
+    },
+    {
+      "name": "a table that would be cut is hidden whole",
+      "lines": [
+        "> Výsledky:",
+        ">",
+        "> | A | B |",
+        "> |---|---|",
+        "> | 1 | 2 |",
+        "> | 3 | 4 |",
+        "> koniec"
+      ],
+      "folds": [
+        "0 7 2"
+      ]
+    },
+    {
+      "name": "a table whose header is the last shown line",
+      "lines": [
+        "> a",
+        "> b",
+        "> | A | B |",
+        "> |---|---|",
+        "> | 1 | 2 |",
+        "> | 3 | 4 |"
+      ],
+      "folds": [
+        "0 6 2"
+      ]
+    },
+    {
+      "name": "a quote that starts with a table shows it whole",
+      "lines": [
+        "> | A | B |",
+        "> |---|---|",
+        "> | 1 | 2 |",
+        "> | 3 | 4 |",
+        "> a",
+        "> b",
+        "> c"
+      ],
+      "folds": [
+        "0 7 4"
+      ]
+    },
+    {
+      "name": "a table first and too little after it: no fold",
+      "lines": [
+        "> | A | B |",
+        "> |---|---|",
+        "> | 1 | 2 |",
+        "> | 3 | 4 |",
+        "> a"
+      ],
+      "folds": []
+    },
+    {
+      "name": "a table after one line, nothing else: one shown line",
+      "lines": [
+        "> a",
+        "> | A | B |",
+        "> |---|---|",
+        "> | 1 | 2 |",
+        "> | 3 | 4 |"
+      ],
+      "folds": [
+        "0 5 1"
+      ]
+    },
+    {
+      "name": "a table that fits into the shown lines changes nothing",
+      "lines": [
+        "> | A | B |",
+        "> |---|---|",
+        "> | 1 | 2 |",
+        "> a",
+        "> b",
+        "> c"
+      ],
+      "folds": [
+        "0 6 3"
+      ]
+    },
+    {
+      "name": "a table below the edge changes nothing",
+      "lines": [
+        "> a",
+        "> b",
+        "> c",
+        "> | A | B |",
+        "> |---|---|",
+        "> | 1 | 2 |",
+        "> | 3 | 4 |"
+      ],
+      "folds": [
+        "0 7 3"
+      ]
+    },
+    {
+      "name": "pipes without a delimiter row are text",
+      "lines": [
+        "> a | b",
+        "> c | d",
+        "> e",
+        "> f",
+        "> g"
+      ],
+      "folds": [
+        "0 5 3"
+      ]
+    },
+    {
+      "name": "a delimiter of another column count is no table",
+      "lines": [
+        "> a",
+        "> b",
+        "> A | B | C",
+        "> |---|---|",
+        "> 1 | 2",
+        "> x"
+      ],
+      "folds": [
+        "0 6 3"
+      ]
     }
   ]
 }

@@ -203,6 +203,9 @@ class MarkdownVectorsTest {
     fun aTableLineIsCutAtItsPipes() {
         assertEquals(listOf("Area", "Status"), TableColumns.cells("| Area | Status |"))
         assertEquals(listOf("Area", "Status"), TableColumns.cells("Area | Status"))
+        assertEquals(listOf("Area", "Status"), TableColumns.cells("> | Area | Status |")) // a table in a quote
+        assertEquals(listOf(TableAlign.LEFT, TableAlign.CENTER), TableColumns.alignments(">> |---|:-:|"))
+        assertEquals("| a > b |", TableColumns.withoutQuote("| a > b |"))
         assertEquals(listOf("a | b", "", "c"), TableColumns.cells("| a \\| b |  | c |"))
         assertEquals(listOf(TableAlign.LEFT, TableAlign.CENTER, TableAlign.RIGHT, TableAlign.LEFT), TableColumns.alignments("|---|:---:|--:|:--|"))
         assertNull(TableColumns.alignments("| Area | Status |"))
@@ -238,12 +241,12 @@ class MarkdownVectorsTest {
         assertEquals(root.getInt("shownLines"), QuoteFolds.SHOWN_LINES)
         assertEquals(root.getInt("minHidden"), QuoteFolds.MIN_HIDDEN)
         val cases = root.getJSONArray("cases")
-        assertTrue(cases.length() >= 15)
+        assertTrue(cases.length() >= 24)
         for (i in 0 until cases.length()) {
             val c = cases.getJSONObject(i)
             val lines = c.getJSONArray("lines").let { a -> (0 until a.length()).map { a.getString(it) } }
             val listed = c.getJSONArray("folds").let { a -> (0 until a.length()).map { a.getString(it) } }
-            assertEquals(c.getString("name"), listed, QuoteFolds.find(lines).map { "${it.firstLine} ${it.lineCount}" })
+            assertEquals(c.getString("name"), listed, QuoteFolds.find(lines).map { "${it.firstLine} ${it.lineCount} ${it.shownCount}" })
         }
     }
 
@@ -252,16 +255,19 @@ class MarkdownVectorsTest {
         val quote = (1..7).joinToString("\n") { "> riadok $it" }
         val text = "# Nadpis\n\n$quote\n\nkoniec\n\n$quote"
         val more = { hidden: Int -> "ďalších $hidden" }
+        val folded = "> riadok 1\n> riadok 2\n> riadok 3\n>\n> [ďalších 4]"
 
         assertEquals(
-            "# Nadpis\n\n> riadok 1\n> riadok 2\n> riadok 3\n>\n> [ďalších 4](wolfmark-fold:2)\n\nkoniec\n\n> riadok 1\n> riadok 2\n> riadok 3\n>\n> [ďalších 4](wolfmark-fold:12)",
-            QuoteFolds.collapse(text, emptySet(), more),
+            "# Nadpis\n\n$folded(wolfmark-fold:2)\n\nkoniec\n\n$folded(wolfmark-fold:12)",
+            QuoteFolds.collapse(text, emptySet(), "menej", more),
         )
-        // Opened folds are whole; with all of them open the text is the note itself.
-        assertEquals("# Nadpis\n\n$quote\n\nkoniec\n\n> riadok 1\n> riadok 2\n> riadok 3\n>\n> [ďalších 4](wolfmark-fold:12)", QuoteFolds.collapse(text, setOf(2), more))
-        assertEquals(text, QuoteFolds.collapse(text, setOf(2, 12), more))
-        assertEquals("text\n> a\n> b\n", QuoteFolds.collapse("text\n> a\n> b\n", emptySet(), more))
-        assertEquals("$quote\n".replace("> riadok 4\n> riadok 5\n> riadok 6\n> riadok 7", ">\n> [x](wolfmark-fold:0)"), QuoteFolds.collapse("$quote\n", emptySet()) { "[x]" })
+        // An opened fold is whole, with a link after it that folds it again.
+        assertEquals(
+            "# Nadpis\n\n$quote\n>\n> [menej](wolfmark-fold:2)\n\nkoniec\n\n$folded(wolfmark-fold:12)",
+            QuoteFolds.collapse(text, setOf(2), "menej", more),
+        )
+        assertEquals("text\n> a\n> b\n", QuoteFolds.collapse("text\n> a\n> b\n", emptySet(), "menej", more))
+        assertEquals("> riadok 1\n> riadok 2\n> riadok 3\n>\n> [x](wolfmark-fold:0)\n", QuoteFolds.collapse("$quote\n", emptySet(), "menej") { "[x]" })
 
         assertEquals(12, QuoteFolds.linkTarget("wolfmark-fold:12"))
         assertNull(QuoteFolds.linkTarget("https://example.com"))

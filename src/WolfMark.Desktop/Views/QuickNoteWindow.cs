@@ -120,6 +120,7 @@ internal sealed class QuickNoteWindow : Window
         _editor.PreviewCacheDirectory = _host.Paths.PreviewCacheDirectory;
         _editor.OpenImageTip = Strings.Get(R.Editor_OpenImage);
         _editor.FoldMoreText = Strings.Get(R.Editor_FoldMore);
+        _editor.FoldLessText = Strings.Get(R.Editor_FoldLess);
         _editor.PlaceholderText = Strings.Get(R.Editor_Placeholder);
         _editor.Mode = _note.Mode;
         Ui.Bind(_note, nameof(NoteEditorViewModel.Mode), () => _editor.Mode = _note.Mode);

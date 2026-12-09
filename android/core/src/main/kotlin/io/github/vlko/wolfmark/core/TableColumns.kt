@@ -10,7 +10,8 @@ enum class TableAlign { LEFT, CENTER, RIGHT }
  */
 object TableColumns {
     /** The cells of one line of a table: split at pipes that are not escaped, the outer pipes left out, trimmed. */
-    fun cells(line: String): List<String> {
+    fun cells(quoted: String): List<String> {
+        val line = withoutQuote(quoted)
         val cells = ArrayList<String>()
         val cell = StringBuilder()
         var i = 0
@@ -34,6 +35,21 @@ object TableColumns {
         val from = if (trimmed.startsWith("|")) 1 else 0
         val to = if (trimmed.endsWith("|") && !trimmed.endsWith("\\|") && cells.size > from) cells.size - 1 else cells.size
         return cells.subList(from, maxOf(from, to)).map { it.trim() }
+    }
+
+    /**
+     * A table's line without the block quote markers it starts with (`> | a | b |`): a table can stand in a quote,
+     * and the markers are no part of its first cell (the desktop's `MarkdownTable.QuotePrefix`).
+     */
+    fun withoutQuote(line: String): String {
+        var pos = 0
+        while (pos < line.length && line[pos] == ' ') pos++
+        if (pos >= line.length || line[pos] != '>') return line
+        while (pos < line.length && line[pos] == '>') {
+            pos++
+            while (pos < line.length && line[pos] == ' ') pos++
+        }
+        return line.substring(pos)
     }
 
     /** How the delimiter line (`|:---|:---:|---:|`) aligns each column; null when the line is not one. */

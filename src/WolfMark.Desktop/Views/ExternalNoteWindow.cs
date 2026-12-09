@@ -233,6 +233,7 @@ internal sealed class ExternalNoteWindow : Window
         Editor.PreviewCacheDirectory = _host.Paths.PreviewCacheDirectory;
         Editor.OpenImageTip = Strings.Get(R.Editor_OpenImage);
         Editor.FoldMoreText = Strings.Get(R.Editor_FoldMore);
+        Editor.FoldLessText = Strings.Get(R.Editor_FoldLess);
         Editor.PlaceholderText = Strings.Get(R.Editor_Placeholder);
         // Relative images and links resolve next to the file; nothing is pasted into a folder that is not ours.
         Editor.NotesRoot = _doc.DirectoryName;

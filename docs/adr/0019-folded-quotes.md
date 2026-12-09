@@ -19,7 +19,14 @@ Citát (súvislé riadky, ktoré lexer berie ako citát) sa vo formátovanom zob
 Počítajú sa riadky zdroja, nie zalomené riadky na obrazovke – pravidlo je rovnaké na každej šírke a dá sa testovať.
 
 - Pravidlo je v jadre dvakrát: `QuoteFold` (C#) a `QuoteFolds.kt`; drží ich `testdata/quote-folds.json`.
-- Stav „otvorené“ sa nikam neukladá: platí, kým je poznámka otvorená. Späť sa citát nezbaľuje.
+- **Tabuľka sa nepretína:** ak by hranica padla do tabuľky, skryje sa tabuľka celá (ukážu sa len riadky pred ňou);
+  ak citát tabuľkou začína, ukáže sa celá. (Doplnené 2026-12-09 – z preťatej tabuľky ostávala surová hlavička.)
+- Stav „otvorené“ sa nikam neukladá: platí, kým je poznámka otvorená. Otvorený citát má pod posledným riadkom
+  „Zobraziť menej“, ktoré ho zloží späť (doplnené 2026-12-09 na podnet autora).
+- **Citát má zvislú čiaru** (formátovaný režim skrýva `>`): na desktope vo vnútri stĺpca s číslami riadkov, pri jeho
+  pravom okraji, mimo čísel a značky zalomenia; cez všetky riadky, ktoré citát zaberá.
+- **Tabuľka môže stáť v citáte** (`> | a | b |`): značky citátu sú predpona riadku, nie súčasť prvej bunky
+  (`MarkdownTable.QuotePrefix`, `TableColumns.withoutQuote`).
 - **Windows** (`MarkdownEditor.Folds.cs`): skryté riadky majú nulovú výšku ako riadky pod mriežkou tabuľky; prvý
   skrytý riadok nesie riadok na otvorenie. Otvára klik naň, alebo kurzor/výber v skrytých riadkoch (hľadanie,
   písanie, šípka vpravo na konci tretieho riadku). Šípky hore/dole zložený citát prekročia; klik ani ťahanie doň
@@ -33,5 +40,5 @@ Počítajú sa riadky zdroja, nie zalomené riadky na obrazovke – pravidlo je 
 ## Dôsledky
 - Platí pre každý dlhý citát, nielen v importoch – aj v poznámke, ktorú používateľ píše. Pri písaní sa citát otvorí,
   len čo sa kurzor dostane do skrytej časti.
-- Tabuľka v citáte (`> | a | b |`) sa v skrytej časti nekreslí; import preto do stopy tabuľky nepíše.
+- macOS/Linux: „Zobraziť menej“ pod citátom, ktorý končí tabuľkou, stojí vedľa mriežky, nie pod ňou.
 - Android: prázdne riadky citátu (`>`) kreslí knižnica s veľkou medzerou – vlastnosť rendereru, nie skladania.

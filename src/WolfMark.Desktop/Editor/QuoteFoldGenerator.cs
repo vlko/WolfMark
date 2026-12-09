@@ -8,28 +8,56 @@ namespace WolfMark.Desktop.Editor;
 /// <summary>
 /// Formatted mode, a long block quote that is not opened (M13-08, as in the Windows editor): its hidden lines become
 /// one element – the row that opens them. The element spans every hidden line (as a table's grid spans the table),
-/// so the caret stands before or after it and the arrows step over; a click on it opens the quote.
+/// so the caret stands before or after it and the arrows step over; a click on it opens the quote. An opened quote
+/// gets a row after its last line that closes it again – an element of no text, as wide as the view, so it wraps
+/// onto a row of its own.
 /// </summary>
 internal sealed class QuoteFoldGenerator(MarkdownTextEditor owner) : VisualLineElementGenerator
 {
     public override int GetFirstInterestedOffset(int startOffset)
     {
         var line = CurrentContext.Document.GetLineByOffset(startOffset);
-        return startOffset <= line.Offset && owner.ClosedQuoteAt(line.LineNumber) is { } fold && fold.FirstHidden == line.LineNumber - 1
-            ? line.Offset
-            : -1;
+        if (startOffset <= line.Offset && owner.ClosedQuoteAt(line.LineNumber) is { } fold && fold.FirstHidden == line.LineNumber - 1)
+        {
+            return line.Offset;
+        }
+
+        // The end of the visual line (a table's grid ends it with the table's last line).
+        var last = CurrentContext.VisualLine.LastDocumentLine;
+        return startOffset <= last.EndOffset && owner.OpenQuoteEndingAt(last.LineNumber) is not null ? last.EndOffset : -1;
     }
 
     public override VisualLineElement? ConstructElement(int offset)
     {
         var doc = CurrentContext.Document;
         var line = doc.GetLineByOffset(offset);
+        var theme = owner.MarkdownTheme;
+        var last = CurrentContext.VisualLine.LastDocumentLine;
+        if (offset == last.EndOffset && owner.OpenQuoteEndingAt(last.LineNumber) is { } open)
+        {
+            var less = new TextBlock
+            {
+                Text = "▴ " + owner.FoldLessText,
+                FontFamily = theme.Font,
+                FontSize = theme.FontSize * 0.9,
+                Foreground = new SolidColorBrush(theme.Link),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Width = Math.Max(80, CurrentContext.TextView.Bounds.Width - 40), // wider than what is left of the row: wraps under the text
+            };
+            var start = open.FirstLine;
+            less.PointerPressed += (_, e) =>
+            {
+                e.Handled = true;
+                owner.CloseQuote(start);
+            };
+            return new InlineObjectElement(0, TableElementGenerator.OnBaseline(less));
+        }
+
         if (offset != line.Offset || owner.ClosedQuoteAt(line.LineNumber) is not { } fold || fold.FirstHidden != line.LineNumber - 1)
         {
             return null;
         }
 
-        var theme = owner.MarkdownTheme;
         var row = new TextBlock
         {
             Text = "▸ " + owner.FoldMoreText.Replace("{0}", fold.HiddenCount.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal),

@@ -450,6 +450,9 @@
   <data name="Editor_FoldMore" xml:space="preserve">
     <value>Show all (+{0})</value>
   </data>
+  <data name="Editor_FoldLess" xml:space="preserve">
+    <value>Show less</value>
+  </data>
   <data name="Settings_Monospace" xml:space="preserve">
     <value>Monospaced font for all text</value>
   </data>
