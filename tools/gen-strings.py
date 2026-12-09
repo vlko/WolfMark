@@ -141,6 +141,7 @@ S = {
  "Settings_FontFamily": ("Font", "Písmo"),
  "Editor_DropImage": ("Insert image", "Vložiť obrázok"),
  "Editor_OpenImage": ("Double-click to open", "Dvojklikom otvoríte"),
+ "Editor_FoldMore": ("Show all (+{0})", "Zobraziť všetko (+{0})"),
  "Settings_Monospace": ("Monospaced font for all text", "Písmo s pevnou šírkou pre celý text"),
  "Settings_LineNumbers": ("Line numbers", "Čísla riadkov"),
  "Settings_MonoFont": ("Monospaced font", "Písmo s pevnou šírkou"),

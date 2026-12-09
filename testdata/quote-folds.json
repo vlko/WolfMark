@@ -1,0 +1,231 @@
+{
+  "about": "Long block quotes folded when shown (desktop QuoteFold, Android QuoteFolds.kt; M13-08). The lines are lexed from the start of a document; a fold is \"first line, number of lines\" (0-based) of a run of quote lines that is long enough: 3 lines stay shown and at least 2 would be hidden.",
+  "shownLines": 3,
+  "minHidden": 2,
+  "cases": [
+    {
+      "name": "five quote lines fold",
+      "lines": [
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "> riadok 4",
+        "> riadok 5"
+      ],
+      "folds": [
+        "0 5"
+      ]
+    },
+    {
+      "name": "four do not: one hidden line saves nothing",
+      "lines": [
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "> riadok 4"
+      ],
+      "folds": []
+    },
+    {
+      "name": "three",
+      "lines": [
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3"
+      ],
+      "folds": []
+    },
+    {
+      "name": "text around",
+      "lines": [
+        "# Nadpis",
+        "",
+        "text",
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "> riadok 4",
+        "> riadok 5",
+        "> riadok 6",
+        "> riadok 7",
+        "",
+        "koniec"
+      ],
+      "folds": [
+        "3 7"
+      ]
+    },
+    {
+      "name": "a blank line ends the quote: two short ones",
+      "lines": [
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "",
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3"
+      ],
+      "folds": []
+    },
+    {
+      "name": "two quotes, both long",
+      "lines": [
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "> riadok 4",
+        "> riadok 5",
+        "",
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "> riadok 4",
+        "> riadok 5",
+        "> riadok 6"
+      ],
+      "folds": [
+        "0 5",
+        "6 6"
+      ]
+    },
+    {
+      "name": "empty quote lines belong to it",
+      "lines": [
+        "> prvý odsek",
+        ">",
+        "> druhý odsek",
+        ">",
+        "> tretí odsek"
+      ],
+      "folds": [
+        "0 5"
+      ]
+    },
+    {
+      "name": "a line without the marker ends it (no lazy continuation)",
+      "lines": [
+        "> a",
+        "> b",
+        "> c",
+        "pokračovanie",
+        "> d",
+        "> e"
+      ],
+      "folds": []
+    },
+    {
+      "name": "indented up to three spaces and nested",
+      "lines": [
+        "> a",
+        "   > b",
+        ">> c",
+        "> > d",
+        ">e"
+      ],
+      "folds": [
+        "0 5"
+      ]
+    },
+    {
+      "name": "the lexer takes any indent before the marker",
+      "lines": [
+        "> a",
+        "> b",
+        "> c",
+        "    > d",
+        "> e",
+        "> f"
+      ],
+      "folds": [
+        "0 6"
+      ]
+    },
+    {
+      "name": "lists and headings inside",
+      "lines": [
+        "> - a",
+        "> - b",
+        "> ## c",
+        "> 1. d",
+        "> e"
+      ],
+      "folds": [
+        "0 5"
+      ]
+    },
+    {
+      "name": "in fenced code it is code",
+      "lines": [
+        "```",
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "> riadok 4",
+        "> riadok 5",
+        "> riadok 6",
+        "```"
+      ],
+      "folds": []
+    },
+    {
+      "name": "after the code it is a quote again",
+      "lines": [
+        "```",
+        "> x",
+        "```",
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "> riadok 4",
+        "> riadok 5"
+      ],
+      "folds": [
+        "3 5"
+      ]
+    },
+    {
+      "name": "front matter is not a quote",
+      "lines": [
+        "---",
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "> riadok 4",
+        "> riadok 5",
+        "---",
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "> riadok 4",
+        "> riadok 5"
+      ],
+      "folds": [
+        "7 5"
+      ]
+    },
+    {
+      "name": "the last line of the text",
+      "lines": [
+        "text",
+        "> riadok 1",
+        "> riadok 2",
+        "> riadok 3",
+        "> riadok 4",
+        "> riadok 5",
+        "> riadok 6",
+        "> riadok 7",
+        "> riadok 8",
+        "> riadok 9"
+      ],
+      "folds": [
+        "1 9"
+      ]
+    },
+    {
+      "name": "empty text",
+      "lines": [],
+      "folds": []
+    }
+  ]
+}

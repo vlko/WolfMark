@@ -338,6 +338,7 @@ internal sealed partial class MainWindow : Window
         _editor.ShowLineNumbers = _host.Settings.Current.EditorLineNumbers;
         _editor.PreviewCacheDirectory = _host.Paths.PreviewCacheDirectory;
         _editor.OpenImageTip = Strings.Get(R.Editor_OpenImage);
+        _editor.FoldMoreText = Strings.Get(R.Editor_FoldMore);
         _editor.PlaceholderText = Strings.Get(R.Editor_Placeholder);
         UpdateEditorTheme();
         Palette.Changed += (_, _) => UpdateEditorTheme();

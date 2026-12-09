@@ -73,6 +73,11 @@ internal sealed class LineNumberMargin(MarkdownTextEditor owner) : AbstractMargi
                 continue;
             }
 
+            if (owner.ClosedQuoteAt(number) is { } quote && quote.FirstHidden == number - 1)
+            {
+                continue; // the row that opens a folded quote is no line of the text
+            }
+
             var first = true;
             foreach (var row in visualLine.TextLines)
             {

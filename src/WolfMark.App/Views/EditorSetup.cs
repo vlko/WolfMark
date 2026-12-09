@@ -44,6 +44,7 @@ internal static class EditorSetup
         };
         editor.DropImageCaption = Strings.Get(R.Editor_DropImage);
         editor.OpenImageTip = Strings.Get(R.Editor_OpenImage);
+        editor.FoldMoreText = Strings.Get(R.Editor_FoldMore);
     }
 
     /// <summary>The editor settings (font, size, emoji, line numbers) in the current light or dark theme.</summary>

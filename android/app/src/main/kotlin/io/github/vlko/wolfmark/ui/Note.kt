@@ -32,7 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -47,6 +49,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -81,6 +85,7 @@ import io.github.vlko.wolfmark.core.LineInfo
 import io.github.vlko.wolfmark.core.MarkdownEditing
 import io.github.vlko.wolfmark.core.MarkdownHighlight
 import io.github.vlko.wolfmark.core.MarkdownTokenKind
+import io.github.vlko.wolfmark.core.QuoteFolds
 import io.github.vlko.wolfmark.ui.theme.Caps
 import io.github.vlko.wolfmark.ui.theme.Icons
 import io.github.vlko.wolfmark.ui.theme.LeadTime
@@ -328,10 +333,25 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                     val text = TextStyle(fontSize = base.sp, lineHeight = (base * 1.45f).sp, color = p.text)
                     fun heading(times: Float) = TextStyle(fontSize = (base * times).sp, lineHeight = (base * times * 1.25f).sp, fontWeight = FontWeight.Bold, color = p.heading)
                     val code = TextStyle(fontFamily = FontFamily.Monospace, fontSize = (base * 0.92f).sp, lineHeight = (base * 1.4f).sp, color = p.code)
+                    // Long quotes are folded (M13-08, as on the desktop): the renderer gets their first lines and a
+                    // link in place of the rest; tapping the link opens that quote for as long as the note is shown.
+                    var openFolds by remember { mutableStateOf(emptySet<Int>()) }
+                    val more = stringResource(R.string.fold_more)
+                    val shown = remember(markdown, openFolds, more) { QuoteFolds.collapse(markdown, openFolds) { hidden -> more.format(hidden) } }
+                    val links = LocalUriHandler.current
+                    val foldLinks = remember(links) {
+                        object : UriHandler {
+                            override fun openUri(uri: String) {
+                                val fold = QuoteFolds.linkTarget(uri)
+                                if (fold != null) openFolds = openFolds + fold else links.openUri(uri)
+                            }
+                        }
+                    }
                     // A note of ordinary size is laid out at once (no empty flash when switching notes); a very
                     // long one is parsed in the background.
+                    CompositionLocalProvider(LocalUriHandler provides foldLinks) {
                     Markdown(
-                        markdownState = rememberMarkdownState(markdown, immediate = markdown.length < 40_000),
+                        markdownState = rememberMarkdownState(shown, immediate = shown.length < 40_000),
                         colors = markdownColor(
                             text = p.text,
                             codeBackground = p.codeBackground,
@@ -360,6 +380,7 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                             )
                         },
                     )
+                    }
                 }
             }
         }

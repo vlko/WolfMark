@@ -230,6 +230,14 @@ class ScreenshotTest {
         shot("tables-dark", state.copy(theme = "dark", fullNote = true, open = state.open.copy(markdown = tables)))
     }
 
+    /** M13-08: a long quote – the trace of a Claude Code turn – shows its first lines and a link to the rest. */
+    @Test
+    fun aLongQuoteIsFolded() {
+        val text = "# WolfMark\n\n### 14:03\n\nFix the failing tests\n\n> 14:03 – 14:41 · 38 min\n\n" +
+            "> The tests pass again: the parser skipped records without a time.\n>\n> - `TranscriptParser.cs`: reads the time of the attachment\n> - 794 tests passed\n>\n> Not run: the Windows app.\n\n### 15:10\n\nCommit it"
+        shot("quote-folded", state.copy(theme = "light", fullNote = true, open = state.open!!.copy(markdown = text)))
+    }
+
     /** M12-19: a picture is a preview a few lines high; a tap shows it whole. */
     @Test
     fun aPictureIsAPreviewAndOpensWhole() {

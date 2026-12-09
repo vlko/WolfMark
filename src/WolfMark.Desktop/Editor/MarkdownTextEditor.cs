@@ -71,6 +71,9 @@ internal sealed class MarkdownTextEditor : UserControl
     private List<MarkdownTable> _tables = [];
     private int _activeTable = -1; // first line (0-based) of the table holding the caret
     private readonly Dictionary<int, CollapsedLineSection> _tableFolds = []; // by table's first line: lines under shown grids
+    private List<QuoteFold> _quotes = []; // long block quotes, from the newest tokens
+    private readonly HashSet<int> _openQuotes = []; // first lines (0-based) of the quotes that were opened
+    private readonly Dictionary<int, CollapsedLineSection> _quoteFolds = []; // by quote's first line: lines under its row
     private IReadOnlySet<FormatCommand> _activeFormats = new HashSet<FormatCommand>();
 
     public MarkdownTextEditor()
@@ -93,7 +96,9 @@ internal sealed class MarkdownTextEditor : UserControl
         _editor.TextArea.TextView.SizeChanged += (_, _) => UpdateTextColumn();
         _editor.TextArea.TextView.LineTransformers.Add(new MarkdownColorizer(this));
         _editor.TextArea.TextView.ElementGenerators.Add(new TableElementGenerator(this)); // before the markup: a grid hides it all
+        _editor.TextArea.TextView.ElementGenerators.Add(new QuoteFoldGenerator(this)); // before the markup too: the row stands for whole lines
         _editor.TextArea.TextView.ElementGenerators.Add(new MarkupElementGenerator(this));
+        _editor.Document.Changing += (_, e) => ShiftOpenQuotes(e);
         _editor.Document.Changed += (_, _) => _segments.Clear();
         _editor.TextChanged += (_, _) => OnTextChanged();
         _editor.LostFocus += (_, _) => EditorLostFocus?.Invoke(this, EventArgs.Empty);
@@ -276,6 +281,7 @@ internal sealed class MarkdownTextEditor : UserControl
             {
                 _mode = value;
                 UpdateTableFolds();
+                UpdateQuoteFolds();
                 Redraw();
             }
         }
@@ -330,6 +336,9 @@ internal sealed class MarkdownTextEditor : UserControl
             _lines = [];
             _tables = [];
             UpdateTableFolds();
+            _quotes = [];
+            _openQuotes.Clear();
+            UpdateQuoteFolds();
             _segments.Clear();
             _editor.Document.Text = text;
             _editor.Document.UndoStack.ClearAll();
@@ -400,7 +409,8 @@ internal sealed class MarkdownTextEditor : UserControl
 
     internal List<MarkupSegment> SegmentsOf(DocumentLine line)
     {
-        if (_mode != EditorMode.Formatted || ShownTableAt(line.LineNumber) is not null)
+        if (_mode != EditorMode.Formatted || ShownTableAt(line.LineNumber) is not null
+            || (ClosedQuoteAt(line.LineNumber) is { } quote && quote.Hides(line.LineNumber - 1)))
         {
             return [];
         }
@@ -532,6 +542,9 @@ internal sealed class MarkdownTextEditor : UserControl
             t.Kind is MarkdownTokenKind.CodeFence or MarkdownTokenKind.CodeBlock or MarkdownTokenKind.FrontMatter));
         _activeTable = ActiveTable();
         UpdateTableFolds();
+        _quotes = QuoteFold.Find(lines.Length, i => QuoteFold.IsQuoteLine(lines[i].Tokens));
+        OpenQuoteAtCaret();
+        UpdateQuoteFolds();
         Redraw();
         Reveal();
         OnCaretMoved();
@@ -554,6 +567,118 @@ internal sealed class MarkdownTextEditor : UserControl
             UpdateTableFolds();
             Redraw();
         }
+
+        if (OpenQuoteAtCaret())
+        {
+            UpdateQuoteFolds();
+            Redraw();
+        }
+    }
+
+    // ------------------------------------------------------------------ folded quotes (M13-08)
+
+    /// <summary>The text of the row that opens a folded quote; {0} = the number of hidden lines.</summary>
+    public string FoldMoreText { get; set; } = "Show all (+{0})";
+
+    /// <summary>The folded quote over a line (1-based), shown and hidden lines alike: <see cref="FoldedQuoteAt"/> with its lines collapsed.</summary>
+    internal QuoteFold? ClosedQuoteAt(int lineNumber) =>
+        FoldedQuoteAt(lineNumber) is { } fold && _quoteFolds.TryGetValue(fold.FirstLine, out var section) && section.IsCollapsed
+        && section.Start?.LineNumber == fold.FirstHidden + 2 && section.End?.LineNumber == fold.LastLine + 1 ? fold : null; // the section may have moved with an edit
+
+    /// <summary>The quote to show folded over a line (1-based): formatted mode, not opened, tokens current.</summary>
+    private QuoteFold? FoldedQuoteAt(int lineNumber)
+    {
+        if (_mode != EditorMode.Formatted || QuoteFold.At(_quotes, lineNumber - 1) is not { } fold || _openQuotes.Contains(fold.FirstLine))
+        {
+            return null;
+        }
+
+        var doc = _editor.Document;
+        for (var i = fold.FirstLine; i <= fold.LastLine; i++)
+        {
+            if (i >= doc.LineCount || TokensOf(doc.GetLineByNumber(i + 1)) is null)
+            {
+                return null; // typed since the last lexing: the quote may have changed
+            }
+        }
+
+        return fold;
+    }
+
+    /// <summary>
+    /// The row element spans the hidden lines; AvaloniaEdit requires the lines it skips (all but the first hidden one)
+    /// to be collapsed. Re-made whenever the quotes, the opened ones or the mode change.
+    /// </summary>
+    private void UpdateQuoteFolds()
+    {
+        foreach (var section in _quoteFolds.Values)
+        {
+            section.Uncollapse();
+        }
+
+        _quoteFolds.Clear();
+        var doc = _editor.Document;
+        foreach (var fold in _quotes)
+        {
+            if (fold.LastLine < doc.LineCount && FoldedQuoteAt(fold.FirstLine + 1) is not null)
+            {
+                _quoteFolds[fold.FirstLine] = _editor.TextArea.TextView.CollapseLines(doc.GetLineByNumber(fold.FirstHidden + 2), doc.GetLineByNumber(fold.LastLine + 1));
+            }
+        }
+    }
+
+    /// <summary>A click on the row of a folded quote.</summary>
+    internal void OpenQuote(int firstLine)
+    {
+        if (_openQuotes.Add(firstLine))
+        {
+            UpdateQuoteFolds();
+            Redraw();
+        }
+    }
+
+    /// <summary>
+    /// The caret or the other end of the selection inside the hidden lines (find, typing) opens the quote. Just
+    /// before or after the row is not inside: there the caret stands when the arrows step over it.
+    /// </summary>
+    private bool OpenQuoteAtCaret()
+    {
+        var opened = false;
+        var doc = _editor.Document;
+        foreach (var offset in (int[])[_editor.CaretOffset, _editor.SelectionStart, _editor.SelectionStart + _editor.SelectionLength])
+        {
+            if (offset < 0 || offset > doc.TextLength || FoldedQuoteAt(doc.GetLineByOffset(offset).LineNumber) is not { } fold || fold.LastLine >= doc.LineCount)
+            {
+                continue;
+            }
+
+            if (offset > doc.GetLineByNumber(fold.FirstHidden + 1).Offset && offset < doc.GetLineByNumber(fold.LastLine + 1).EndOffset)
+            {
+                opened |= _openQuotes.Add(fold.FirstLine);
+            }
+        }
+
+        return opened;
+    }
+
+    /// <summary>Opened quotes keep their place over an edit: those below it move with the lines.</summary>
+    private void ShiftOpenQuotes(DocumentChangeEventArgs e)
+    {
+        if (_openQuotes.Count == 0)
+        {
+            return;
+        }
+
+        var delta = e.InsertedText.Text.AsSpan().Count('\n') - e.RemovedText.Text.AsSpan().Count('\n');
+        if (delta == 0)
+        {
+            return;
+        }
+
+        var line = _editor.Document.GetLineByOffset(e.Offset).LineNumber - 1;
+        var moved = _openQuotes.Select(first => first > line ? Math.Max(line + 1, first + delta) : first).ToList();
+        _openQuotes.Clear();
+        _openQuotes.UnionWith(moved);
     }
 
     /// <summary>

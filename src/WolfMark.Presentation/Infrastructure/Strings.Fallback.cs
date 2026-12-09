@@ -142,6 +142,7 @@ internal static partial class Strings
         [R.Settings_FontFamily] = "Font",
         [R.Editor_DropImage] = "Insert image",
         [R.Editor_OpenImage] = "Double-click to open",
+        [R.Editor_FoldMore] = "Show all (+{0})",
         [R.Settings_Monospace] = "Monospaced font for all text",
         [R.Settings_LineNumbers] = "Line numbers",
         [R.Settings_MonoFont] = "Monospaced font",

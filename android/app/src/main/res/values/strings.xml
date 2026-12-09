@@ -32,6 +32,7 @@
     <string name="send_now">Send now</string>
     <string name="conflict_copy">Conflict copy</string>
     <string name="note_missing">This note is not on the phone yet.</string>
+    <string name="fold_more">Show all (+%1$d)</string>
     <string name="delivery_channel">Sending shares</string>
     <string name="delivery_notification">Sending to WolfMark…</string>
     <string name="today">Today</string>

@@ -93,6 +93,18 @@ public sealed partial class MarkdownEditor
                 break;
             }
 
+            if (HidingFold(i) is { } fold)
+            {
+                // A closed fold: its row at the first hidden line, the other hidden lines take no room.
+                if (i == fold.FirstHidden)
+                {
+                    DrawFoldRow(ds, fold, top);
+                    count++;
+                }
+
+                continue;
+            }
+
             if (ShownTable(i) is { } table)
             {
                 // A table outside the caret: its grid at the first line, the other lines take no room.
@@ -212,6 +224,11 @@ public sealed partial class MarkdownEditor
     private int OffsetAt(Point point)
     {
         var line = LineAtY(point.Y);
+        if (FoldEdgeOffset(line) is { } edge)
+        {
+            return edge;
+        }
+
         if (ShownTable(line) is { } table)
         {
             return TableOffsetAt(table, point);

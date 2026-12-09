@@ -160,6 +160,7 @@ public sealed partial class MarkdownEditor : UserControl
             }
 
             _mode = value;
+            SyncFolds(); // the caret may stand in lines a fold hides in this mode
             RelayoutAll();
             ModeChanged?.Invoke(this, value);
         }
@@ -235,7 +236,17 @@ public sealed partial class MarkdownEditor : UserControl
         _undo.Clear();
         _caret = _anchor = caretToEnd ? _doc.Length : 0;
         _preferredX = -1;
+        _openFolds.Clear();
         ResetLines();
+        if (readOnly && FoldEdgeOffset(_doc.GetLineAtOffset(_caret)) is { } edge)
+        {
+            _caret = _anchor = edge; // opened at its end, which a fold hides: a note only read stays folded
+        }
+        else
+        {
+            SyncFolds(); // to be typed at: the end must be there
+        }
+
         _numberDigits = Math.Max(MinNumberDigits, _doc.LineCount.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
         _layoutWidth = TextWidth(); // the gutter may have grown: one layout pass, not two
         RelayoutAll(keepView: false);
@@ -428,6 +439,7 @@ public sealed partial class MarkdownEditor : UserControl
     private void AfterChange()
     {
         SyncActiveTable();
+        SyncFolds();
         RestartBlink();
         UpdateNumberDigits();
         UpdateCanvasSize();

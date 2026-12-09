@@ -68,6 +68,7 @@ public sealed partial class MarkdownEditor
     {
         ClearLayouts();
         InvalidateTables();
+        InvalidateFolds();
         _lines.Clear();
         for (var i = 0; i < _doc.LineCount; i++)
         {
@@ -91,6 +92,8 @@ public sealed partial class MarkdownEditor
     private void SpliceLines(MarkdownUpdate update)
     {
         InvalidateTables();
+        InvalidateFolds();
+        ShiftOpenFolds(update);
         for (var i = update.FirstLine; i < update.FirstLine + update.RemovedLines; i++)
         {
             _lines[i].Drop();

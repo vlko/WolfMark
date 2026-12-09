@@ -32,6 +32,7 @@
     <string name="send_now">Odoslať teraz</string>
     <string name="conflict_copy">Konfliktná kópia</string>
     <string name="note_missing">Táto poznámka ešte nie je v telefóne.</string>
+    <string name="fold_more">Zobraziť všetko (+%1$d)</string>
     <string name="delivery_channel">Odosielanie zdieľaní</string>
     <string name="delivery_notification">Odosielam do WolfMarku…</string>
     <string name="today">Dnes</string>

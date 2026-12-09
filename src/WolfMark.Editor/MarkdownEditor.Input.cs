@@ -569,6 +569,7 @@ public sealed partial class MarkdownEditor
             y = direction < 0 ? LineTop(block.Line) - 1 : LineTop(block.Line) + LineHeight(block.Line) + 1;
         }
 
+        y = SkipFoldRow(y, direction);
         var x = _preferredX;
         if (y < PadTop)
         {
@@ -635,6 +636,14 @@ public sealed partial class MarkdownEditor
             return;
         }
 
+        if (FoldRowAt(point.Position) is { } fold)
+        {
+            // A click on the row of a folded quote opens it; the caret and selection stay.
+            OpenFold(fold);
+            e.Handled = true;
+            return;
+        }
+
         if (IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift) && WikiLinkAt(OffsetAt(point.Position)) is { } note)
         {
             // Ctrl+click follows a wiki link; a plain click places the caret in it, so it can be edited.
@@ -671,7 +680,7 @@ public sealed partial class MarkdownEditor
         }
 
         var line = LineAtY(point.Y);
-        if (IsBlock(line) || ShownTable(line) is not null)
+        if (IsBlock(line) || ShownTable(line) is not null || HidingFold(line) is not null)
         {
             return null;
         }

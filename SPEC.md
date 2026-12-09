@@ -208,6 +208,7 @@ Správanie:
 - Undo/redo v rámci sedenia.
 - Klávesové skratky: `Ctrl+B/I/K` (bold/italic/link), `Ctrl+Shift+L` checkbox, `Tab/Shift+Tab` odsadenie zoznamu, automatické pokračovanie zoznamu na Enter.
 - Veľkosť písma: `Ctrl` `+` / `Ctrl` `−` / `Ctrl+0` a `Ctrl`+koliesko (podľa znaku na rozložení klávesnice, 10–28, uloží sa do nastavení).
+- **Dlhý citát sa skladá** (formátovaný režim, ADR 0019): citát s aspoň 5 riadkami ukáže prvé 3 a riadok „Zobraziť všetko (+N)“; otvorí ho klik alebo kurzor v skrytej časti. Súbor sa nemení, stav sa neukladá. Rovnako v Android aplikácii.
 - **Vloženie obrázka** (`Ctrl+V` zo schránky) → uloží do `assets/` daného dňa a vloží relatívny odkaz.
 - Spell check cez Windows Spell Checking API (jazyk sk/en, ADR 0007).
 - Pri externej zmene otvoreného súboru: ak editor nemá neuložené zmeny → potichu načítať; ak má → ponúknuť porovnanie/zlúčenie.

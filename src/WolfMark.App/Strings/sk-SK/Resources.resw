@@ -426,6 +426,9 @@
   <data name="Editor_OpenImage" xml:space="preserve">
     <value>Dvojklikom otvoríte</value>
   </data>
+  <data name="Editor_FoldMore" xml:space="preserve">
+    <value>Zobraziť všetko (+{0})</value>
+  </data>
   <data name="Settings_Monospace" xml:space="preserve">
     <value>Písmo s pevnou šírkou pre celý text</value>
   </data>

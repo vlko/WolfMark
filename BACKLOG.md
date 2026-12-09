@@ -719,10 +719,16 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   *Otvorené:* keď sa nenájde žiadny prompt, poznámka nevznikne a hlásenie je len v logu – chýba oznam v aplikácii
   (obe; vzor: upozornenie na `cleanupPeriodDays`). Kontrola nepozná zmeny, ktoré pribudnú v M13-02/03 (nástroje,
   text odpovede) – doplniť s nimi.
-- ⬜ **M13-08 – 🟡 Skladací blok v editore.** Markdown prvok, ktorý ukáže prvé tri riadky textu a zvyšok až po
-  rozkliknutí – pre záverečnú odpoveď (M13-03) a stopu (M13-02). Lexer je dvakrát (C#, Kotlin; `testdata`), editor
-  trikrát (WinUI, Avalonia, Android). *Otvorené:* syntax – `<details>`/`<summary>` (číta ho aj GitHub a iné
-  prehliadače), alebo dlhý citát `>` skladaný len zobrazením (súbor ostáva čistý Markdown). (Podnet autora 2026-12-09.)
+- 🟨 **M13-08 – 🟡 Skladací blok v editore.** Markdown prvok, ktorý ukáže prvé tri riadky textu a zvyšok až po
+  rozkliknutí – pre záverečnú odpoveď (M13-03) a stopu (M13-02). (Podnet autora 2026-12-09; syntax: dlhý citát `>`
+  skladaný len zobrazením, ADR 0019.)
+  *Stav (2026-12-09):* citát s aspoň 5 riadkami ukáže prvé 3 a riadok „Zobraziť všetko (+N)“; otvorí ho klik, na
+  desktope aj kurzor v skrytej časti (hľadanie, písanie). Pravidlo `QuoteFold` (C#) / `QuoteFolds.kt` nad spoločnými
+  vektormi `testdata/quote-folds.json`. macOS/Linux: overené na obrázkoch (zložené, otvorené), `smoke-linux.sh`.
+  Android: test ťuknutia na odkaz (Robolectric), snímka `quote-folded`. Windows: napísané podľa vzoru tabuliek,
+  prekladá sa, **nespustené** – overiť: klik na riadok, šípky cez zložený citát, hľadanie textu v skrytej časti,
+  poznámka končiaca citátom. *Otvorené:* zbaliť späť sa nedá (len znovuotvorením poznámky); čísla riadkov zloženú
+  časť preskočia.
 - ✅ **M13-09 – 🟢 Prompty napísané počas práce chýbali.** Správa odoslaná, kým Claude pracuje, je v transkripte ako
   `attachment` typu `queued_command` (`commandMode: prompt`, `origin.kind: human`), nie ako `user` – M7-02 ju
   neimportoval. Tie isté záznamy nesú aj `task-notification` – tie nie.

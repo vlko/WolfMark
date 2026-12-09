@@ -89,4 +89,36 @@ public sealed class SharedMarkdownVectorsTests
 
         Assert.True(count > 50);
     }
+
+    /// <summary><c>testdata/quote-folds.json</c>: which quotes fold (M13-08) – the same on the desktop and on the phone.</summary>
+    [Fact]
+    public void Long_quotes_fold_as_listed()
+    {
+        var root = Load("quote-folds.json");
+        Assert.Equal(QuoteFold.ShownLines, root.GetProperty("shownLines").GetInt32());
+        Assert.Equal(QuoteFold.MinHidden, root.GetProperty("minHidden").GetInt32());
+        var count = 0;
+        foreach (var c in root.GetProperty("cases").EnumerateArray())
+        {
+            var lines = c.GetProperty("lines").EnumerateArray().Select(l => l.GetString()!).ToList();
+            var folds = QuoteFold.Find(lines);
+
+            Assert.True(
+                c.GetProperty("folds").EnumerateArray().Select(f => f.GetString()).SequenceEqual(folds.Select(f => $"{f.FirstLine} {f.LineCount}")),
+                c.GetProperty("name").GetString());
+            foreach (var fold in folds)
+            {
+                Assert.Same(fold, QuoteFold.At(folds, fold.FirstLine));
+                Assert.Same(fold, QuoteFold.At(folds, fold.LastLine));
+                Assert.False(fold.Hides(fold.FirstLine + QuoteFold.ShownLines - 1));
+                Assert.True(fold.Hides(fold.FirstHidden) && fold.Hides(fold.LastLine));
+                Assert.Equal(fold.LineCount - QuoteFold.ShownLines, fold.HiddenCount);
+            }
+
+            Assert.Null(QuoteFold.At(folds, lines.Count));
+            count++;
+        }
+
+        Assert.True(count >= 15);
+    }
 }
