@@ -7,4 +7,8 @@ public sealed record ClaudePrompt(
     DateTimeOffset Timestamp,
     string? Cwd,
     string? GitBranch,
-    string Text);
+    string Text)
+{
+    /// <summary>The work that followed the prompt; null when nothing did (a local command, a transcript of prompts only).</summary>
+    public TurnTrace? Turn { get; init; }
+}

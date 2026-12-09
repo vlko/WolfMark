@@ -8,6 +8,24 @@ internal static class Samples
     public static string User(string uuid, string timestamp, string content, string extra = "", string session = Session, string cwd = "/work/WolfMark") =>
         $$"""{"parentUuid":null,"isSidechain":false,"userType":"external","cwd":"{{cwd}}","sessionId":"{{session}}","version":"2.1.0","gitBranch":"main","type":"user","message":{"role":"user","content":{{content}}},"uuid":"{{uuid}}","timestamp":"{{timestamp}}"{{extra}}}""";
 
+    /// <summary>Claude's answer; <paramref name="stopReason"/> <c>tool_use</c> = more work follows, <c>end_turn</c> = done.</summary>
+    public static string Assistant(string uuid, string timestamp, string stopReason = "tool_use", bool sidechain = false, string session = Session) =>
+        $$"""{"parentUuid":"p","isSidechain":{{(sidechain ? "true" : "false")}},"type":"assistant","message":{"role":"assistant","model":"claude","content":[{{(stopReason == "tool_use" ? """{"type":"tool_use","id":"t","name":"Bash","input":{"command":"dotnet test","description":"Run tests"}}""" : """{"type":"text","text":"Hotovo."}""")}}],"stop_reason":"{{stopReason}}"},"uuid":"{{uuid}}","timestamp":"{{timestamp}}","sessionId":"{{session}}","cwd":"/work/WolfMark"}""";
+
+    public static string ToolResult(string uuid, string timestamp) =>
+        User(uuid, timestamp, """[{"type":"tool_result","tool_use_id":"t","content":"ok"}]""");
+
+    public static string Interruption(string uuid, string timestamp) =>
+        User(uuid, timestamp, """[{"type":"text","text":"[Request interrupted by user for tool use]"}]""");
+
+    /// <summary>Written by Claude Code when a turn ends; the duration leaves out the time spent waiting for the human.</summary>
+    public static string TurnDuration(string timestamp, long durationMs, string session = Session) =>
+        $$"""{"parentUuid":"p","isSidechain":false,"type":"system","subtype":"turn_duration","durationMs":{{durationMs}},"messageCount":12,"timestamp":"{{timestamp}}","uuid":"d-{{timestamp}}","isMeta":false,"sessionId":"{{session}}"}""";
+
+    /// <summary>Bookkeeping records are written late and carry a time of their own – not a sign of work.</summary>
+    public static string Bookkeeping(string timestamp) =>
+        $$"""{"type":"api-request","timestamp":"{{timestamp}}","sessionId":"{{Session}}","requestId":"r"}""";
+
     public static string Text(string text) => System.Text.Json.JsonSerializer.Serialize(text, SampleJson.Default.String);
 
     public static readonly string[] MixedTranscript =

@@ -17,6 +17,9 @@ public sealed class ClaudeCodeSyncOptions
     public IReadOnlyList<string> ExcludedProjects { get; init; } = [];
 
     public bool RedactSecrets { get; init; } = true;
+
+    /// <summary>The words written into the notes (interrupted, unfinished) – in the app's language.</summary>
+    public TurnLabels Labels { get; init; } = TurnLabels.Default;
 }
 
 public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpdated, int PromptsSeen);
@@ -26,9 +29,16 @@ public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpda
 /// session and day (SPEC §4.7). Idempotent: unchanged transcripts are skipped by (size, mtime); notes
 /// are regenerated deterministically and only written when their content differs. If the index is
 /// lost, existing notes are found again via the <c>session:</c> front matter in the day directory.
+/// When the notes' form changes (<see cref="RenderVersion"/>, the labels), unchanged transcripts are read once more
+/// and their notes rewritten – only those that still exist: a note the user removed is not brought back.
 /// </summary>
 public sealed partial class ClaudeCodeSync
 {
+    /// <summary>Raised whenever the same transcript should give a different note than before (2: the turn's line, M13-01).</summary>
+    private const string RenderVersion = "2";
+
+    private const string RenderStampKey = "claude_sync_render";
+
     private readonly DirectoryEngine _engine;
     private readonly IndexDatabase _db;
     private readonly ClaudeCodeSyncOptions _options;
@@ -73,6 +83,8 @@ public sealed partial class ClaudeCodeSync
 
         await EnsureTablesAsync(ct).ConfigureAwait(false);
         var known = await _db.ReadAsync(LoadFileState, ct).ConfigureAwait(false);
+        var stamp = string.Join('|', RenderVersion, _options.Labels.Interrupted, _options.Labels.Unfinished);
+        var rerender = await _db.ReadAsync(LoadRenderStamp, ct).ConfigureAwait(false) != stamp;
 
         int parsed = 0, created = 0, updated = 0, prompts = 0;
         var transcripts = Directory.EnumerateFiles(ProjectsDirectory, "*.jsonl", new EnumerationOptions { RecurseSubdirectories = false, IgnoreInaccessible = true })
@@ -85,7 +97,8 @@ public sealed partial class ClaudeCodeSync
         {
             ct.ThrowIfCancellationRequested();
             var key = file.FullName;
-            if (known.TryGetValue(key, out var state) && state.Size == file.Length && state.Mtime == file.LastWriteTimeUtc.Ticks)
+            var unchanged = known.TryGetValue(key, out var state) && state.Size == file.Length && state.Mtime == file.LastWriteTimeUtc.Ticks;
+            if (unchanged && !rerender)
             {
                 continue;
             }
@@ -121,10 +134,10 @@ public sealed partial class ClaudeCodeSync
             foreach (var group in groups)
             {
                 var items = group.ToList();
-                var content = SessionNoteRenderer.Render(group.Key.SessionId, items);
+                var content = SessionNoteRenderer.Render(group.Key.SessionId, items, tz, _options.Labels);
                 // The note's modification time is its last prompt, not the time the sync ran.
                 var lastPromptUtc = items[^1].Prompt.Timestamp.UtcDateTime;
-                var result = await WriteSessionNoteAsync(group.Key.SessionId, group.Key.Day, items[0].Local, lastPromptUtc, content, ct).ConfigureAwait(false);
+                var result = await WriteSessionNoteAsync(group.Key.SessionId, group.Key.Day, items[0].Local, lastPromptUtc, content, createMissing: !unchanged, ct).ConfigureAwait(false);
                 if (result == WriteResult.Created)
                 {
                     created++;
@@ -136,6 +149,11 @@ public sealed partial class ClaudeCodeSync
             }
 
             await _db.WriteAsync(c => SaveFileState(c, key, file.Length, file.LastWriteTimeUtc.Ticks), ct).ConfigureAwait(false);
+        }
+
+        if (rerender)
+        {
+            await _db.WriteAsync(c => SaveRenderStamp(c, stamp), ct).ConfigureAwait(false);
         }
 
         LogSynced(parsed, created, updated);
@@ -153,7 +171,7 @@ public sealed partial class ClaudeCodeSync
             && (path.Length == folder.Length || path[folder.Length] is '/' or '\\');
     }
 
-    private async Task<WriteResult> WriteSessionNoteAsync(string sessionId, DateOnly day, DateTime firstLocal, DateTime lastPromptUtc, string content, CancellationToken ct)
+    private async Task<WriteResult> WriteSessionNoteAsync(string sessionId, DateOnly day, DateTime firstLocal, DateTime lastPromptUtc, string content, bool createMissing, CancellationToken ct)
     {
         var dayText = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var mapped = await _db.ReadAsync(c => LoadNoteMapping(c, sessionId, dayText), ct).ConfigureAwait(false);
@@ -187,6 +205,11 @@ public sealed partial class ClaudeCodeSync
 
             await _engine.SaveAsync(existing, content, lastPromptUtc, ct).ConfigureAwait(false);
             return WriteResult.Updated;
+        }
+
+        if (!createMissing)
+        {
+            return WriteResult.Unchanged; // the transcript brought nothing new and its note is gone: the user removed it
         }
 
         var path = await _engine.CreateAsync(firstLocal, TagName.ClaudeCode, content, lastPromptUtc, ct).ConfigureAwait(false);
@@ -249,6 +272,20 @@ public sealed partial class ClaudeCodeSync
     {
         using var cmd = c.Command("INSERT INTO claude_sync_files (path, size, mtime) VALUES ($p, $s, $m) ON CONFLICT(path) DO UPDATE SET size = excluded.size, mtime = excluded.mtime;")
             .With("$p", path).With("$s", size).With("$m", mtime);
+        cmd.ExecuteNonQuery();
+        return null;
+    }
+
+    private static string? LoadRenderStamp(SqliteConnection c)
+    {
+        using var cmd = c.Command("SELECT value FROM meta WHERE key = $k;").With("$k", RenderStampKey);
+        return cmd.ExecuteScalar() as string;
+    }
+
+    private static object? SaveRenderStamp(SqliteConnection c, string stamp)
+    {
+        using var cmd = c.Command("INSERT INTO meta (key, value) VALUES ($k, $v) ON CONFLICT(key) DO UPDATE SET value = excluded.value;")
+            .With("$k", RenderStampKey).With("$v", stamp);
         cmd.ExecuteNonQuery();
         return null;
     }

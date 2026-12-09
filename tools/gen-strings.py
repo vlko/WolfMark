@@ -113,6 +113,8 @@ S = {
  "Claude_CleanupTitle": ("Claude Code deletes old transcripts", "Claude Code maže staré prepisy"),
  "Claude_CleanupMessage": ("cleanupPeriodDays is {0}; older prompts cannot be imported.", "cleanupPeriodDays je {0}; staršie prompty sa nedajú naimportovať."),
  "Claude_CleanupFix": ("Keep 365 days", "Uchovávať 365 dní"),
+ "Claude_TurnInterrupted": ("interrupted", "prerušené"),
+ "Claude_TurnUnfinished": ("unfinished", "nedokončené"),
  "Settings_Title": ("Settings", "Nastavenia"),
  "Settings_Notes": ("Notes folder", "Priečinok poznámok"),
  "Settings_Browse": ("Change…", "Zmeniť…"),

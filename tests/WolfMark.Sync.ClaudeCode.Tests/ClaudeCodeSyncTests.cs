@@ -44,10 +44,12 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
         await _db.OpenAsync(Ct);
     }
 
-    private ClaudeCodeSync CreateSync(params string[] excluded) => new(
+    private ClaudeCodeSync CreateSync(params string[] excluded) => CreateSync(TurnLabels.Default, excluded);
+
+    private ClaudeCodeSync CreateSync(TurnLabels labels, params string[] excluded) => new(
         _engine,
         _db,
-        new ClaudeCodeSyncOptions { ClaudeDirectory = Claude, ExcludedProjects = excluded },
+        new ClaudeCodeSyncOptions { ClaudeDirectory = Claude, ExcludedProjects = excluded, Labels = labels },
         new UtcTimeProvider(),
         NullLogger<ClaudeCodeSync>.Instance);
 
@@ -78,6 +80,7 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
         Assert.Contains(texts, t => t.Contains("# infra-terraform", StringComparison.Ordinal));
         Assert.DoesNotContain(texts, t => t.Contains("sk-ant-api03-DEMO", StringComparison.Ordinal) || t.Contains("Caveat:", StringComparison.Ordinal));
         Assert.Contains(claude, f => f.StartsWith("2026/10/16/", StringComparison.Ordinal));
+        Assert.All(texts, t => Assert.Matches(@"\n> \d\d:\d\d – \d\d:\d\d · \d+ (s|min)\n", t)); // every demo turn is finished
     }
 
     [Fact]
@@ -139,6 +142,87 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
 
         await CreateSync().SyncAsync(Ct);
         Assert.Equal(["2026/10/15/ClaudeCode_2350.md", "2026/10/16/ClaudeCode_0010.md"], NoteFiles());
+    }
+
+    private static readonly string[] WorkedTranscript =
+    [
+        Samples.User("a", "2026-10-15T14:03:00Z", Samples.Text("Oprav testy")),
+        Samples.Assistant("a1", "2026-10-15T14:03:05Z"),
+        Samples.ToolResult("r1", "2026-10-15T14:40:00Z"),
+        Samples.Assistant("a2", "2026-10-15T14:41:00Z", "end_turn"),
+        Samples.TurnDuration("2026-10-15T14:41:00Z", 125_000),
+        Samples.User("b", "2026-10-15T23:50:00Z", Samples.Text("Ešte benchmark")),
+        Samples.Assistant("b1", "2026-10-15T23:50:10Z"),
+        Samples.ToolResult("r2", "2026-10-16T00:19:00Z"),
+        Samples.Assistant("b2", "2026-10-16T00:20:00Z", "end_turn"),
+        Samples.User("c", "2026-10-16T08:00:00Z", Samples.Text("Commitni to")),
+        Samples.Assistant("c1", "2026-10-16T08:00:05Z"),
+        Samples.ToolResult("r3", "2026-10-16T08:00:30Z"),
+        Samples.Interruption("i", "2026-10-16T08:00:31Z"),
+        Samples.User("d", "2026-10-16T08:05:00Z", Samples.Text("Skús znova")),
+        Samples.Assistant("d1", "2026-10-16T08:05:05Z"),
+    ];
+
+    [Fact]
+    public async Task Time_of_the_work_is_written_under_each_prompt_and_a_repeated_import_changes_nothing()
+    {
+        await File.WriteAllLinesAsync(Transcript, WorkedTranscript, Ct);
+        await CreateSync().SyncAsync(Ct);
+
+        // A turn over midnight stays with its prompt, in the note of the day it was typed.
+        Assert.Equal(["2026/10/15/ClaudeCode_1403.md", "2026/10/16/ClaudeCode_0800.md"], NoteFiles());
+        var first = await File.ReadAllTextAsync(Path.Combine(Root, NoteFiles()[0]), Ct);
+        Assert.EndsWith(
+            "### 14:03\n\nOprav testy\n\n> 14:03 – 14:41 · 2 min\n\n### 23:50\n\nEšte benchmark\n\n> 23:50 – 00:20 · 30 min\n",
+            first);
+        var second = await File.ReadAllTextAsync(Path.Combine(Root, NoteFiles()[1]), Ct);
+        Assert.EndsWith(
+            "### 08:00\n\nCommitni to\n\n> 08:00 – 08:00 · 31 s · interrupted\n\n### 08:05\n\nSkús znova\n\n> 08:05 – … · unfinished\n",
+            second);
+
+        // The same transcript read again – with the state of the import lost – gives the same notes.
+        await _db.ResetAsync(Ct);
+        var again = await CreateSync().SyncAsync(Ct);
+        Assert.Equal((1, 0, 0), (again.FilesParsed, again.NotesCreated, again.NotesUpdated));
+        Assert.Equal(first, await File.ReadAllTextAsync(Path.Combine(Root, NoteFiles()[0]), Ct));
+
+        // The open turn goes on: its line stays, so the note is not rewritten until the turn ends.
+        var sync = CreateSync();
+        await File.AppendAllLinesAsync(Transcript, [Samples.ToolResult("r4", "2026-10-16T08:06:00Z"), Samples.Assistant("d2", "2026-10-16T08:06:05Z")], Ct);
+        var during = await sync.SyncAsync(Ct);
+        Assert.Equal((1, 0, 0), (during.FilesParsed, during.NotesCreated, during.NotesUpdated));
+
+        await File.AppendAllLinesAsync(Transcript, [Samples.Assistant("d3", "2026-10-16T08:09:00Z", "end_turn")], Ct);
+        var after = await sync.SyncAsync(Ct);
+        Assert.Equal(1, after.NotesUpdated);
+        Assert.EndsWith("> 08:05 – 08:09 · 4 min\n", await File.ReadAllTextAsync(Path.Combine(Root, NoteFiles()[1]), Ct));
+    }
+
+    [Fact]
+    public async Task Notes_of_an_older_version_get_the_time_once_but_a_removed_note_is_not_brought_back()
+    {
+        await File.WriteAllLinesAsync(Transcript, WorkedTranscript, Ct);
+        var sync = CreateSync();
+        await sync.SyncAsync(Ct);
+        var kept = Path.Combine(Root, "2026/10/15/ClaudeCode_1403.md");
+        var current = await File.ReadAllTextAsync(kept, Ct);
+
+        // As an older version left it: notes of prompts only, the transcript known and unchanged, no stamp of the form.
+        await File.WriteAllTextAsync(kept, current.Replace("\n> 14:03 – 14:41 · 2 min\n", string.Empty, StringComparison.Ordinal), Ct);
+        File.Delete(Path.Combine(Root, "2026/10/16/ClaudeCode_0800.md")); // the user removed this one
+        await _db.WriteAsync(c => c.Execute("DELETE FROM meta WHERE key = 'claude_sync_render';"), Ct);
+
+        var upgraded = await sync.SyncAsync(Ct);
+        Assert.Equal((1, 0, 1), (upgraded.FilesParsed, upgraded.NotesCreated, upgraded.NotesUpdated));
+        Assert.Equal(current, await File.ReadAllTextAsync(kept, Ct));
+        Assert.Equal(["2026/10/15/ClaudeCode_1403.md"], NoteFiles());
+
+        Assert.Equal(0, (await sync.SyncAsync(Ct)).FilesParsed);
+
+        // Another language of the app: the words in the notes follow it.
+        var slovak = await CreateSync(new TurnLabels("prerušené", "nedokončené")).SyncAsync(Ct);
+        Assert.Equal(1, slovak.FilesParsed);
+        Assert.Equal(["2026/10/15/ClaudeCode_1403.md"], NoteFiles());
     }
 
     [Fact]

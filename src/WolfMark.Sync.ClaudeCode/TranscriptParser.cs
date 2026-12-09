@@ -13,32 +13,67 @@ namespace WolfMark.Sync.ClaudeCode;
 /// </summary>
 public static partial class TranscriptParser
 {
+    /// <summary>
+    /// The prompts of a transcript, each with the work that followed it (<see cref="ClaudePrompt.Turn"/>). A prompt is
+    /// returned once its turn is closed – by the next prompt or by the end of the transcript.
+    /// </summary>
     public static async IAsyncEnumerable<ClaudePrompt> ReadAsync(Stream stream, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        var turns = new TurnAssembler();
         while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
         {
-            if (TryParseLine(line, out var prompt))
+            if (turns.Add(line) is { } closed)
             {
-                yield return prompt;
+                yield return closed;
             }
+        }
+
+        if (turns.Finish() is { } last)
+        {
+            yield return last;
         }
     }
 
+    /// <inheritdoc cref="ReadAsync"/>
     public static IEnumerable<ClaudePrompt> Parse(IEnumerable<string> lines)
     {
+        var turns = new TurnAssembler();
         foreach (var line in lines)
         {
-            if (TryParseLine(line, out var prompt))
+            if (turns.Add(line) is { } closed)
             {
-                yield return prompt;
+                yield return closed;
             }
+        }
+
+        if (turns.Finish() is { } last)
+        {
+            yield return last;
         }
     }
 
+    /// <summary>One line as a human prompt, without the work that followed it.</summary>
     public static bool TryParseLine(string line, out ClaudePrompt prompt)
     {
         prompt = null!;
+        if (TryReadRecord(line, out var record) && record.Prompt is { } found)
+        {
+            prompt = found;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// One line as something a turn is made of: a human prompt, or a sign of Claude's work after it (an answer,
+    /// a tool result, an interruption, the turn's duration). Everything else – bookkeeping records, subagent
+    /// transcripts (<c>isSidechain</c>), broken lines – is not a record.
+    /// </summary>
+    internal static bool TryReadRecord(string line, out TranscriptRecord record)
+    {
+        record = default;
         if (string.IsNullOrWhiteSpace(line) || line[0] != '{')
         {
             return false;
@@ -48,45 +83,129 @@ public static partial class TranscriptParser
         {
             using var doc = JsonDocument.Parse(line);
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || GetString(root, "type") != "user"
-                || IsTrue(root, "isMeta")
-                || IsTrue(root, "isSidechain")
-                || IsTrue(root, "isCompactSummary")
-                || IsTrue(root, "isVisibleInTranscriptOnly")
-                || !root.TryGetProperty("message", out var message)
-                || message.ValueKind != JsonValueKind.Object
-                || (GetString(message, "role") is { } role && role != "user"))
+            if (root.ValueKind != JsonValueKind.Object || IsTrue(root, "isSidechain"))
             {
                 return false;
             }
 
-            if (!TryGetHumanText(message, out var text))
+            switch (GetString(root, "type"))
             {
-                return false;
-            }
+                case "user":
+                    if (TryParsePrompt(root, out var prompt))
+                    {
+                        record = new TranscriptRecord(TranscriptRecordKind.Prompt, prompt.Timestamp) { Prompt = prompt, Queued = GetString(root, "promptSource") == "queued" };
+                        return true;
+                    }
 
-            var sessionId = GetString(root, "sessionId");
-            var timestampText = GetString(root, "timestamp");
-            if (sessionId is null || timestampText is null
-                || !DateTimeOffset.TryParse(timestampText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var timestamp))
-            {
-                return false;
-            }
+                    if (TryGetTimestamp(root, out var userTime) && UserActivity(root) is { } activity)
+                    {
+                        record = new TranscriptRecord(activity, userTime);
+                        return true;
+                    }
 
-            prompt = new ClaudePrompt(
-                sessionId,
-                GetString(root, "uuid") ?? string.Empty,
-                timestamp,
-                GetString(root, "cwd"),
-                GetString(root, "gitBranch"),
-                text);
-            return true;
+                    return false;
+
+                case "assistant":
+                    if (!TryGetTimestamp(root, out var answerTime))
+                    {
+                        return false;
+                    }
+
+                    // tool_use: more work follows; no stop reason: a partial record of a streamed answer.
+                    var stop = root.TryGetProperty("message", out var answer) && answer.ValueKind == JsonValueKind.Object ? GetString(answer, "stop_reason") : null;
+                    record = new TranscriptRecord(TranscriptRecordKind.Assistant, answerTime) { EndsTurn = stop is not (null or "tool_use" or "pause_turn") };
+                    return true;
+
+                case "system":
+                    if (GetString(root, "subtype") != "turn_duration" || !TryGetTimestamp(root, out var durationTime))
+                    {
+                        return false;
+                    }
+
+                    var ms = root.TryGetProperty("durationMs", out var duration) && duration.ValueKind == JsonValueKind.Number && duration.TryGetInt64(out var value) ? value : 0;
+                    record = new TranscriptRecord(TranscriptRecordKind.TurnDuration, durationTime) { DurationMs = Math.Max(0, ms) };
+                    return true;
+
+                default:
+                    return false;
+            }
         }
         catch (JsonException)
         {
             return false; // corrupted line – skip
         }
+    }
+
+    private static bool TryParsePrompt(JsonElement root, out ClaudePrompt prompt)
+    {
+        prompt = null!;
+        if (IsTrue(root, "isMeta")
+            || IsTrue(root, "isCompactSummary")
+            || IsTrue(root, "isVisibleInTranscriptOnly")
+            || !root.TryGetProperty("message", out var message)
+            || message.ValueKind != JsonValueKind.Object
+            || (GetString(message, "role") is { } role && role != "user")
+            || !TryGetHumanText(message, out var text)
+            || GetString(root, "sessionId") is not { } sessionId
+            || !TryGetTimestamp(root, out var timestamp))
+        {
+            return false;
+        }
+
+        prompt = new ClaudePrompt(
+            sessionId,
+            GetString(root, "uuid") ?? string.Empty,
+            timestamp,
+            GetString(root, "cwd"),
+            GetString(root, "gitBranch"),
+            text);
+        return true;
+    }
+
+    /// <summary>A <c>user</c> record that is not a prompt: a tool's result or the marker of an interruption.</summary>
+    private static TranscriptRecordKind? UserActivity(JsonElement root)
+    {
+        if (!root.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object
+            || !message.TryGetProperty("content", out var content))
+        {
+            return null;
+        }
+
+        if (content.ValueKind == JsonValueKind.String)
+        {
+            return IsInterruption(content.GetString()) ? TranscriptRecordKind.Interruption : null;
+        }
+
+        if (content.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        foreach (var part in content.EnumerateArray())
+        {
+            var type = part.ValueKind == JsonValueKind.Object ? GetString(part, "type") : null;
+            if (type == "tool_result")
+            {
+                return TranscriptRecordKind.ToolResult;
+            }
+
+            if (type == "text" && IsInterruption(GetString(part, "text")))
+            {
+                return TranscriptRecordKind.Interruption;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsInterruption(string? text) =>
+        text is not null && text.AsSpan().TrimStart().StartsWith(InterruptionPrefix, StringComparison.Ordinal);
+
+    private static bool TryGetTimestamp(JsonElement root, out DateTimeOffset timestamp)
+    {
+        timestamp = default;
+        return GetString(root, "timestamp") is { } text
+            && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out timestamp);
     }
 
     internal static bool TryGetHumanText(JsonElement message, out string text)
@@ -184,6 +303,8 @@ public static partial class TranscriptParser
         return true;
     }
 
+    private const string InterruptionPrefix = "[Request interrupted by user";
+
     private static readonly string[] IgnoredPrefixes =
     [
         "<local-command-stdout>",
@@ -194,7 +315,7 @@ public static partial class TranscriptParser
         "<task-notification>",
         "<user-prompt-submit-hook>",
         "Caveat: The messages below were generated by the user while running local commands",
-        "[Request interrupted by user",
+        InterruptionPrefix,
         "This session is being continued from a previous conversation",
     ];
 

@@ -113,6 +113,8 @@ internal static class R
     public const string Claude_CleanupTitle = nameof(Claude_CleanupTitle);
     public const string Claude_CleanupMessage = nameof(Claude_CleanupMessage);
     public const string Claude_CleanupFix = nameof(Claude_CleanupFix);
+    public const string Claude_TurnInterrupted = nameof(Claude_TurnInterrupted);
+    public const string Claude_TurnUnfinished = nameof(Claude_TurnUnfinished);
     public const string Settings_Title = nameof(Settings_Title);
     public const string Settings_Notes = nameof(Settings_Notes);
     public const string Settings_Browse = nameof(Settings_Browse);

@@ -263,6 +263,7 @@ Zdroje dát (lokálne súbory Claude Code, formát sa medzi verziami mení – p
 Pravidlá importu:
 - Importujú sa len **prompty zadané človekom** (`type: "user"` s textovým obsahom; vynechať `tool_result`, systémom vložené správy, správy o pokračovaní po kompakcii).
 - **Jedna poznámka na jedno sedenie** (nie na prompt), v adresári podľa dátumu prvého promptu: `YYYY/MM/DD/ClaudeCode_HHmm.md`. Obsah: hlavička (projekt = `cwd`, branch, session id), potom prompty s časom ako `### 14:03` + text. Ak sedenie pokračuje cez polnoc, prompty ďalšieho dňa idú do poznámky v adresári ďalšieho dňa.
+- **Čas práce po prompte** (M13-01): pod promptom riadok `> 14:03 – 14:41 · 38 min` – koniec je posledný záznam ťahu (`assistant`, `tool_result`, `system/turn_duration`; nie účtovné záznamy a nie záznamy podagentov), trvanie je `turn_duration`, kde ho transkript má (bez čakania na človeka). Prerušený a nedokončený ťah je označený slovom v jazyku aplikácie; ťah, v ktorom transkript končí, nemá koniec („14:03 – … · nedokončené“). Ťah cez polnoc ostáva pri svojom prompte.
 - **Idempotencia:** stav importu v DB (`session_id` → posledný naimportovaný `uuid`/offset v súbore). Opakovaný sync doplní len nové prompty.
 - Importované poznámky sú **len na čítanie** v editore (alebo editovateľné s upozornením, že sync ich prepíše – rozhodnúť v M7; odporúčanie: read-only + možnosť „skopírovať do vlastnej poznámky“).
 - Spúšťanie: pri štarte, periodicky (napr. každých 10 min) a voliteľne v reálnom čase cez `FileSystemWatcher` na `~/.claude/projects`.

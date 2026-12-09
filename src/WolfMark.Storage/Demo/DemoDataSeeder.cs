@@ -417,6 +417,20 @@ public static class DemoDataSeeder
                 w.WriteEndObject();
                 w.WriteEndArray();
             });
+
+            // The end of the turn, so the note shows how long Claude worked (not drawn from `random`: the rest of
+            // the demo stays as it was).
+            var worked = 45 + (((number * 37) + (i * 53)) % 240);
+            WriteLine(buffer, "assistant", session, cwd, $"e{number}-{i}", time.AddSeconds(worked), w =>
+            {
+                w.WriteStartArray("content");
+                w.WriteStartObject();
+                w.WriteString("type", "text");
+                w.WriteString("text", "Done.");
+                w.WriteEndObject();
+                w.WriteEndArray();
+                w.WriteString("stop_reason", "end_turn");
+            });
             time = time.AddMinutes(6 + random.Next(20));
         }
 

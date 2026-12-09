@@ -342,6 +342,12 @@
   <data name="Claude_CleanupFix" xml:space="preserve">
     <value>Uchovávať 365 dní</value>
   </data>
+  <data name="Claude_TurnInterrupted" xml:space="preserve">
+    <value>prerušené</value>
+  </data>
+  <data name="Claude_TurnUnfinished" xml:space="preserve">
+    <value>nedokončené</value>
+  </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>Nastavenia</value>
   </data>

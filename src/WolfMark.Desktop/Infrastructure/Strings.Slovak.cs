@@ -116,6 +116,8 @@ internal static partial class DesktopStrings
         [R.Claude_CleanupTitle] = "Claude Code maže staré prepisy",
         [R.Claude_CleanupMessage] = "cleanupPeriodDays je {0}; staršie prompty sa nedajú naimportovať.",
         [R.Claude_CleanupFix] = "Uchovávať 365 dní",
+        [R.Claude_TurnInterrupted] = "prerušené",
+        [R.Claude_TurnUnfinished] = "nedokončené",
         [R.Settings_Title] = "Nastavenia",
         [R.Settings_Notes] = "Priečinok poznámok",
         [R.Settings_Browse] = "Zmeniť…",

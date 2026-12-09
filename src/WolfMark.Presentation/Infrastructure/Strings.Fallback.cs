@@ -114,6 +114,8 @@ internal static partial class Strings
         [R.Claude_CleanupTitle] = "Claude Code deletes old transcripts",
         [R.Claude_CleanupMessage] = "cleanupPeriodDays is {0}; older prompts cannot be imported.",
         [R.Claude_CleanupFix] = "Keep 365 days",
+        [R.Claude_TurnInterrupted] = "interrupted",
+        [R.Claude_TurnUnfinished] = "unfinished",
         [R.Settings_Title] = "Settings",
         [R.Settings_Notes] = "Notes folder",
         [R.Settings_Browse] = "Change…",

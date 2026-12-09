@@ -337,6 +337,7 @@ internal sealed partial class AppHost : IAsyncDisposable
                 ClaudeDirectory = ClaudeDirectory,
                 ExcludedProjects = s.ExcludedProjects.ToArray(),
                 RedactSecrets = s.RedactSecrets,
+                Labels = new TurnLabels(Infrastructure.Strings.Get(Infrastructure.R.Claude_TurnInterrupted), Infrastructure.Strings.Get(Infrastructure.R.Claude_TurnUnfinished)),
             },
             Time,
             Loggers.CreateLogger<ClaudeCodeSync>());

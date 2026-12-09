@@ -680,10 +680,21 @@ s verziami, všetko čítať tolerantne (M7-01). Pre všetky položky platí: im
 vyjde z toho istého transkriptu vždy rovnako; filter citlivých údajov aj na nový obsah (M7-06); výstupy nástrojov
 sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy človeka; ťah cez polnoc (M7-03).
 
-- ⬜ **M13-01 – 🟡 Čas práce po prompte.** K promptu „14:03 – 14:41 · 38 min“ z časov záznamov ťahu
+- ✅ **M13-01 – 🟡 Čas práce po prompte.** K promptu „14:03 – 14:41 · 38 min“ z časov záznamov ťahu
   (`timestamp`, `system/turn_duration`). Prerušený alebo nedokončený ťah sa označí.
   *AK:* testy na vzorových transkriptoch (ťah s nástrojmi, prerušený, cez polnoc, s podagentom); opakovaný import
   nič nezmení.
+  *Stav (2026-12-09):* `TurnAssembler` skladá ťah z `assistant`, `tool_result`, značky prerušenia a `turn_duration`;
+  účtovné záznamy (`api-request`…, zapisujú sa aj o pol hodiny neskôr) koniec neposúvajú. Pod promptom riadok
+  `> 14:03 – 14:41 · 38 min`: koniec = posledný záznam ťahu, trvanie = `turn_duration` (nepočíta čakanie na človeka –
+  schválenie plánu, otázku), inak rozdiel časov. Značky: *prerušené*; *nedokončené* (ďalší prompt prišiel bez konca
+  ťahu, alebo transkript v ťahu končí – vtedy „14:03 – … · nedokončené“ bez konca, aby sa poznámka počas práce
+  neprepisovala pri každom importe); prompt napísaný počas práce (`promptSource: queued`) ťah neoznačuje. Slová sú
+  v jazyku aplikácie (sk/en). Existujúce poznámky sa po aktualizácii raz prepíšu (pečiatka tvaru v `meta`); poznámku,
+  ktorú používateľ odstránil, prepis nevráti. Demo dáta majú dokončené ťahy. Overené: 787 testov, build riešenia,
+  `smoke-linux.sh` 28/28; na 580 skutočných ťahoch tohto projektu 523 dokončených, 8 prerušených, 3 pokračujúce,
+  1 otvorený, 45 bez práce (lokálne príkazy). Windows aplikácia má tú istú logiku (spoločný `AppHost`), spustená
+  nebola.
 - ⬜ **M13-02 – 🟡 Stopa činnosti z nástrojov.** Počítané fakty z `tool_use`: upravené súbory (`Edit`/`Write`,
   mená), spustené príkazy podľa `Bash.description`, behy testov, commity so správou (`git commit`), podagenti,
   web. Bez LLM. *Otvorené:* čo z toho a v akom tvare (riadok / krátky zoznam), koľko mien súborov vypísať.
@@ -695,3 +706,15 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   nadväzuje na M9-09. *Otvorené:* model (API kľúč alebo lokálny), cena, nedeterministický výsledok vs. M7-04.
 - ⬜ **M13-06 – ⚪ Zápis v reálnom čase cez hooky.** `Stop`/`PostToolUse` popri `UserPromptSubmit` z M7-08 –
   nezávislé od formátu transkriptu; vyžaduje inštaláciu hookov a CLI.
+- ⬜ **M13-07 – 🟡 Kontrola čítania transkriptu.** Formát je interný; keď sa zmení, import potichu prestane niečo
+  vidieť. Import má poznať, že transkriptu nerozumie (záznamy `user`/`assistant` bez času, ťahy bez jediného konca,
+  správy bez promptu…), a napísať to do poznámky aj s verziou Claude Code z transkriptu – podnet na opravu alebo novú
+  verziu. Bez falošných poplachov na starých a krátkych sedeniach. (Podnet autora 2026-12-09.)
+- ⬜ **M13-08 – 🟡 Skladací blok v editore.** Markdown prvok, ktorý ukáže prvé tri riadky textu a zvyšok až po
+  rozkliknutí – pre záverečnú odpoveď (M13-03) a stopu (M13-02). Lexer je dvakrát (C#, Kotlin; `testdata`), editor
+  trikrát (WinUI, Avalonia, Android). *Otvorené:* syntax – `<details>`/`<summary>` (číta ho aj GitHub a iné
+  prehliadače), alebo dlhý citát `>` skladaný len zobrazením (súbor ostáva čistý Markdown). (Podnet autora 2026-12-09.)
+- ⬜ **M13-09 – 🟢 Prompty napísané počas práce chýbajú.** Správa odoslaná, kým Claude pracuje, je v transkripte ako
+  `attachment` typu `queued_command` (`commandMode: prompt`, `origin.kind: human`), nie ako `user` – M7-02 ju
+  neimportuje (46 promptov v transkriptoch tohto projektu). Tie isté záznamy nesú aj `task-notification` – tie nie.
+
