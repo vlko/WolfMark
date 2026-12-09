@@ -360,6 +360,27 @@
   <data name="Claude_FormatNoTurnEnd" xml:space="preserve">
     <value>nenašiel sa koniec ťahu</value>
   </data>
+  <data name="Claude_FormatNoContent" xml:space="preserve">
+    <value>odpovede bez čitateľného obsahu</value>
+  </data>
+  <data name="Claude_TraceFiles" xml:space="preserve">
+    <value>súbory</value>
+  </data>
+  <data name="Claude_TraceCommands" xml:space="preserve">
+    <value>príkazy</value>
+  </data>
+  <data name="Claude_TraceTests" xml:space="preserve">
+    <value>testy</value>
+  </data>
+  <data name="Claude_TraceCommit" xml:space="preserve">
+    <value>commit</value>
+  </data>
+  <data name="Claude_TraceAgents" xml:space="preserve">
+    <value>podagenti</value>
+  </data>
+  <data name="Claude_TraceWeb" xml:space="preserve">
+    <value>web</value>
+  </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>Nastavenia</value>
   </data>
@@ -479,6 +500,9 @@
   </data>
   <data name="Settings_ClaudeRedact" xml:space="preserve">
     <value>Skryť citlivé údaje (API kľúče, heslá)</value>
+  </data>
+  <data name="Settings_ClaudeAnswers" xml:space="preserve">
+    <value>Importovať Claudovu záverečnú odpoveď pod každý prompt</value>
   </data>
   <data name="Settings_ClaudeInterval" xml:space="preserve">
     <value>Interval synchronizácie (minúty)</value>

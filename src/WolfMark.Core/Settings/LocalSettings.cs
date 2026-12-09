@@ -192,6 +192,9 @@ public sealed class ClaudeCodeSyncSettings
 
     public bool RedactSecrets { get; set; } = true;
 
+    /// <summary>Claude's final answer under each prompt of an imported note (M13-03).</summary>
+    public bool ImportAnswers { get; set; } = true;
+
     public int IntervalMinutes { get; set; } = 10;
 
     public bool WatchInRealTime { get; set; }

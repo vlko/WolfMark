@@ -119,6 +119,13 @@ internal static class R
     public const string Claude_FormatUnreadable = nameof(Claude_FormatUnreadable);
     public const string Claude_FormatNoPrompts = nameof(Claude_FormatNoPrompts);
     public const string Claude_FormatNoTurnEnd = nameof(Claude_FormatNoTurnEnd);
+    public const string Claude_FormatNoContent = nameof(Claude_FormatNoContent);
+    public const string Claude_TraceFiles = nameof(Claude_TraceFiles);
+    public const string Claude_TraceCommands = nameof(Claude_TraceCommands);
+    public const string Claude_TraceTests = nameof(Claude_TraceTests);
+    public const string Claude_TraceCommit = nameof(Claude_TraceCommit);
+    public const string Claude_TraceAgents = nameof(Claude_TraceAgents);
+    public const string Claude_TraceWeb = nameof(Claude_TraceWeb);
     public const string Settings_Title = nameof(Settings_Title);
     public const string Settings_Notes = nameof(Settings_Notes);
     public const string Settings_Browse = nameof(Settings_Browse);
@@ -159,6 +166,7 @@ internal static class R
     public const string Settings_ClaudePath = nameof(Settings_ClaudePath);
     public const string Settings_ClaudeExcluded = nameof(Settings_ClaudeExcluded);
     public const string Settings_ClaudeRedact = nameof(Settings_ClaudeRedact);
+    public const string Settings_ClaudeAnswers = nameof(Settings_ClaudeAnswers);
     public const string Settings_ClaudeInterval = nameof(Settings_ClaudeInterval);
     public const string Settings_ClaudeWatch = nameof(Settings_ClaudeWatch);
     public const string Settings_ClaudeSyncNow = nameof(Settings_ClaudeSyncNow);

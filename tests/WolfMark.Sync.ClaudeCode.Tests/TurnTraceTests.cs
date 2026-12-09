@@ -9,6 +9,9 @@ public sealed class TurnTraceTests
 
     private static List<ClaudePrompt> Parse(params string[] lines) => [.. TranscriptParser.Parse(lines)];
 
+    /// <summary>The time, duration and outcome alone (M13-01) – without the trace and the answer of M13-02/03.</summary>
+    private static TurnTrace? Bare(TurnTrace? turn) => turn is null ? null : turn with { Activity = null, Answer = null };
+
     [Fact]
     public void A_turn_with_tools_ends_with_its_last_record_and_takes_claude_codes_own_duration()
     {
@@ -22,7 +25,7 @@ public sealed class TurnTraceTests
             Samples.TurnDuration(Day("14:41:00"), 140_000),
             Samples.Bookkeeping(Day("15:30:00"))));
 
-        Assert.Equal(new TurnTrace(At("14:41:00"), TimeSpan.FromSeconds(140), TurnOutcome.Completed), prompt.Turn);
+        Assert.Equal(new TurnTrace(At("14:41:00"), TimeSpan.FromSeconds(140), TurnOutcome.Completed), Bare(prompt.Turn));
     }
 
     [Fact]
@@ -34,7 +37,7 @@ public sealed class TurnTraceTests
             Samples.ToolResult("r1", Day("14:10:00")),
             Samples.Assistant("a2", Day("14:41:00"), "end_turn")));
 
-        Assert.Equal(new TurnTrace(At("14:41:00"), TimeSpan.FromMinutes(38), TurnOutcome.Completed), prompt.Turn);
+        Assert.Equal(new TurnTrace(At("14:41:00"), TimeSpan.FromMinutes(38), TurnOutcome.Completed), Bare(prompt.Turn));
     }
 
     [Fact]
@@ -47,7 +50,7 @@ public sealed class TurnTraceTests
             Samples.Interruption("i1", Day("14:04:01")),
             Samples.User("u2", Day("14:05:00"), Samples.Text("Nie takto")));
 
-        Assert.Equal(new TurnTrace(At("14:04:01"), TimeSpan.FromSeconds(61), TurnOutcome.Interrupted), prompts[0].Turn);
+        Assert.Equal(new TurnTrace(At("14:04:01"), TimeSpan.FromSeconds(61), TurnOutcome.Interrupted), Bare(prompts[0].Turn));
         Assert.Null(prompts[1].Turn);
     }
 
@@ -93,7 +96,7 @@ public sealed class TurnTraceTests
             Samples.Assistant("a2", Day("14:10:30"), "end_turn")));
 
         Assert.Equal("Prehľadaj kód", prompt.Text);
-        Assert.Equal(new TurnTrace(At("14:10:30"), TimeSpan.FromSeconds(450), TurnOutcome.Completed), prompt.Turn);
+        Assert.Equal(new TurnTrace(At("14:10:30"), TimeSpan.FromSeconds(450), TurnOutcome.Completed), Bare(prompt.Turn));
     }
 
     [Fact]
@@ -109,7 +112,7 @@ public sealed class TurnTraceTests
             Samples.Assistant("a3", Day("14:21:00"), "end_turn"),
             Samples.TurnDuration(Day("14:21:00"), 5_000_000))); // longer than the turn itself: not believed
 
-        Assert.Equal(new TurnTrace(At("14:21:00"), TimeSpan.FromMinutes(18), TurnOutcome.Completed), prompt.Turn);
+        Assert.Equal(new TurnTrace(At("14:21:00"), TimeSpan.FromMinutes(18), TurnOutcome.Completed), Bare(prompt.Turn));
     }
 
     [Fact]

@@ -24,7 +24,14 @@ public enum TurnOutcome
 /// <paramref name="Worked"/> is Claude Code's own <c>turn_duration</c> where the transcript has one – it leaves out
 /// the time spent waiting for the human (a permission or a question) – and the plain span otherwise.
 /// </summary>
-public sealed record TurnTrace(DateTimeOffset End, TimeSpan Worked, TurnOutcome Outcome);
+public sealed record TurnTrace(DateTimeOffset End, TimeSpan Worked, TurnOutcome Outcome)
+{
+    /// <summary>What the tool calls of the turn tell (M13-02); null when it called none that leave a trace.</summary>
+    public TurnActivity? Activity { get; init; }
+
+    /// <summary>The text Claude ended a completed turn with (M13-03).</summary>
+    public string? Answer { get; init; }
+}
 
 /// <summary>
 /// The words the import writes into the notes. They are part of the note's text, so they come from the app's
@@ -43,6 +50,20 @@ public sealed record TurnLabels(string Interrupted, string Unfinished)
 
     public string NoTurnEnd { get; init; } = "no end of a turn found";
 
+    public string NoContent { get; init; } = "answers without readable content";
+
+    public string Files { get; init; } = "files";
+
+    public string Commands { get; init; } = "commands";
+
+    public string Tests { get; init; } = "tests";
+
+    public string Commit { get; init; } = "commit";
+
+    public string Agents { get; init; } = "subagents";
+
+    public string Web { get; init; } = "web";
+
     /// <summary>Everything that ends up in a note – the import compares it to know the notes need writing again.</summary>
-    internal string Stamp => string.Join('|', Interrupted, Unfinished, FormatWarning, UnreadableRecords, NoPrompts, NoTurnEnd);
+    internal string Stamp => string.Join('|', Interrupted, Unfinished, FormatWarning, UnreadableRecords, NoPrompts, NoTurnEnd, NoContent, Files, Commands, Tests, Commit, Agents, Web);
 }

@@ -18,6 +18,9 @@ public sealed class ClaudeCodeSyncOptions
 
     public bool RedactSecrets { get; init; } = true;
 
+    /// <summary>Claude's final answer under each finished turn (M13-03).</summary>
+    public bool ImportAnswers { get; init; } = true;
+
     /// <summary>The words written into the notes (interrupted, unfinished) – in the app's language.</summary>
     public TurnLabels Labels { get; init; } = TurnLabels.Default;
 }
@@ -36,8 +39,9 @@ public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpda
 public sealed partial class ClaudeCodeSync
 {
     /// <summary>Raised whenever the same transcript should give a different note than before (2: the turn's line, M13-01;
-    /// 3: prompts sent during the work, M13-09, and the warning of a transcript not understood, M13-07).</summary>
-    private const string RenderVersion = "3";
+    /// 3: prompts sent during the work, M13-09, and the warning of a transcript not understood, M13-07;
+    /// 4: the trace of the tool calls, M13-02, and the final answer, M13-03).</summary>
+    private const string RenderVersion = "4";
 
     private const string RenderStampKey = "claude_sync_render";
 
@@ -85,7 +89,7 @@ public sealed partial class ClaudeCodeSync
 
         await EnsureTablesAsync(ct).ConfigureAwait(false);
         var known = await _db.ReadAsync(LoadFileState, ct).ConfigureAwait(false);
-        var stamp = RenderVersion + "|" + _options.Labels.Stamp;
+        var stamp = RenderVersion + (_options.ImportAnswers ? "|answers|" : "|no answers|") + _options.Labels.Stamp;
         var rerender = await _db.ReadAsync(LoadRenderStamp, ct).ConfigureAwait(false) != stamp;
 
         int parsed = 0, created = 0, updated = 0, prompts = 0, notUnderstood = 0;
@@ -114,7 +118,7 @@ public sealed partial class ClaudeCodeSync
                 {
                     if (!IsExcluded(prompt.Cwd))
                     {
-                        sessionPrompts.Add(_options.RedactSecrets ? prompt with { Text = SecretRedactor.Redact(prompt.Text) } : prompt);
+                        sessionPrompts.Add(_options.RedactSecrets ? SecretRedactor.Redact(prompt) : prompt);
                     }
                 }
             }
@@ -143,7 +147,7 @@ public sealed partial class ClaudeCodeSync
             foreach (var group in groups)
             {
                 var items = group.ToList();
-                var content = SessionNoteRenderer.Render(group.Key.SessionId, items, tz, _options.Labels, problems, health.Version);
+                var content = SessionNoteRenderer.Render(group.Key.SessionId, items, tz, _options.Labels, problems, health.Version, _options.ImportAnswers);
                 // The note's modification time is its last prompt, not the time the sync ran.
                 var lastPromptUtc = items[^1].Prompt.Timestamp.UtcDateTime;
                 var result = await WriteSessionNoteAsync(group.Key.SessionId, group.Key.Day, items[0].Local, lastPromptUtc, content, createMissing: !unchanged, ct).ConfigureAwait(false);

@@ -375,6 +375,15 @@ public static class DemoDataSeeder
         }
     }
 
+    private static readonly string[] DemoFiles = ["Program.cs", "Settings.cs", "Importer.cs", "ImporterTests.cs", "README.md"];
+
+    /// <summary>A final answer long enough to be folded in the editor (ADR 0019).</summary>
+    private const string DemoAnswer =
+        "Done – the change is in and the tests pass.\n\n" +
+        "- the edge case from the prompt is covered by a new test\n" +
+        "- nothing else in the module needed to change\n\n" +
+        "Not verified: the behaviour on a real device.";
+
     private static async Task WriteSessionAsync(string projectsDir, string cwd, string[] prompts, DateTime startLocal, int number, Random random, CancellationToken ct)
     {
         // Claude Code folder name: the cwd with ':', '\' and '/' replaced by '-'.
@@ -397,15 +406,27 @@ public static class DemoDataSeeder
 
             WriteLine(buffer, "assistant", session, cwd, $"a{number}-{i}", time.AddSeconds(5), w =>
             {
+                // What the note's trace is counted from: a file edited and a command run (names only – no output).
                 w.WriteStartArray("content");
                 w.WriteStartObject();
                 w.WriteString("type", "tool_use");
                 w.WriteString("id", $"t{number}-{i}");
-                w.WriteString("name", "Read");
+                w.WriteString("name", "Edit");
                 w.WriteStartObject("input");
+                w.WriteString("file_path", cwd.Replace('\\', '/') + "/src/" + DemoFiles[(number + i) % DemoFiles.Length]);
+                w.WriteEndObject();
+                w.WriteEndObject();
+                w.WriteStartObject();
+                w.WriteString("type", "tool_use");
+                w.WriteString("id", $"b{number}-{i}");
+                w.WriteString("name", "Bash");
+                w.WriteStartObject("input");
+                w.WriteString("command", "dotnet test");
+                w.WriteString("description", "Run the tests");
                 w.WriteEndObject();
                 w.WriteEndObject();
                 w.WriteEndArray();
+                w.WriteString("stop_reason", "tool_use");
             });
             WriteLine(buffer, "user", session, cwd, $"r{number}-{i}", time.AddSeconds(6), w =>
             {
@@ -426,7 +447,7 @@ public static class DemoDataSeeder
                 w.WriteStartArray("content");
                 w.WriteStartObject();
                 w.WriteString("type", "text");
-                w.WriteString("text", "Done.");
+                w.WriteString("text", DemoAnswer);
                 w.WriteEndObject();
                 w.WriteEndArray();
                 w.WriteString("stop_reason", "end_turn");

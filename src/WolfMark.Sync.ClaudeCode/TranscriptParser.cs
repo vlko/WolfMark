@@ -142,8 +142,22 @@ public static partial class TranscriptParser
                     TryGetTimestamp(root, out var answerTime);
 
                     // tool_use: more work follows; no stop reason: a partial record of a streamed answer.
-                    var stop = GetString(root.GetProperty("message"), "stop_reason");
-                    record = new TranscriptRecord(TranscriptRecordKind.Assistant, answerTime) { EndsTurn = stop is not (null or "tool_use" or "pause_turn") };
+                    var answer = root.GetProperty("message");
+                    var stop = GetString(answer, "stop_reason");
+                    ReadAnswer(answer, out var tools, out var text, out var blocks);
+                    if (health is not null)
+                    {
+                        health.ContentBlocks += blocks;
+                        health.TextBlocks += text is null ? 0 : 1;
+                    }
+
+                    record = new TranscriptRecord(TranscriptRecordKind.Assistant, answerTime)
+                    {
+                        EndsTurn = stop is not (null or "tool_use" or "pause_turn"),
+                        MessageId = GetString(answer, "id"),
+                        Tools = tools,
+                        Text = text,
+                    };
                     return true;
 
                 case "system":
@@ -190,6 +204,68 @@ public static partial class TranscriptParser
             GetString(root, "gitBranch"),
             text);
         return true;
+    }
+
+    /// <summary>
+    /// The content of an assistant message: the tool calls that leave a trace (M13-02), its text (M13-03) and how many
+    /// blocks of a known kind it has at all.
+    /// </summary>
+    private static void ReadAnswer(JsonElement message, out List<ToolUse>? tools, out string? text, out int blocks)
+    {
+        tools = null;
+        text = null;
+        blocks = 0;
+        if (!message.TryGetProperty("content", out var content))
+        {
+            return;
+        }
+
+        if (content.ValueKind == JsonValueKind.String)
+        {
+            text = content.GetString();
+            blocks = 1;
+            return;
+        }
+
+        if (content.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        StringBuilder? sb = null;
+        foreach (var part in content.EnumerateArray())
+        {
+            switch (part.ValueKind == JsonValueKind.Object ? GetString(part, "type") : null)
+            {
+                case "text":
+                    blocks++;
+                    if (GetString(part, "text") is { Length: > 0 } t)
+                    {
+                        sb ??= new StringBuilder();
+                        if (sb.Length > 0)
+                        {
+                            sb.Append("\n\n");
+                        }
+
+                        sb.Append(t);
+                    }
+
+                    break;
+                case "tool_use":
+                    blocks++;
+                    if (ToolUses.Read(part) is { } tool)
+                    {
+                        (tools ??= []).Add(tool);
+                    }
+
+                    break;
+                case "thinking" or "redacted_thinking":
+                    blocks++;
+                    break;
+            }
+        }
+
+        text = sb?.ToString();
     }
 
     /// <summary>A <c>user</c> record that is not a prompt: a tool's result or the marker of an interruption.</summary>

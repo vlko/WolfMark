@@ -11,6 +11,9 @@ public enum TranscriptProblem
 
     /// <summary>Several turns followed one another and none of them has an end.</summary>
     NoTurnEnd,
+
+    /// <summary>Claude's messages hold no tool call and no text the parser knows, or finished turns end without any text.</summary>
+    NoContent,
 }
 
 /// <summary>
@@ -38,6 +41,15 @@ public sealed class TranscriptHealth
     /// <summary>Turns with work that another prompt followed without an end or an interruption.</summary>
     public int EndlessTurns { get; set; }
 
+    /// <summary>Blocks of a known kind (text, tool call, thinking) in the assistant records.</summary>
+    public int ContentBlocks { get; set; }
+
+    /// <summary>Assistant records with text.</summary>
+    public int TextBlocks { get; set; }
+
+    /// <summary>Finished turns that end with text – the answer.</summary>
+    public int AnsweredTurns { get; set; }
+
     /// <summary>The Claude Code version that wrote the last record, if records carry one.</summary>
     public string? Version { get; set; }
 
@@ -59,6 +71,11 @@ public sealed class TranscriptHealth
             if (EndedTurns == 0 && EndlessTurns >= 3)
             {
                 problems.Add(TranscriptProblem.NoTurnEnd);
+            }
+
+            if ((Answers >= 5 && ContentBlocks == 0) || (EndedTurns >= 3 && AnsweredTurns == 0))
+            {
+                problems.Add(TranscriptProblem.NoContent);
             }
 
             return problems;

@@ -360,6 +360,27 @@
   <data name="Claude_FormatNoTurnEnd" xml:space="preserve">
     <value>no end of a turn found</value>
   </data>
+  <data name="Claude_FormatNoContent" xml:space="preserve">
+    <value>answers without readable content</value>
+  </data>
+  <data name="Claude_TraceFiles" xml:space="preserve">
+    <value>files</value>
+  </data>
+  <data name="Claude_TraceCommands" xml:space="preserve">
+    <value>commands</value>
+  </data>
+  <data name="Claude_TraceTests" xml:space="preserve">
+    <value>tests</value>
+  </data>
+  <data name="Claude_TraceCommit" xml:space="preserve">
+    <value>commit</value>
+  </data>
+  <data name="Claude_TraceAgents" xml:space="preserve">
+    <value>subagents</value>
+  </data>
+  <data name="Claude_TraceWeb" xml:space="preserve">
+    <value>web</value>
+  </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>Settings</value>
   </data>
@@ -479,6 +500,9 @@
   </data>
   <data name="Settings_ClaudeRedact" xml:space="preserve">
     <value>Redact secrets (API keys, passwords)</value>
+  </data>
+  <data name="Settings_ClaudeAnswers" xml:space="preserve">
+    <value>Import Claude's final answer under each prompt</value>
   </data>
   <data name="Settings_ClaudeInterval" xml:space="preserve">
     <value>Sync interval (minutes)</value>

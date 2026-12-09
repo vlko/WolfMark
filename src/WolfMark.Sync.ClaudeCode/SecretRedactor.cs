@@ -20,6 +20,31 @@ public static partial class SecretRedactor
         return text;
     }
 
+    /// <summary>A prompt with everything of it that reaches the note: its text, Claude's answer and the trace of the tool calls (M7-06 for M13).</summary>
+    public static ClaudePrompt Redact(ClaudePrompt prompt)
+    {
+        var turn = prompt.Turn;
+        if (turn is not null)
+        {
+            var activity = turn.Activity;
+            turn = turn with
+            {
+                Answer = turn.Answer is null ? null : Redact(turn.Answer),
+                Activity = activity is null
+                    ? null
+                    : activity with
+                    {
+                        Files = [.. activity.Files.Select(Redact)],
+                        Commands = [.. activity.Commands.Select(Redact)],
+                        Commits = [.. activity.Commits.Select(Redact)],
+                        Agents = [.. activity.Agents.Select(Redact)],
+                    },
+            };
+        }
+
+        return prompt with { Text = Redact(prompt.Text), Turn = turn };
+    }
+
     [GeneratedRegex(@"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----")]
     private static partial Regex PrivateKeyRegex();
 

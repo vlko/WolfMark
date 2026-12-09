@@ -55,6 +55,8 @@ internal sealed class SettingsEdit
 
     public bool ClaudeRedactSecrets { get; set; }
 
+    public bool ClaudeImportAnswers { get; set; }
+
     public bool ClaudeWatchInRealTime { get; set; }
 
     /// <summary>Null or NaN keeps the current interval.</summary>
@@ -88,6 +90,7 @@ internal sealed class SettingsEdit
         ClaudeDirectory = s.ClaudeCode.ClaudeDirectory,
         ClaudeExcludedProjects = string.Join(Environment.NewLine, s.ClaudeCode.ExcludedProjects),
         ClaudeRedactSecrets = s.ClaudeCode.RedactSecrets,
+        ClaudeImportAnswers = s.ClaudeCode.ImportAnswers,
         ClaudeWatchInRealTime = s.ClaudeCode.WatchInRealTime,
         ClaudeIntervalMinutes = s.ClaudeCode.IntervalMinutes,
         ShareEnabled = s.Share.Enabled,
@@ -124,6 +127,7 @@ internal sealed class SettingsEdit
                       || s.Use24HourTime != Use24HourTime
                       || cc.Enabled != ClaudeEnabled
                       || cc.RedactSecrets != ClaudeRedactSecrets
+                      || cc.ImportAnswers != ClaudeImportAnswers
                       || cc.WatchInRealTime != ClaudeWatchInRealTime
                       || cc.IntervalMinutes != interval
                       || !string.Equals(cc.ClaudeDirectory, directory, StringComparison.Ordinal)
@@ -151,6 +155,7 @@ internal sealed class SettingsEdit
         cc.ClaudeDirectory = directory;
         cc.ExcludedProjects = excluded;
         cc.RedactSecrets = ClaudeRedactSecrets;
+        cc.ImportAnswers = ClaudeImportAnswers;
         cc.WatchInRealTime = ClaudeWatchInRealTime;
         cc.IntervalMinutes = interval;
         share.Enabled = ShareEnabled;

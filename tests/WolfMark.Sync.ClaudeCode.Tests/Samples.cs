@@ -12,6 +12,17 @@ internal static class Samples
     public static string Assistant(string uuid, string timestamp, string stopReason = "tool_use", bool sidechain = false, string session = Session) =>
         $$"""{"parentUuid":"p","isSidechain":{{(sidechain ? "true" : "false")}},"type":"assistant","message":{"role":"assistant","model":"claude","content":[{{(stopReason == "tool_use" ? """{"type":"tool_use","id":"t","name":"Bash","input":{"command":"dotnet test","description":"Run tests"}}""" : """{"type":"text","text":"Hotovo."}""")}}],"stop_reason":"{{stopReason}}"},"uuid":"{{uuid}}","timestamp":"{{timestamp}}","sessionId":"{{session}}","cwd":"/work/WolfMark"}""";
 
+    /// <summary>An assistant record with the given content blocks – a part of the message <paramref name="messageId"/>.</summary>
+    public static string AssistantBlocks(string uuid, string timestamp, string messageId, string stopReason, params string[] blocks) =>
+        $$"""{"parentUuid":"p","isSidechain":false,"type":"assistant","message":{"id":"{{messageId}}","role":"assistant","content":[{{string.Join(",", blocks)}}],"stop_reason":"{{stopReason}}"},"uuid":"{{uuid}}","timestamp":"{{timestamp}}","sessionId":"{{Session}}","cwd":"/work/WolfMark"}""";
+
+    public static string Tool(string id, string name, string input) => $$"""{"type":"tool_use","id":"{{id}}","name":"{{name}}","input":{{input}}}""";
+
+    public static string Bash(string id, string command, string? description = null) =>
+        Tool(id, "Bash", $$"""{"command":{{Text(command)}}{{(description is null ? string.Empty : ",\"description\":" + Text(description))}}}""");
+
+    public static string TextBlock(string text) => $$"""{"type":"text","text":{{Text(text)}}}""";
+
     public static string ToolResult(string uuid, string timestamp) =>
         User(uuid, timestamp, """[{"type":"tool_result","tool_use_id":"t","content":"ok"}]""");
 

@@ -695,11 +695,25 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   `smoke-linux.sh` 28/28; na 580 skutočných ťahoch tohto projektu 523 dokončených, 8 prerušených, 3 pokračujúce,
   1 otvorený, 45 bez práce (lokálne príkazy). Windows aplikácia má tú istú logiku (spoločný `AppHost`), spustená
   nebola.
-- ⬜ **M13-02 – 🟡 Stopa činnosti z nástrojov.** Počítané fakty z `tool_use`: upravené súbory (`Edit`/`Write`,
+- ✅ **M13-02 – 🟡 Stopa činnosti z nástrojov.** Počítané fakty z `tool_use`: upravené súbory (`Edit`/`Write`,
   mená), spustené príkazy podľa `Bash.description`, behy testov, commity so správou (`git commit`), podagenti,
-  web. Bez LLM. *Otvorené:* čo z toho a v akom tvare (riadok / krátky zoznam), koľko mien súborov vypísať.
-- ⬜ **M13-03 – 🟡 Claudova záverečná odpoveď.** Posledný text ťahu (`stop_reason: end_turn`) pod promptom,
-  skrátený alebo celý; voliteľné v Nastavenia → Claude Code (obe aplikácie). *Otvorené:* dĺžka a skracovanie.
+  web. Bez LLM.
+  *Stav (2026-12-09):* krátky zoznam v citáte pod riadkom času (rozhodnutie autora 2026-12-09):
+  `> - súbory (2): …`, `> - príkazy (12): … +8`, `> - testy: 2×`, `> - commit: <prvý riadok správy>`,
+  `> - podagenti (1): …`, `> - web: 2×`. Mien súborov najviac 6, príkazov 4, commitov 3, podagentov 3; zvyšok ako
+  počet. Príkaz bez `description` = prvý riadok príkazu (najviac 80 znakov). Commit sa číta z `-m "…"` aj z
+  here-dokumentu; testy podľa bežných spúšťačov (`dotnet test`, `gradlew … test`, `pytest`, `npm test`, `cargo test`…).
+  Volanie zapísané dvakrát (rovnaké `id`) sa počíta raz. Čítanie a hľadanie stopu nenechávajú. Otvorený ťah stopu
+  nemá (poznámka by sa prepisovala pri každom volaní). Filter citlivých údajov platí aj tu; výstupy nástrojov sa
+  nečítajú. Úpravy súborov cez shell (`python`, `sed`) sa medzi súbory nedostanú – sú len medzi príkazmi.
+- ✅ **M13-03 – 🟡 Claudova záverečná odpoveď.** Posledný text ťahu (`stop_reason: end_turn`) pod promptom;
+  voliteľné v Nastavenia → Claude Code (obe aplikácie).
+  *Stav (2026-12-09):* celá odpoveď (rozhodnutie autora) ako vlastný citát pod stopou – editor ju zloží na prvé tri
+  riadky (M13-08). Odpoveď = text poslednej správy dokončeného ťahu; reči pred volaním nástroja k nej nepatria,
+  prerušený a nedokončený ťah odpoveď nemá. Prepínač „Importovať Claudovu záverečnú odpoveď“ (predvolene zapnutý);
+  zmena poznámky raz prepíše. Na 57 skutočných transkriptoch má odpoveď všetkých 998 dokončených ťahov, priemer
+  15 riadkov, najviac 81. Demo dáta majú úpravu súboru, príkaz a dlhšiu odpoveď. Overené: testy (810 prešlo), build
+  riešenia, `smoke-linux.sh` 28/28, obrázok poznámky v editore macOS/Linux; nastavenia Windows aplikácie nespustené.
 - ⬜ **M13-04 – ⚪ Hotové súhrny z Claude Code.** Názov sedenia (`custom-title`, inak `ai-title`) do titulku
   poznámky; `away_summary` a zhrnutie po `/compact` tam, kde v transkripte sú. Nie sú v každom sedení.
 - ⬜ **M13-05 – ⚪ LLM zhrnutie sedenia alebo dňa.** Vlastné zhrnutie modelom nad stopou z M13-01 až 03;
@@ -717,8 +731,9 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   Čo sa prečítať dalo, importuje sa ďalej. Testy: premenované `stop_reason`, `timestamp`, `type: user`; krátke
   a nedokončené sedenia bez poplachu; 57 skutočných transkriptov (verzie 2.1.300 – 2.1.339) bez hlásenia.
   *Otvorené:* keď sa nenájde žiadny prompt, poznámka nevznikne a hlásenie je len v logu – chýba oznam v aplikácii
-  (obe; vzor: upozornenie na `cleanupPeriodDays`). Kontrola nepozná zmeny, ktoré pribudnú v M13-02/03 (nástroje,
-  text odpovede) – doplniť s nimi.
+  (obe; vzor: upozornenie na `cleanupPeriodDays`). S M13-02/03 pribudol štvrtý príznak: odpovede bez čitateľného
+  obsahu (≥ 5 odpovedí bez jediného známeho bloku, alebo ≥ 3 dokončené ťahy bez textu odpovede). Premenovanie
+  nástroja (`Edit`, `Bash`) alebo jeho polí kontrola nepozná – stopa by len schudla.
 - 🟨 **M13-08 – 🟡 Skladací blok v editore.** Markdown prvok, ktorý ukáže prvé tri riadky textu a zvyšok až po
   rozkliknutí – pre záverečnú odpoveď (M13-03) a stopu (M13-02). (Podnet autora 2026-12-09; syntax: dlhý citát `>`
   skladaný len zobrazením, ADR 0019.)

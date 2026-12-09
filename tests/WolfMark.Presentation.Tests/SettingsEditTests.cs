@@ -90,6 +90,7 @@ public sealed class SettingsEditTests
         ["24-hour time"] = e => e.Use24HourTime = !e.Use24HourTime,
         ["sync on/off"] = e => e.ClaudeEnabled = !e.ClaudeEnabled,
         ["redaction"] = e => e.ClaudeRedactSecrets = !e.ClaudeRedactSecrets,
+        ["answers"] = e => e.ClaudeImportAnswers = !e.ClaudeImportAnswers,
         ["watching"] = e => e.ClaudeWatchInRealTime = !e.ClaudeWatchInRealTime,
         ["interval"] = e => e.ClaudeIntervalMinutes = 30,
         ["folder"] = e => e.ClaudeDirectory = "/other/.claude",

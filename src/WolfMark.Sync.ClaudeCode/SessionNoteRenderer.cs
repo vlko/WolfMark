@@ -13,8 +13,9 @@ public static class SessionNoteRenderer
     private static string OneLine(string value) => value.ReplaceLineEndings(" ").Trim();
 
     /// <param name="problems">What the parser did not find in the transcript (M13-07) – written under the header, so the reader knows the note may be incomplete.</param>
+    /// <param name="answers">Claude's final answer under each finished turn (M13-03).</param>
     /// <param name="zone">The zone the prompts' local times are in – the end of a turn is shown in it too.</param>
-    public static string Render(string sessionId, IReadOnlyList<(DateTime LocalTime, ClaudePrompt Prompt)> prompts, TimeZoneInfo? zone = null, TurnLabels? labels = null, IReadOnlyList<TranscriptProblem>? problems = null, string? version = null)
+    public static string Render(string sessionId, IReadOnlyList<(DateTime LocalTime, ClaudePrompt Prompt)> prompts, TimeZoneInfo? zone = null, TurnLabels? labels = null, IReadOnlyList<TranscriptProblem>? problems = null, string? version = null, bool answers = true)
     {
         zone ??= TimeZoneInfo.Utc;
         labels ??= TurnLabels.Default;
@@ -64,10 +65,108 @@ public static class SessionNoteRenderer
             {
                 sb.Append('\n');
                 sb.Append("> ").Append(TurnLine(time, turn, zone, labels)).Append('\n');
+                if (turn.Outcome != TurnOutcome.Open)
+                {
+                    // Not while the turn is open: the note would be rewritten with every tool call.
+                    AppendActivity(sb, turn.Activity, labels);
+                    if (answers)
+                    {
+                        AppendAnswer(sb, turn.Answer);
+                    }
+                }
             }
         }
 
         return sb.ToString();
+    }
+
+    private const int MaxFiles = 6;
+    private const int MaxCommands = 4;
+    private const int MaxCommits = 3;
+    private const int MaxAgents = 3;
+
+    /// <summary>
+    /// The trace of the tool calls as a short list in the quote of the turn's line (M13-02): a line for what there
+    /// was, names up to a few and the count of the rest.
+    /// </summary>
+    private static void AppendActivity(StringBuilder sb, TurnActivity? activity, TurnLabels labels)
+    {
+        if (activity is null)
+        {
+            return;
+        }
+
+        if (activity.Files.Count > 0)
+        {
+            Item(sb, labels.Files, activity.Files.Count, activity.Files.Select(f => "`" + f + "`"), MaxFiles, ", ");
+        }
+
+        if (activity.CommandCount > 0)
+        {
+            Item(sb, labels.Commands, activity.CommandCount, activity.Commands.Select(Plain), MaxCommands, " · ");
+        }
+
+        if (activity.TestRuns > 0)
+        {
+            sb.Append("> - ").Append(OneLine(labels.Tests)).Append(": ").Append(activity.TestRuns.ToString(CultureInfo.InvariantCulture)).Append("×\n");
+        }
+
+        foreach (var commit in activity.Commits.Take(MaxCommits))
+        {
+            sb.Append("> - ").Append(OneLine(labels.Commit)).Append(": ").Append(Plain(commit)).Append('\n');
+        }
+
+        if (activity.Commits.Count > MaxCommits)
+        {
+            sb.Append("> - ").Append(OneLine(labels.Commit)).Append(": +").Append((activity.Commits.Count - MaxCommits).ToString(CultureInfo.InvariantCulture)).Append('\n');
+        }
+
+        if (activity.Agents.Count > 0)
+        {
+            Item(sb, labels.Agents, activity.Agents.Count, activity.Agents.Select(Plain), MaxAgents, " · ");
+        }
+
+        if (activity.Web > 0)
+        {
+            sb.Append("> - ").Append(OneLine(labels.Web)).Append(": ").Append(activity.Web.ToString(CultureInfo.InvariantCulture)).Append("×\n");
+        }
+    }
+
+    private static void Item(StringBuilder sb, string label, int count, IEnumerable<string> names, int max, string separator)
+    {
+        var shown = names.Take(max).ToList();
+        sb.Append("> - ").Append(OneLine(label)).Append(" (").Append(count.ToString(CultureInfo.InvariantCulture)).Append("): ").AppendJoin(separator, shown);
+        if (count > shown.Count)
+        {
+            sb.Append(separator == ", " ? ", " : " ").Append('+').Append((count - shown.Count).ToString(CultureInfo.InvariantCulture));
+        }
+
+        sb.Append('\n');
+    }
+
+    /// <summary>
+    /// A description or a commit message inside a list item: one line, and no pipe – a quote line with pipes could be
+    /// taken for a table row.
+    /// </summary>
+    private static string Plain(string text) => OneLine(text).Replace('|', '/');
+
+    /// <summary>
+    /// Claude's final answer as a quote of its own under the turn's quote (M13-03) – whole; the editor folds a long
+    /// quote to its first lines (ADR 0019).
+    /// </summary>
+    private static void AppendAnswer(StringBuilder sb, string? answer)
+    {
+        if (string.IsNullOrWhiteSpace(answer))
+        {
+            return;
+        }
+
+        sb.Append('\n');
+        foreach (var line in answer.ReplaceLineEndings("\n").Trim().Split('\n'))
+        {
+            var text = line.TrimEnd();
+            sb.Append(text.Length == 0 ? ">" : "> ").Append(text).Append('\n');
+        }
     }
 
     internal static string FormatWarning(TurnLabels labels, IReadOnlyList<TranscriptProblem> problems, string? version)
@@ -76,6 +175,7 @@ public static class SessionNoteRenderer
         {
             TranscriptProblem.UnreadableRecords => labels.UnreadableRecords,
             TranscriptProblem.NoPrompts => labels.NoPrompts,
+            TranscriptProblem.NoContent => labels.NoContent,
             _ => labels.NoTurnEnd,
         }));
 
