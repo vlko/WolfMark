@@ -255,19 +255,25 @@ class MarkdownVectorsTest {
         val quote = (1..7).joinToString("\n") { "> riadok $it" }
         val text = "# Nadpis\n\n$quote\n\nkoniec\n\n$quote"
         val more = { hidden: Int -> "ďalších $hidden" }
-        val folded = "> riadok 1\n> riadok 2\n> riadok 3\n>\n> [ďalších 4]"
+        val folded = "> riadok 1\n> riadok 2\n> riadok 3\n\n[ďalších 4]"
 
+        // The link is a paragraph under the quote – no empty quote line before it (the renderer draws those wide).
         assertEquals(
             "# Nadpis\n\n$folded(wolfmark-fold:2)\n\nkoniec\n\n$folded(wolfmark-fold:12)",
             QuoteFolds.collapse(text, emptySet(), "menej", more),
         )
         // An opened fold is whole, with a link after it that folds it again.
         assertEquals(
-            "# Nadpis\n\n$quote\n>\n> [menej](wolfmark-fold:2)\n\nkoniec\n\n$folded(wolfmark-fold:12)",
+            "# Nadpis\n\n$quote\n\n[menej](wolfmark-fold:2)\n\nkoniec\n\n$folded(wolfmark-fold:12)",
             QuoteFolds.collapse(text, setOf(2), "menej", more),
         )
         assertEquals("text\n> a\n> b\n", QuoteFolds.collapse("text\n> a\n> b\n", emptySet(), "menej", more))
-        assertEquals("> riadok 1\n> riadok 2\n> riadok 3\n>\n> [x](wolfmark-fold:0)\n", QuoteFolds.collapse("$quote\n", emptySet(), "menej") { "[x]" })
+        assertEquals("> riadok 1\n> riadok 2\n> riadok 3\n\n[x](wolfmark-fold:0)\n", QuoteFolds.collapse("$quote\n", emptySet(), "menej") { "[x]" })
+        // Empty quote lines at the end of the shown part are left out; text right after the quote stays a paragraph of its own.
+        assertEquals(
+            "> odsek\n\n[ďalších 4](wolfmark-fold:0)\n\nhneď za citátom",
+            QuoteFolds.collapse("> odsek\n>\n>\n> a\n> b\n> c\n> d\nhneď za citátom", emptySet(), "menej", more),
+        )
 
         assertEquals(12, QuoteFolds.linkTarget("wolfmark-fold:12"))
         assertNull(QuoteFolds.linkTarget("https://example.com"))

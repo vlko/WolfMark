@@ -34,8 +34,11 @@ Počítajú sa riadky zdroja, nie zalomené riadky na obrazovke – pravidlo je 
   nepadne.
 - **macOS/Linux** (`QuoteFoldGenerator`): skryté riadky sú jeden prvok AvaloniaEdit, ostatné zbalené cez
   `CollapseLines` – ako mriežka tabuľky.
-- **Android**: renderer dostane text, v ktorom je zo zloženého citátu len začiatok a odkaz `wolfmark-fold:<riadok>`;
-  ťuknutie naň citát otvorí (`QuoteFolds.collapse`, vlastný `UriHandler`).
+- **Android**: renderer dostane text, v ktorom je zo zloženého citátu len začiatok a pod ním odkaz
+  `wolfmark-fold:<riadok>` ako vlastný odsek (nie riadok citátu – ten by potreboval prázdny riadok `>`, ktorý
+  knižnica kreslí s veľkou medzerou); ťuknutie citát otvorí alebo zloží (`QuoteFolds.collapse`, vlastný
+  `UriHandler`). Renderer zmenený text rozloží odznova a stránka na chvíľu spadne na začiatok – po rozložení sa
+  vráti na miesto.
 - V RAW režime sa neskladá nič.
 
 ## Dôsledky

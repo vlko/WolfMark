@@ -93,9 +93,11 @@ object QuoteFolds {
 
     /**
      * The note as it is handed to the renderer: of every fold that is not [open] only the shown lines, and after
-     * them one more quote line with a link ([LINK_SCHEME]) that opens it; an opened fold is whole, with a link after
-     * it that folds it again. [more] is the opening link's text for a number of hidden lines, [less] the closing
-     * link's. A text without folds comes back as it is.
+     * them a link ([LINK_SCHEME]) that opens it; an opened fold is whole, with a link after it that folds it again.
+     * The link is a paragraph of its own right under the quote, not a line of it: inside, it would need an empty
+     * quote line before it, and the renderer draws those as a wide gap (for the same reason empty quote lines at
+     * the end of the shown part are left out). [more] is the opening link's text for a number of hidden lines,
+     * [less] the closing link's. A text without folds comes back as it is.
      */
     fun collapse(markdown: String, open: Set<Int>, less: String, more: (Int) -> String): String {
         val lines = markdown.split('\n')
@@ -106,10 +108,13 @@ object QuoteFolds {
         var next = 0
         for (fold in folds) {
             val opened = fold.firstLine in open
-            for (i in next until (if (opened) fold.lastLine + 1 else fold.firstHidden)) out.append(lines[i]).append('\n')
-            // An empty quote line first: the link is a paragraph of its own, not the end of the line before it.
-            out.append(">\n> [").append(plain(if (opened) less else more(fold.hiddenCount))).append("](").append(LINK_SCHEME).append(fold.firstLine).append(")\n")
+            var end = if (opened) fold.lastLine + 1 else fold.firstHidden
+            while (end - 1 > fold.firstLine && lines[end - 1].trim().trimStart('>', ' ').isEmpty()) end-- // empty quote lines at the end
+            for (i in next until end) out.append(lines[i]).append('\n')
+            out.append("\n[").append(plain(if (opened) less else more(fold.hiddenCount))).append("](").append(LINK_SCHEME).append(fold.firstLine).append(")\n")
             next = fold.lastLine + 1
+            // A paragraph of its own: text right after the quote must not run on in the link's line.
+            if (next < lines.size && lines[next].isNotBlank()) out.append('\n')
         }
         for (i in next until lines.size) {
             out.append(lines[i])

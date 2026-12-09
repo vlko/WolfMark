@@ -670,6 +670,12 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   nie veľkosť v texte. Tým je uzavretý bod „tabuľky bez rámika“ z M12-09. *Stav:* testy šírok a delenia riadka
   v jadre, snímky (tri tabuľky svetlá/tmavá, náhľad obrázka zo súboru, celá obrazovka), test ťuknutia na obrázok.
   Autor potvrdil na telefóne (2026-12-08).
+- ✅ **M12-20 – Najnovšie poznámky sa sťahujú prvé.** Synchronizácia brala poznámky v poradí, v akom ich vracia
+  OneDrive (od najstarších), takže dnešná prišla až na konci. (Podnet autora 2026-12-09.)
+  *Stav (2026-12-09):* `NoteMirror` najprv prejde celý zoznam zmien (len výpis; zmazania, presuny a priečinky zapíše
+  hneď), potom sťahuje od najnovšej poznámky podľa dňa a času v ceste, po skupinách vedľa seba; farby tagov ako prvé.
+  Odkaz zoznamu zmien sa uloží až po všetkom – prerušený beh zopakuje len výpis, stiahnuté sa nesťahuje znova. Test
+  poradia nad falošným OneDrive.
 
 ## M13 – Claude Code: čo sa dialo po prompte 🟡
 

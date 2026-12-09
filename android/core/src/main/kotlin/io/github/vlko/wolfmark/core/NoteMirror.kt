@@ -109,8 +109,8 @@ class NoteMirror(private val root: File) {
     }
 
     /**
-     * Brings the copy up to date with [vaultPath] in OneDrive. Notes are downloaded a few at a time, and [notes]
-     * can be read meanwhile – it shows what has arrived so far.
+     * Brings the copy up to date with [vaultPath] in OneDrive. Notes are downloaded a few at a time, the newest
+     * first, and [notes] can be read meanwhile – it shows what has arrived so far.
      * @param progress called with the number of notes added, changed or removed so far
      * @return how many notes were added, changed or removed
      */
@@ -134,26 +134,53 @@ class NoteMirror(private val root: File) {
         }
     }
 
+    /**
+     * One run over the change feed, in two steps. First the whole feed is read – that is only listing, a few
+     * requests – and what needs no download (deletions, moves, folders) is written down at once. Then the notes are
+     * fetched **newest first** (by the note's day and time), a few side by side, and written down group by group:
+     * the notes of today are there after the first seconds, not after everything older. The feed's link is kept
+     * only when all of it arrived; an interrupted run repeats the listing, and what is already here is not fetched
+     * again ([downloadPath]).
+     */
     private fun run(graph: GraphClient, folder: String, progress: (Int) -> Unit): Int {
         var changed = 0
         var link = synchronized(this) { deltaLink }
+        val waiting = LinkedHashMap<String, DriveItem>() // by id: the feed may report an item more than once, the last word counts
+        var newLink: String?
+        while (true) {
+            val page = graph.delta(folder, link)
+            synchronized(this) {
+                for (item in page.items) {
+                    if (downloadPath(folder, item) != null) {
+                        waiting[item.id] = item
+                    } else {
+                        waiting.remove(item.id)
+                        if (apply(folder, item) { null }) changed++
+                    }
+                }
+                save()
+            }
+            progress(changed)
+            newLink = page.deltaLink
+            link = page.nextLink ?: break
+        }
+
+        val order = synchronized(this) { waiting.values.sortedWith(compareByDescending { sortKey(folder, it) }) }
         val pool = Executors.newFixedThreadPool(DOWNLOADS)
         try {
-            while (true) {
-                val page = graph.delta(folder, link)
-                // What has to be fetched is decided first, fetched side by side, and only then written down –
-                // so the list stays readable while the network is busy.
-                val wanted = synchronized(this) { page.items.mapNotNull { item -> downloadPath(folder, item)?.let { item.id to it } } }
+            for (group in order.chunked(DOWNLOADS * 2)) {
+                // Fetched side by side and only then written down – so the list stays readable while the network is busy.
                 val fetched = HashMap<String, ByteArray?>()
                 val failure = AtomicReference<Exception?>()
                 val arrived = AtomicInteger()
                 val before = changed
-                wanted.map { (id, relative) ->
+                group.map { item ->
                     pool.submit {
                         if (failure.get() != null) return@submit
                         try {
+                            val relative = synchronized(this) { downloadPath(folder, item) } ?: return@submit
                             val bytes = graph.download("$folder/$relative")
-                            synchronized(fetched) { fetched[id] = bytes }
+                            synchronized(fetched) { fetched[item.id] = bytes }
                             progress(before + arrived.incrementAndGet())
                         } catch (e: Exception) {
                             failure.compareAndSet(null, e)
@@ -162,7 +189,7 @@ class NoteMirror(private val root: File) {
                 }.forEach { it.get() }
 
                 synchronized(this) {
-                    for (item in page.items) {
+                    for (item in group) {
                         // After a failure the notes that did arrive are still kept; the rest come next time.
                         if (failure.get() != null && item.id !in fetched && downloadPath(folder, item) != null) continue
                         if (apply(folder, item) { fetched[item.id] }) changed++
@@ -171,19 +198,34 @@ class NoteMirror(private val root: File) {
                 }
                 failure.get()?.let { throw it }
                 progress(changed)
-
-                link = page.nextLink ?: run {
-                    synchronized(this) {
-                        // Without a new delta link the old one stays: the next run repeats this stretch, which is harmless.
-                        page.deltaLink?.let { deltaLink = it }
-                        save()
-                    }
-                    return changed
-                }
             }
         } finally {
             pool.shutdownNow()
         }
+
+        synchronized(this) {
+            // Without a new delta link the old one stays: the next run repeats this stretch, which is harmless.
+            newLink?.let { deltaLink = it }
+            save()
+        }
+        return changed
+    }
+
+    /**
+     * What is fetched first: the tag colours (one small file the whole list is drawn with), then the notes from the
+     * newest – by the day and time in a note's path, as the list is ordered, or by its last change for a note
+     * outside the day folders.
+     */
+    private fun sortKey(folder: String, item: DriveItem): Long {
+        val relative = relativePath(folder, item) ?: return 0
+        if (relative.equals(TAGS, ignoreCase = true)) return Long.MAX_VALUE
+        val path = NotePath.parse(relative)
+        val date = path?.date
+        if (date != null) {
+            val name = path.name
+            return date.toEpochDay() * 86_400 + (name?.let { it.hour * 3600L + it.minute * 60 + it.second } ?: 0)
+        }
+        return item.modified?.let { runCatching { Instant.parse(it).epochSecond }.getOrNull() } ?: 0
     }
 
     /** Where the item sits under the notes folder; null for the folder itself and for what is outside it. */

@@ -186,6 +186,39 @@ class NoteMirrorTest {
     }
 
     @Test
+    fun theNewestNotesAreFetchedFirstWhateverTheOrderOfTheFeed() {
+        // The feed lists the oldest first, a page at a time; today's notes are on its last page.
+        repeat(30) { drive.put("WolfMark/2026/09/%02d/0900.md".format(it + 1), "note $it") }
+        drive.put("WolfMark/2026/09/30/work_1730.md", "the latest")
+        drive.put("WolfMark/2026/09/30/0715.md", "the same day, earlier")
+        drive.put("WolfMark/.wolfmark/tags.json", """{"version":1,"tags":[]}""")
+        drive.pageSize = 10
+        val mirror = NoteMirror(temp.root)
+        val firstSeen = ArrayList<String>()
+
+        mirror.sync(drive.client(), "WolfMark") {
+            synchronized(firstSeen) { if (firstSeen.isEmpty()) firstSeen += mirror.notes().map { n -> n.path.relativePath } }
+        }
+
+        val all = drive.requests.filter { it.startsWith("GET /raw/") }.map { it.substringAfter("WolfMark/") }
+        assertEquals(".wolfmark/tags.json", all.first()) // asked for before the feed, once per copy
+        val fetched = all.drop(1)
+        assertEquals(33, fetched.size)
+        // The first group (side by side, so in any order among themselves): the colours and the newest notes.
+        assertEquals(
+            setOf(".wolfmark/tags.json", "2026/09/30/work_1730.md", "2026/09/30/0900.md", "2026/09/30/0715.md", "2026/09/29/0900.md", "2026/09/28/0900.md", "2026/09/27/0900.md", "2026/09/26/0900.md"),
+            fetched.take(8).toSet(),
+        )
+        assertEquals(setOf("2026/09/01/0900.md"), fetched.takeLast(1).toSet())
+        assertEquals(32, mirror.notes().size)
+
+        // Nothing is listed or fetched twice afterwards: the feed's link was kept.
+        drive.requests.clear()
+        assertEquals(0, mirror.sync(drive.client(), "WolfMark"))
+        assertEquals(0, drive.requests.count { it.startsWith("GET /raw/") })
+    }
+
+    @Test
     fun tagColoursChosenOnTheDesktopAndTaskCountsComeWithTheNotes() {
         drive.put("WolfMark/.wolfmark/tags.json", """{"version":1,"tags":[{"name":"work","color":"#2F6FEB"}]}""")
         drive.put("WolfMark/2026/11/17/work_0900.md", "# Plan\n- [ ] one\n- [x] two\n- [ ] three\n")

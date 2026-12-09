@@ -1,9 +1,12 @@
 package io.github.vlko.wolfmark
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import io.github.vlko.wolfmark.core.MirrorNote
 import io.github.vlko.wolfmark.core.NotePath
@@ -35,7 +38,7 @@ class QuoteFoldTest {
         compose.onNodeWithText("After the quote.").assertExists()
 
         // The link is a paragraph of its own: a tap at its start.
-        compose.onNodeWithText("Show all (+11)", substring = true).performTouchInput { click(Offset(24f, centerY)) }
+        compose.onNodeWithText("Show all (+11)").performTouchInput { click(Offset(24f, centerY)) }
         compose.waitForIdle()
 
         compose.onNodeWithText("line 7 of the answer", substring = true).assertExists()
@@ -46,5 +49,33 @@ class QuoteFoldTest {
         compose.waitForIdle()
         compose.onNodeWithText("line 7 of the answer", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Show all (+11)", substring = true).assertExists()
+    }
+
+    /** The page keeps its place when a quote far down a long note is opened and folded again. */
+    @Test
+    fun openingAndFoldingAQuoteFarDownTheNoteKeepsThePlace() {
+        val note = MirrorNote(NotePath.parse("2026/11/05/ClaudeCode_1631.md")!!, "Note", "", 0)
+        val before = (1..60).joinToString("\n\n") { "Paragraph $it before the quote." }
+        val quote = (1..30).joinToString("\n") { "> line $it of the answer\n>" }
+        val state = UiState(screen = Screen.NOTES, theme = "light", notes = listOf(note), open = OpenNote(note, "$before\n\n$quote\n\nAfter the quote.\n"), fullNote = true)
+        compose.setContent { WolfMarkScreen(state, object : Actions {}) }
+
+        compose.onNodeWithText("Show all (+57)").performScrollTo()
+        compose.onNodeWithText("Show all (+57)").performTouchInput { click(Offset(24f, centerY)) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2_000)
+
+        // Still at the quote – not back at the first paragraph of the note.
+        compose.onNodeWithText("Paragraph 1 before the quote.").assertIsNotDisplayed()
+        compose.onNodeWithText("line 2 of the answer", substring = true).assertIsDisplayed() // was just above the link, and still is
+        compose.onNodeWithText("line 30 of the answer", substring = true).assertExists()
+
+        compose.onNodeWithText("Show less").performScrollTo()
+        compose.onNodeWithText("Show less").performTouchInput { click(Offset(24f, centerY)) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2_000)
+
+        compose.onNodeWithText("Paragraph 1 before the quote.").assertIsNotDisplayed()
+        compose.onNodeWithText("Show all (+57)").assertIsDisplayed()
     }
 }

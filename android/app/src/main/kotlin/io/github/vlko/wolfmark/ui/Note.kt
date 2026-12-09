@@ -36,9 +36,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,7 +92,8 @@ import io.github.vlko.wolfmark.ui.theme.Icons
 import io.github.vlko.wolfmark.ui.theme.LeadTime
 import io.github.vlko.wolfmark.ui.theme.LocalPalette
 import io.github.vlko.wolfmark.ui.theme.Palette
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 /**
@@ -331,7 +332,6 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
             "" -> Text(stringResource(R.string.note_missing), Modifier.padding(top = 12.dp), color = p.inkTertiary, fontSize = 14.sp)
             else -> key(open.note.path.relativePath) {
                 val scroll = rememberScrollState()
-                val scope = rememberCoroutineScope()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 6.dp, bottom = 24.dp, end = 8.dp)) {
                     val base = 15f * scale
                     val text = TextStyle(fontSize = base.sp, lineHeight = (base * 1.45f).sp, color = p.text)
@@ -341,6 +341,7 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                     // link in place of the rest; tapping the link opens that quote, the link after an opened one folds it again.
                     var openFolds by remember { mutableStateOf(emptySet<Int>()) }
                     val openedAt = remember { HashMap<Int, Int>() } // scroll position at which each fold was opened
+                    var restore by remember { mutableStateOf<Int?>(null) } // where the page is to stand once the new text is laid out
                     val more = stringResource(R.string.fold_more)
                     val less = stringResource(R.string.fold_less)
                     val shown = remember(markdown, openFolds, more, less) { QuoteFolds.collapse(markdown, openFolds, less) { hidden -> more.format(hidden) } }
@@ -352,18 +353,35 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                                 when (fold) {
                                     null -> links.openUri(uri)
                                     in openFolds -> {
-                                        openFolds = openFolds - fold
                                         // Back to where the note stood when the quote was opened: its link is
                                         // where it was tapped then, instead of the text far below a long quote.
-                                        openedAt.remove(fold)?.let { at -> scope.launch { scroll.scrollTo(at) } }
+                                        restore = openedAt.remove(fold) ?: scroll.value
+                                        openFolds = openFolds - fold
                                     }
                                     else -> {
                                         openedAt[fold] = scroll.value
+                                        restore = scroll.value
                                         openFolds = openFolds + fold
                                     }
                                 }
                             }
                         }
+                    }
+                    // The renderer lays a changed text out from nothing: for a moment the page is empty and the scroll
+                    // falls to its top. Put back as soon as the page is long enough again.
+                    LaunchedEffect(shown) {
+                        val target = restore ?: return@LaunchedEffect
+                        var emptied = false
+                        withTimeoutOrNull(1_000) {
+                            // Until the page has been short and is long enough again (then once more, and done);
+                            // when it never gets short there is nothing to undo, and the second is all it costs.
+                            snapshotFlow { scroll.value to scroll.maxValue }.first { (at, max) ->
+                                if (max < target) emptied = true
+                                if (max >= target && at != target) scroll.scrollTo(target)
+                                emptied && max >= target
+                            }
+                        }
+                        restore = null
                     }
                     // A note of ordinary size is laid out at once (no empty flash when switching notes); a very
                     // long one is parsed in the background.
