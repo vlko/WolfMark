@@ -83,11 +83,13 @@ public sealed partial class MarkdownEditor
 
     /// <summary>
     /// Folds the quote again. A caret left in the lines that go moves to the end of the last shown one (it would
-    /// open the fold at once); a fold whose start is above the view is brought into it – the text under the
-    /// pointer would otherwise be something else all of a sudden.
+    /// open the fold at once). The view moves so that the row that opens the fold again comes under the pointer,
+    /// where the closing row just was (<paramref name="pointerY"/>, canvas coordinates): after a long quote the text
+    /// would otherwise jump to something far below it.
     /// </summary>
-    private void CloseFold(QuoteFold fold)
+    private void CloseFold(QuoteFold fold, double pointerY)
     {
+        var inView = pointerY - _scroll.VerticalOffset;
         _openFolds.Remove(fold.FirstLine);
         _topsDirty = true;
         if (HidingFold(_doc.GetLineAtOffset(_caret)) is not null || HidingFold(_doc.GetLineAtOffset(_anchor)) is not null)
@@ -100,12 +102,17 @@ public sealed partial class MarkdownEditor
         }
 
         UpdateCanvasSize();
-        var top = LineTop(fold.FirstLine);
-        if (top < _scroll.VerticalOffset)
+        var first = fold.FirstHidden;
+        double Offset() => Math.Max(0, LineTop(first) + ((_emptyLineHeight + FoldRowGap) / 2) - inView);
+        _scroll.ChangeView(null, Offset(), null, disableAnimation: true);
+        _dispatcher.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            _scroll.ChangeView(null, Math.Max(0, top - 24), null, disableAnimation: true);
-        }
-
+            // Again once the shorter canvas is laid out (as RestoreViewAnchor does).
+            if (first < _lines.Count)
+            {
+                _scroll.ChangeView(null, Offset(), null, disableAnimation: true);
+            }
+        });
         _canvas.Invalidate();
     }
 

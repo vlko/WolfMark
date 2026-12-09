@@ -36,6 +36,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,6 +92,7 @@ import io.github.vlko.wolfmark.ui.theme.Icons
 import io.github.vlko.wolfmark.ui.theme.LeadTime
 import io.github.vlko.wolfmark.ui.theme.LocalPalette
 import io.github.vlko.wolfmark.ui.theme.Palette
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -328,7 +330,9 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
             null -> LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = p.accent, trackColor = p.window)
             "" -> Text(stringResource(R.string.note_missing), Modifier.padding(top = 12.dp), color = p.inkTertiary, fontSize = 14.sp)
             else -> key(open.note.path.relativePath) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 24.dp, end = 8.dp)) {
+                val scroll = rememberScrollState()
+                val scope = rememberCoroutineScope()
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 6.dp, bottom = 24.dp, end = 8.dp)) {
                     val base = 15f * scale
                     val text = TextStyle(fontSize = base.sp, lineHeight = (base * 1.45f).sp, color = p.text)
                     fun heading(times: Float) = TextStyle(fontSize = (base * times).sp, lineHeight = (base * times * 1.25f).sp, fontWeight = FontWeight.Bold, color = p.heading)
@@ -336,18 +340,27 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
                     // Long quotes are folded (M13-08, as on the desktop): the renderer gets their first lines and a
                     // link in place of the rest; tapping the link opens that quote, the link after an opened one folds it again.
                     var openFolds by remember { mutableStateOf(emptySet<Int>()) }
+                    val openedAt = remember { HashMap<Int, Int>() } // scroll position at which each fold was opened
                     val more = stringResource(R.string.fold_more)
                     val less = stringResource(R.string.fold_less)
                     val shown = remember(markdown, openFolds, more, less) { QuoteFolds.collapse(markdown, openFolds, less) { hidden -> more.format(hidden) } }
                     val links = LocalUriHandler.current
-                    val foldLinks = remember(links) {
+                    val foldLinks = remember(links, scroll) {
                         object : UriHandler {
                             override fun openUri(uri: String) {
                                 val fold = QuoteFolds.linkTarget(uri)
                                 when (fold) {
                                     null -> links.openUri(uri)
-                                    in openFolds -> openFolds = openFolds - fold
-                                    else -> openFolds = openFolds + fold
+                                    in openFolds -> {
+                                        openFolds = openFolds - fold
+                                        // Back to where the note stood when the quote was opened: its link is
+                                        // where it was tapped then, instead of the text far below a long quote.
+                                        openedAt.remove(fold)?.let { at -> scope.launch { scroll.scrollTo(at) } }
+                                    }
+                                    else -> {
+                                        openedAt[fold] = scroll.value
+                                        openFolds = openFolds + fold
+                                    }
                                 }
                             }
                         }

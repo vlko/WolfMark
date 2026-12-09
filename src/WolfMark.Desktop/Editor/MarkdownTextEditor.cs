@@ -656,9 +656,11 @@ internal sealed class MarkdownTextEditor : UserControl
 
     /// <summary>
     /// A click on the row under an opened quote: folded again. A caret in the lines that go moves to the end of the
-    /// last shown one (inside, it would open the quote at once); the quote's start is brought into view.
+    /// last shown one (inside, it would open the quote at once). The view moves so that the row that opens the quote
+    /// again comes under the pointer, where the closing row just was (<paramref name="pointerY"/>, in the text view):
+    /// after a long quote the text would otherwise jump to something far below it.
     /// </summary>
-    internal void CloseQuote(int firstLine)
+    internal void CloseQuote(int firstLine, double pointerY)
     {
         if (!_openQuotes.Remove(firstLine) || QuoteFold.At(_quotes, firstLine) is not { } fold || fold.LastLine >= _editor.Document.LineCount)
         {
@@ -679,10 +681,17 @@ internal sealed class MarkdownTextEditor : UserControl
         UpdateQuoteFolds();
         Redraw();
         var view = _editor.TextArea.TextView;
-        if (view.GetVisualLine(fold.FirstLine + 1) is not { } first || first.VisualTop < view.VerticalOffset)
+        void Scroll()
         {
-            _editor.ScrollToLine(fold.FirstLine + 1);
+            if (fold.FirstHidden < doc.LineCount)
+            {
+                var row = view.GetVisualTopByDocumentLine(fold.FirstHidden + 1);
+                _editor.ScrollToVerticalOffset(Math.Max(0, row + (view.DefaultLineHeight / 2) - pointerY));
+            }
         }
+
+        Scroll();
+        Dispatcher.UIThread.Post(Scroll, DispatcherPriority.Background); // again once the shorter text is laid out
     }
 
     /// <summary>A click on the row of a folded quote.</summary>

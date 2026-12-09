@@ -44,6 +44,15 @@ internal sealed class TableElementGenerator(MarkdownTextEditor owner) : VisualLi
         var last = doc.GetLineByNumber(table.LastLine + 1);
         var grid = Grid(table, out var element);
         owner.RememberGrid(table.FirstLine, grid);
+        if (owner.OpenQuoteEndingAt(table.LastLine + 1) is { } quote)
+        {
+            // An opened quote ends with this table: the row that folds it again goes under the grid, in the same
+            // element (the grid keeps its place in it – the line numbers are placed by its rows).
+            var less = QuoteFoldGenerator.LessRow(owner, quote, CurrentContext.TextView);
+            less.HorizontalAlignment = HorizontalAlignment.Left;
+            element = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Left, Children = { element, less } };
+        }
+
         return new InlineObjectElement(last.EndOffset - line.Offset, OnBaseline(element));
     }
 

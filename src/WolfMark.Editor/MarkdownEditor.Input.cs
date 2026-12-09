@@ -646,7 +646,7 @@ public sealed partial class MarkdownEditor
 
         if (FoldCloseRowAt(point.Position) is { } opened)
         {
-            CloseFold(opened);
+            CloseFold(opened, point.Position.Y);
             e.Handled = true;
             return;
         }

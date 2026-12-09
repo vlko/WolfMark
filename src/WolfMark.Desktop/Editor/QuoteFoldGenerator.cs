@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using AvaloniaEdit.Rendering;
+using WolfMark.Core.Markdown;
 
 namespace WolfMark.Desktop.Editor;
 
@@ -24,7 +25,9 @@ internal sealed class QuoteFoldGenerator(MarkdownTextEditor owner) : VisualLineE
 
         // The end of the visual line (a table's grid ends it with the table's last line).
         var last = CurrentContext.VisualLine.LastDocumentLine;
-        return startOffset <= last.EndOffset && owner.OpenQuoteEndingAt(last.LineNumber) is not null ? last.EndOffset : -1;
+        return startOffset <= last.EndOffset && owner.OpenQuoteEndingAt(last.LineNumber) is not null && owner.ShownTableAt(last.LineNumber) is null
+            ? last.EndOffset
+            : -1;
     }
 
     public override VisualLineElement? ConstructElement(int offset)
@@ -33,23 +36,12 @@ internal sealed class QuoteFoldGenerator(MarkdownTextEditor owner) : VisualLineE
         var line = doc.GetLineByOffset(offset);
         var theme = owner.MarkdownTheme;
         var last = CurrentContext.VisualLine.LastDocumentLine;
-        if (offset == last.EndOffset && owner.OpenQuoteEndingAt(last.LineNumber) is { } open)
+        if (offset == last.EndOffset && owner.OpenQuoteEndingAt(last.LineNumber) is { } open && owner.ShownTableAt(last.LineNumber) is null)
         {
-            var less = new TextBlock
-            {
-                Text = "▴ " + owner.FoldLessText,
-                FontFamily = theme.Font,
-                FontSize = theme.FontSize * 0.9,
-                Foreground = new SolidColorBrush(theme.Link),
-                Cursor = new Cursor(StandardCursorType.Hand),
-                Width = Math.Max(80, CurrentContext.TextView.Bounds.Width - 40), // wider than what is left of the row: wraps under the text
-            };
-            var start = open.FirstLine;
-            less.PointerPressed += (_, e) =>
-            {
-                e.Handled = true;
-                owner.CloseQuote(start);
-            };
+            // Wider than what is left of the row: it wraps under the text. (Under a table's grid the grid's own
+            // element carries the row – an element after the grid would stand beside it.)
+            var less = LessRow(owner, open, CurrentContext.TextView);
+            less.Width = Math.Max(80, CurrentContext.TextView.Bounds.Width - 40);
             return new InlineObjectElement(0, TableElementGenerator.OnBaseline(less));
         }
 
@@ -73,5 +65,26 @@ internal sealed class QuoteFoldGenerator(MarkdownTextEditor owner) : VisualLineE
             owner.OpenQuote(first);
         };
         return new InlineObjectElement(doc.GetLineByNumber(fold.LastLine + 1).EndOffset - line.Offset, TableElementGenerator.OnBaseline(row));
+    }
+
+    /// <summary>The row under an opened quote that folds it again.</summary>
+    internal static TextBlock LessRow(MarkdownTextEditor owner, QuoteFold fold, TextView view)
+    {
+        var theme = owner.MarkdownTheme;
+        var less = new TextBlock
+        {
+            Text = "▴ " + owner.FoldLessText,
+            FontFamily = theme.Font,
+            FontSize = theme.FontSize * 0.9,
+            Foreground = new SolidColorBrush(theme.Link),
+            Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        var start = fold.FirstLine;
+        less.PointerPressed += (_, e) =>
+        {
+            e.Handled = true;
+            owner.CloseQuote(start, e.GetPosition(view).Y);
+        };
+        return less;
     }
 }
