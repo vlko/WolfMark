@@ -745,7 +745,7 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   (obe; vzor: upozornenie na `cleanupPeriodDays`). S M13-02/03 pribudol štvrtý príznak: odpovede bez čitateľného
   obsahu (≥ 5 odpovedí bez jediného známeho bloku, alebo ≥ 3 dokončené ťahy bez textu odpovede). Premenovanie
   nástroja (`Edit`, `Bash`) alebo jeho polí kontrola nepozná – stopa by len schudla.
-- 🟨 **M13-08 – 🟡 Skladací blok v editore.** Markdown prvok, ktorý ukáže prvé tri riadky textu a zvyšok až po
+- ✅ **M13-08 – 🟡 Skladací blok v editore.** Markdown prvok, ktorý ukáže prvé tri riadky textu a zvyšok až po
   rozkliknutí – pre záverečnú odpoveď (M13-03) a stopu (M13-02). (Podnet autora 2026-12-09; syntax: dlhý citát `>`
   skladaný len zobrazením, ADR 0019.)
   *Stav (2026-12-09):* citát s aspoň 5 riadkami ukáže prvé 3 a riadok „Zobraziť všetko (+N)“; otvorí ho klik, na
@@ -759,6 +759,7 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   nikdy nepretne; otvorený citát sa dá zložiť späť („Zobraziť menej“). Overené: macOS/Linux na obrázkoch, Android
   testom ťuknutia tam aj späť a snímkou; Windows znova len preložené – overiť aj „Zobraziť menej“ a čiaru pri
   zalomenom riadku.
+  Autor potvrdil na Windows (2026-12-10).
 - ✅ **M13-09 – 🟢 Prompty napísané počas práce chýbali.** Správa odoslaná, kým Claude pracuje, je v transkripte ako
   `attachment` typu `queued_command` (`commandMode: prompt`, `origin.kind: human`), nie ako `user` – M7-02 ju
   neimportoval. Tie isté záznamy nesú aj `task-notification` – tie nie.
