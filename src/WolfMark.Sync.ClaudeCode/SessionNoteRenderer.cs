@@ -13,9 +13,10 @@ public static class SessionNoteRenderer
     private static string OneLine(string value) => value.ReplaceLineEndings(" ").Trim();
 
     /// <param name="problems">What the parser did not find in the transcript (M13-07) – written under the header, so the reader knows the note may be incomplete.</param>
+    /// <param name="compactions">The summary of a compaction under the prompt it happened at (M13-04).</param>
     /// <param name="answers">Claude's final answer under each finished turn (M13-03).</param>
     /// <param name="zone">The zone the prompts' local times are in – the end of a turn is shown in it too.</param>
-    public static string Render(string sessionId, IReadOnlyList<(DateTime LocalTime, ClaudePrompt Prompt)> prompts, TimeZoneInfo? zone = null, TurnLabels? labels = null, IReadOnlyList<TranscriptProblem>? problems = null, string? version = null, bool answers = true)
+    public static string Render(string sessionId, IReadOnlyList<(DateTime LocalTime, ClaudePrompt Prompt)> prompts, TimeZoneInfo? zone = null, TurnLabels? labels = null, IReadOnlyList<TranscriptProblem>? problems = null, string? version = null, bool answers = true, bool compactions = true)
     {
         zone ??= TimeZoneInfo.Utc;
         labels ??= TurnLabels.Default;
@@ -75,10 +76,23 @@ public static class SessionNoteRenderer
                     // an empty quote line – the answer. The editor folds it to its first lines (ADR 0019).
                     sb.Append(ActivitySummary(turn.Activity, labels)).Append('\n');
                     AppendActivity(sb, turn.Activity, labels);
-                    if (answers)
+                    if (answers && !string.IsNullOrWhiteSpace(turn.Answer))
                     {
-                        AppendAnswer(sb, turn.Answer);
+                        sb.Append(">\n");
+                        AppendQuoted(sb, turn.Answer);
                     }
+                }
+            }
+
+            if (compactions && prompt.Compaction is { } compaction)
+            {
+                // A quote of its own: "context compacted (by hand)" and, after an empty quote line, the whole summary.
+                sb.Append('\n');
+                sb.Append("> ").Append(OneLine(labels.Compacted)).Append(" (").Append(OneLine(compaction.Manual ? labels.CompactManual : labels.CompactAuto)).Append(")\n");
+                if (!string.IsNullOrWhiteSpace(compaction.Summary))
+                {
+                    sb.Append(">\n");
+                    AppendQuoted(sb, compaction.Summary);
                 }
             }
         }
@@ -177,21 +191,15 @@ public static class SessionNoteRenderer
     private static string Plain(string text) => OneLine(text).Replace('|', '/');
 
     /// <summary>
-    /// Claude's final answer (M13-03), whole, in the turn's quote after an empty quote line – a block of its own, but
-    /// one quote with the trace.
+    /// A text of several lines as lines of a quote – Claude's final answer (M13-03), a compaction's summary (M13-04):
+    /// whole; the editor folds a long quote to its first lines (ADR 0019).
     /// </summary>
-    private static void AppendAnswer(StringBuilder sb, string? answer)
+    private static void AppendQuoted(StringBuilder sb, string text)
     {
-        if (string.IsNullOrWhiteSpace(answer))
+        foreach (var line in text.ReplaceLineEndings("\n").Trim().Split('\n'))
         {
-            return;
-        }
-
-        sb.Append(">\n");
-        foreach (var line in answer.ReplaceLineEndings("\n").Trim().Split('\n'))
-        {
-            var text = line.TrimEnd();
-            sb.Append(text.Length == 0 ? ">" : "> ").Append(text).Append('\n');
+            var content = line.TrimEnd();
+            sb.Append(content.Length == 0 ? ">" : "> ").Append(content).Append('\n');
         }
     }
 

@@ -338,6 +338,7 @@ internal sealed partial class AppHost : IAsyncDisposable
                 ExcludedProjects = s.ExcludedProjects.ToArray(),
                 RedactSecrets = s.RedactSecrets,
                 ImportAnswers = s.ImportAnswers,
+                ImportCompactSummaries = s.ImportCompactSummaries,
                 Labels = new TurnLabels(Infrastructure.Strings.Get(Infrastructure.R.Claude_TurnInterrupted), Infrastructure.Strings.Get(Infrastructure.R.Claude_TurnUnfinished))
                 {
                     FormatWarning = Infrastructure.Strings.Get(Infrastructure.R.Claude_FormatWarning),
@@ -351,6 +352,9 @@ internal sealed partial class AppHost : IAsyncDisposable
                     Commit = Infrastructure.Strings.Get(Infrastructure.R.Claude_TraceCommit),
                     Agents = Infrastructure.Strings.Get(Infrastructure.R.Claude_TraceAgents),
                     Web = Infrastructure.Strings.Get(Infrastructure.R.Claude_TraceWeb),
+                    Compacted = Infrastructure.Strings.Get(Infrastructure.R.Claude_Compacted),
+                    CompactManual = Infrastructure.Strings.Get(Infrastructure.R.Claude_CompactManual),
+                    CompactAuto = Infrastructure.Strings.Get(Infrastructure.R.Claude_CompactAuto),
                 },
             },
             Time,

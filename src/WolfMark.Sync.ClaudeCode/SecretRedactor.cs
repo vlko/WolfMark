@@ -42,7 +42,8 @@ public static partial class SecretRedactor
             };
         }
 
-        return prompt with { Text = Redact(prompt.Text), Turn = turn };
+        var compaction = prompt.Compaction is { } c ? c with { Summary = Redact(c.Summary) } : null;
+        return prompt with { Text = Redact(prompt.Text), Turn = turn, Compaction = compaction };
     }
 
     [GeneratedRegex(@"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----")]

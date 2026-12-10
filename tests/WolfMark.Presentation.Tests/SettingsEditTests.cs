@@ -91,6 +91,7 @@ public sealed class SettingsEditTests
         ["sync on/off"] = e => e.ClaudeEnabled = !e.ClaudeEnabled,
         ["redaction"] = e => e.ClaudeRedactSecrets = !e.ClaudeRedactSecrets,
         ["answers"] = e => e.ClaudeImportAnswers = !e.ClaudeImportAnswers,
+        ["compact summaries"] = e => e.ClaudeImportCompactSummaries = !e.ClaudeImportCompactSummaries,
         ["watching"] = e => e.ClaudeWatchInRealTime = !e.ClaudeWatchInRealTime,
         ["interval"] = e => e.ClaudeIntervalMinutes = 30,
         ["folder"] = e => e.ClaudeDirectory = "/other/.claude",

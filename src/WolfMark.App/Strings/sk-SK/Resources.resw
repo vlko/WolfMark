@@ -387,6 +387,15 @@
   <data name="Claude_TraceWeb" xml:space="preserve">
     <value>web</value>
   </data>
+  <data name="Claude_Compacted" xml:space="preserve">
+    <value>kontext zhustený</value>
+  </data>
+  <data name="Claude_CompactManual" xml:space="preserve">
+    <value>ručne</value>
+  </data>
+  <data name="Claude_CompactAuto" xml:space="preserve">
+    <value>automaticky</value>
+  </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>Nastavenia</value>
   </data>
@@ -512,6 +521,9 @@
   </data>
   <data name="Settings_ClaudeAnswers" xml:space="preserve">
     <value>Importovať Claudovu záverečnú odpoveď pod každý prompt</value>
+  </data>
+  <data name="Settings_ClaudeCompact" xml:space="preserve">
+    <value>Importovať zhrnutie zapísané pri zhustení kontextu (/compact)</value>
   </data>
   <data name="Settings_ClaudeInterval" xml:space="preserve">
     <value>Interval synchronizácie (minúty)</value>

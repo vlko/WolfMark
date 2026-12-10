@@ -80,6 +80,7 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
         Assert.Contains(texts, t => t.Contains("# infra-terraform", StringComparison.Ordinal));
         Assert.DoesNotContain(texts, t => t.Contains("sk-ant-api03-DEMO", StringComparison.Ordinal) || t.Contains("Caveat:", StringComparison.Ordinal));
         Assert.Contains(claude, f => f.StartsWith("2026/10/16/", StringComparison.Ordinal));
+        Assert.Contains(texts, t => t.Contains("/compact\n\n> context compacted (by hand)\n>\n> 1. Primary Request and Intent:", StringComparison.Ordinal) && !t.Contains("Continue the conversation", StringComparison.Ordinal));
         Assert.All(texts, t => Assert.Matches(@"\n> \d\d:\d\d – \d\d:\d\d · \d+ (s|min) · files 1 · commands 1 · tests 1\n", t)); // every demo turn is finished
     }
 
@@ -281,6 +282,36 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
         var third = await sync.SyncAsync(Ct);
         Assert.Equal((0, null), (third.NotUnderstood, third.NotUnderstoodVersion));
         Assert.NotEmpty(NoteFiles());
+    }
+
+    [Fact]
+    public async Task A_compaction_summary_is_imported_once_and_follows_its_switch()
+    {
+        await File.WriteAllLinesAsync(Transcript,
+        [
+            Samples.User("a", "2026-10-15T23:50:00Z", Samples.Text("Dlhá úloha")),
+            Samples.Assistant("a1", "2026-10-15T23:55:00Z", "end_turn"),
+            Samples.User("b", "2026-10-15T23:58:00Z", Samples.Text("/compact")),
+            Samples.CompactBoundary("2026-10-16T00:01:00Z"), // written after midnight: stays with its prompt
+            Samples.CompactSummary("2026-10-16T00:01:00Z", "1. Primary Request and Intent:\n   - The task."),
+            Samples.Command("b2", "2026-10-15T23:58:00Z", "compact"),
+        ], Ct);
+
+        await CreateSync().SyncAsync(Ct);
+        var file = Path.Combine(Root, Assert.Single(NoteFiles()));
+        var note = await File.ReadAllTextAsync(file, Ct);
+        Assert.EndsWith("### 23:58\n\n/compact\n\n> context compacted (by hand)\n>\n> 1. Primary Request and Intent:\n>    - The task.\n", note);
+        Assert.Equal(1, note.Split("/compact").Length - 1);
+
+        // Read again from nothing: the same note.
+        await _db.ResetAsync(Ct);
+        var again = await CreateSync().SyncAsync(Ct);
+        Assert.Equal((0, 0), (again.NotesCreated, again.NotesUpdated));
+
+        // Without the summaries: written once more, the summary gone.
+        var plain = await new ClaudeCodeSync(_engine, _db, new ClaudeCodeSyncOptions { ClaudeDirectory = Claude, ImportCompactSummaries = false }, new UtcTimeProvider(), NullLogger<ClaudeCodeSync>.Instance).SyncAsync(Ct);
+        Assert.Equal(1, plain.NotesUpdated);
+        Assert.EndsWith("### 23:58\n\n/compact\n", await File.ReadAllTextAsync(file, Ct));
     }
 
     [Fact]

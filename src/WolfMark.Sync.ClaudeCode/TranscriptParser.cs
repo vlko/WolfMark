@@ -115,6 +115,13 @@ public static partial class TranscriptParser
             switch (type)
             {
                 case "user":
+                    if (IsTrue(root, "isCompactSummary"))
+                    {
+                        TryGetTimestamp(root, out var summaryTime);
+                        record = new TranscriptRecord(TranscriptRecordKind.CompactSummary, summaryTime) { Text = RawText(root.GetProperty("message")) };
+                        return true;
+                    }
+
                     if (TryParsePrompt(root, out var prompt))
                     {
                         record = new TranscriptRecord(TranscriptRecordKind.Prompt, prompt.Timestamp) { Prompt = prompt, Queued = GetString(root, "promptSource") == "queued" };
@@ -161,6 +168,14 @@ public static partial class TranscriptParser
                     return true;
 
                 case "system":
+                    if (GetString(root, "subtype") == "compact_boundary")
+                    {
+                        // "manual": the human's /compact; "auto": Claude Code ran out of room. Unknown: taken as asked for.
+                        var trigger = root.TryGetProperty("compactMetadata", out var metadata) && metadata.ValueKind == JsonValueKind.Object ? GetString(metadata, "trigger") : null;
+                        record = new TranscriptRecord(TranscriptRecordKind.CompactBoundary, default) { Manual = trigger != "auto" };
+                        return true;
+                    }
+
                     if (GetString(root, "subtype") != "turn_duration" || !TryGetTimestamp(root, out var durationTime))
                     {
                         return false;
@@ -347,6 +362,41 @@ public static partial class TranscriptParser
             GetString(root, "gitBranch"),
             text);
         return true;
+    }
+
+    /// <summary>A message's text as it was written – every text part, nothing filtered (a compaction's summary).</summary>
+    private static string RawText(JsonElement message)
+    {
+        if (!message.TryGetProperty("content", out var content))
+        {
+            return string.Empty;
+        }
+
+        if (content.ValueKind == JsonValueKind.String)
+        {
+            return content.GetString() ?? string.Empty;
+        }
+
+        if (content.ValueKind != JsonValueKind.Array)
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder();
+        foreach (var part in content.EnumerateArray())
+        {
+            if (part.ValueKind == JsonValueKind.Object && GetString(part, "type") == "text" && GetString(part, "text") is { } t)
+            {
+                if (sb.Length > 0)
+                {
+                    sb.Append("\n\n");
+                }
+
+                sb.Append(t);
+            }
+        }
+
+        return sb.ToString();
     }
 
     internal static bool TryGetHumanText(JsonElement message, out string text)

@@ -384,6 +384,16 @@ public static class DemoDataSeeder
         "- nothing else in the module needed to change\n\n" +
         "Not verified: the behaviour on a real device.";
 
+    /// <summary>A compaction's summary with the frame Claude Code puts around it for the model (the import takes it off).</summary>
+    private const string DemoCompactSummary =
+        "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n" +
+        "Summary:\n" +
+        "1. Primary Request and Intent:\n   - Finish the importer change and keep the tests green.\n\n" +
+        "2. Key Technical Concepts:\n   - Transcripts are read tolerantly; notes are regenerated from them.\n\n" +
+        "7. Pending Tasks:\n   - Review the change on the other platform.\n\n" +
+        "8. Current Work:\n   The last request is done; nothing is in progress.\n\n" +
+        "Continue the conversation from where it left off without asking the user any further questions.";
+
     private static async Task WriteSessionAsync(string projectsDir, string cwd, string[] prompts, DateTime startLocal, int number, Random random, CancellationToken ct)
     {
         // Claude Code folder name: the cwd with ':', '\' and '/' replaced by '-'.
@@ -455,10 +465,31 @@ public static class DemoDataSeeder
             time = time.AddMinutes(6 + random.Next(20));
         }
 
+        if (number % 4 == 1)
+        {
+            // A session whose context was compacted: the summary Claude Code wrote, then the command's own record –
+            // in that order, as in real transcripts. The import keeps the summary under the /compact prompt (M13-04).
+            using (var w = new Utf8JsonWriter(buffer))
+            {
+                w.WriteStartObject();
+                w.WriteString("type", "system");
+                w.WriteString("subtype", "compact_boundary");
+                w.WriteString("sessionId", session);
+                w.WriteStartObject("compactMetadata");
+                w.WriteString("trigger", "manual");
+                w.WriteEndObject();
+                w.WriteEndObject();
+            }
+
+            buffer.Write(Encoding.UTF8.GetBytes("\n"));
+            WriteLine(buffer, "user", session, cwd, $"s{number}", time.AddSeconds(40), w => w.WriteString("content", DemoCompactSummary), compactSummary: true);
+            WriteLine(buffer, "user", session, cwd, $"c{number}", time, w => w.WriteString("content", "<command-name>/compact</command-name>\n<command-args></command-args>"));
+        }
+
         await File.WriteAllBytesAsync(Path.Combine(folder, session + ".jsonl"), buffer.ToArray(), ct).ConfigureAwait(false);
     }
 
-    private static void WriteLine(MemoryStream buffer, string type, string session, string cwd, string uuid, DateTime utc, Action<Utf8JsonWriter> content, bool isMeta = false)
+    private static void WriteLine(MemoryStream buffer, string type, string session, string cwd, string uuid, DateTime utc, Action<Utf8JsonWriter> content, bool isMeta = false, bool compactSummary = false)
     {
         using (var w = new Utf8JsonWriter(buffer))
         {
@@ -474,6 +505,11 @@ public static class DemoDataSeeder
             if (isMeta)
             {
                 w.WriteBoolean("isMeta", true);
+            }
+
+            if (compactSummary)
+            {
+                w.WriteBoolean("isCompactSummary", true);
             }
 
             w.WriteStartObject("message");

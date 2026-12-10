@@ -353,6 +353,7 @@ internal sealed class SettingsWindow : Window
         };
         var ccRedact = new CheckBox { IsChecked = cc.RedactSecrets, Content = Strings.Get(R.Settings_ClaudeRedact) };
         var ccAnswers = new CheckBox { IsChecked = cc.ImportAnswers, Content = Strings.Get(R.Settings_ClaudeAnswers) };
+        var ccCompact = new CheckBox { IsChecked = cc.ImportCompactSummaries, Content = Strings.Get(R.Settings_ClaudeCompact) };
         var ccWatch = new CheckBox { IsChecked = cc.WatchInRealTime, Content = Strings.Get(R.Settings_ClaudeWatch) };
         var ccInterval = new NumericUpDown { Value = cc.IntervalMinutes, Minimum = 1, Maximum = 1440, Increment = 1, MinWidth = 140, FormatString = "0" };
         var ccSyncNow = Ui.FlatButton(Strings.Get(R.Settings_ClaudeSyncNow));
@@ -468,6 +469,7 @@ internal sealed class SettingsWindow : Window
             edit.ClaudeExcludedProjects = ccExcluded.Text ?? string.Empty;
             edit.ClaudeRedactSecrets = ccRedact.IsChecked == true;
             edit.ClaudeImportAnswers = ccAnswers.IsChecked == true;
+            edit.ClaudeImportCompactSummaries = ccCompact.IsChecked == true;
             edit.ClaudeWatchInRealTime = ccWatch.IsChecked == true;
             edit.ClaudeIntervalMinutes = (double?)ccInterval.Value;
             edit.ShareEnabled = shareEnabled.IsChecked == true;
@@ -575,6 +577,7 @@ internal sealed class SettingsWindow : Window
                 Ui.VStack(4, Typo.Body(Strings.Get(R.Settings_ClaudeExcluded), 13, Palette.InkSecondary), ccExcluded),
                 Ui.HStack(16, ccRedact, ccWatch),
                 ccAnswers,
+                ccCompact,
                 Field(Strings.Get(R.Settings_ClaudeInterval), ccInterval),
                 ccSyncNow)),
             (Icons.Share, Strings.Get(R.Settings_Share), Ui.VStack(

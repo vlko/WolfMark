@@ -195,6 +195,9 @@ public sealed class ClaudeCodeSyncSettings
     /// <summary>Claude's final answer under each prompt of an imported note (M13-03).</summary>
     public bool ImportAnswers { get; set; } = true;
 
+    /// <summary>The summary Claude Code writes when the context is compacted, under the prompt it happened at (M13-04).</summary>
+    public bool ImportCompactSummaries { get; set; } = true;
+
     public int IntervalMinutes { get; set; } = 10;
 
     public bool WatchInRealTime { get; set; }

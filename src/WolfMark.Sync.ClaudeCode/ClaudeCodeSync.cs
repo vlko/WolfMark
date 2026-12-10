@@ -21,6 +21,9 @@ public sealed class ClaudeCodeSyncOptions
     /// <summary>Claude's final answer under each finished turn (M13-03).</summary>
     public bool ImportAnswers { get; init; } = true;
 
+    /// <summary>The summary of a compaction under the prompt it happened at (M13-04).</summary>
+    public bool ImportCompactSummaries { get; init; } = true;
+
     /// <summary>The words written into the notes (interrupted, unfinished) – in the app's language.</summary>
     public TurnLabels Labels { get; init; } = TurnLabels.Default;
 }
@@ -45,8 +48,9 @@ public sealed partial class ClaudeCodeSync
     /// <summary>Raised whenever the same transcript should give a different note than before (2: the turn's line, M13-01;
     /// 3: prompts sent during the work, M13-09, and the warning of a transcript not understood, M13-07;
     /// 4: the trace of the tool calls, M13-02, and the final answer, M13-03;
-    /// 5: the counts in the turn's first line, trace and answer in one quote).</summary>
-    private const string RenderVersion = "5";
+    /// 5: the counts in the turn's first line, trace and answer in one quote;
+    /// 6: the summary of a compaction, M13-04, and a slash command written twice imported once).</summary>
+    private const string RenderVersion = "6";
 
     private const string RenderStampKey = "claude_sync_render";
 
@@ -94,7 +98,7 @@ public sealed partial class ClaudeCodeSync
 
         await EnsureTablesAsync(ct).ConfigureAwait(false);
         var known = await _db.ReadAsync(LoadFileState, ct).ConfigureAwait(false);
-        var stamp = RenderVersion + (_options.ImportAnswers ? "|answers|" : "|no answers|") + _options.Labels.Stamp;
+        var stamp = RenderVersion + (_options.ImportAnswers ? "|answers" : "|no answers") + (_options.ImportCompactSummaries ? "|summaries|" : "|no summaries|") + _options.Labels.Stamp;
         var rerender = await _db.ReadAsync(LoadRenderStamp, ct).ConfigureAwait(false) != stamp;
 
         int parsed = 0, created = 0, updated = 0, prompts = 0;
@@ -156,7 +160,7 @@ public sealed partial class ClaudeCodeSync
             foreach (var group in groups)
             {
                 var items = group.ToList();
-                var content = SessionNoteRenderer.Render(group.Key.SessionId, items, tz, _options.Labels, problems, health.Version, _options.ImportAnswers);
+                var content = SessionNoteRenderer.Render(group.Key.SessionId, items, tz, _options.Labels, problems, health.Version, _options.ImportAnswers, _options.ImportCompactSummaries);
                 // The note's modification time is its last prompt, not the time the sync ran.
                 var lastPromptUtc = items[^1].Prompt.Timestamp.UtcDateTime;
                 var result = await WriteSessionNoteAsync(group.Key.SessionId, group.Key.Day, items[0].Local, lastPromptUtc, content, createMissing: !unchanged, ct).ConfigureAwait(false);

@@ -251,7 +251,7 @@ Správanie:
 - Font editora a veľkosť, šírka textu (max. šírka riadku pre čitateľnosť), farebné emotikony.
 - Predvolený režim editora (raw/formát).
 - Farby tagov, premenovanie tagu (hromadné premenovanie súborov), zlúčenie tagov.
-- Claude Code sync: zapnúť/vypnúť, cesta k `~/.claude`, filter projektov, interval, import záverečnej odpovede.
+- Claude Code sync: zapnúť/vypnúť, cesta k `~/.claude`, filter projektov, interval, import záverečnej odpovede, import zhrnutia po `/compact`.
 - Spúšťanie pri štarte Windows, globálna skratka rýchleho zápisu.
 - Index: stav, „Znovu postaviť“, voľba embedding modelu.
 
@@ -266,6 +266,7 @@ Pravidlá importu:
 - **Jedna poznámka na jedno sedenie** (nie na prompt), v adresári podľa dátumu prvého promptu: `YYYY/MM/DD/ClaudeCode_HHmm.md`. Obsah: hlavička (projekt = `cwd`, branch, session id), potom prompty s časom ako `### 14:03` + text. Ak sedenie pokračuje cez polnoc, prompty ďalšieho dňa idú do poznámky v adresári ďalšieho dňa.
 - **Čas práce po prompte** (M13-01): pod promptom riadok `> 14:03 – 14:41 · 38 min` – koniec je posledný záznam ťahu (`assistant`, `tool_result`, `system/turn_duration`; nie účtovné záznamy a nie záznamy podagentov), trvanie je `turn_duration`, kde ho transkript má (bez čakania na človeka). Prerušený a nedokončený ťah je označený slovom v jazyku aplikácie; ťah, v ktorom transkript končí, nemá koniec („14:03 – … · nedokončené“). Ťah cez polnoc ostáva pri svojom prompte.
 - **Stopa a odpoveď** (M13-02, M13-03): jeden citát na ťah. Prvý riadok nesie čas a počty z volaní nástrojov (`> 14:03 – 14:41 · 38 min · súbory 2 · príkazy 12 · testy 2 · commit 1`), pod ním krátky zoznam mien – upravené súbory, príkazy (podľa `Bash.description`), commity (prvý riadok správy), podagenti; výstupy nástrojov sa nečítajú. Za prázdnym riadkom citátu (`>`) celá Claudova záverečná odpoveď (text poslednej správy dokončeného ťahu; dá sa vypnúť v Nastaveniach). Dlhý citát editor skladá (ADR 0019). Ťah, ktorý ešte beží, má len riadok času.
+- **Zhustenie kontextu** (M13-04): zhrnutie, ktoré Claude Code zapíše pri `/compact` (alebo pri automatickom zhustení), ide celé do vlastného citátu pod prompt, pri ktorom vzniklo – `> kontext zhustený (ručne)`, prázdny riadok citátu, text; bez rámca určeného modelu (úvodná veta, záverečné pokyny). Dá sa vypnúť v Nastaveniach. `away_summary` sa neimportuje. Lomkový príkaz zapísaný v transkripte dvakrát sa importuje raz.
 - **Prompt poslaný počas práce** (M13-09) je v transkripte ako `attachment` typu `queued_command` (`commandMode: prompt`, `origin.kind: human`) – importuje sa tiež, s časom napísania.
 - **Kontrola čítania** (M13-07): parser neznáme preskakuje, takže zmena formátu sa prejaví len tým, že niečo chýba. Import preto pri čítaní počíta (záznamy bez času, odpovede bez promptov, ťahy bez konca) a transkript, ktorému nerozumie, označí riadkom `> ⚠ …` pod hlavičkou poznámky s verziou Claude Code; prahy sú nastavené tak, aby krátke a nedokončené sedenia poplach nespustili. Aplikácia o takých transkriptoch ukáže oznam (počet, verzia Claude Code) – aj vtedy, keď sa nenašiel žiadny prompt a poznámka nevznikla.
 - **Idempotencia:** stav importu v DB (`session_id` → posledný naimportovaný `uuid`/offset v súbore). Opakovaný sync doplní len nové prompty.

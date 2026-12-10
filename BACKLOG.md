@@ -733,8 +733,18 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   zmena poznámky raz prepíše. Na 57 skutočných transkriptoch má odpoveď všetkých 998 dokončených ťahov, priemer
   15 riadkov, najviac 81. Demo dáta majú úpravu súboru, príkaz a dlhšiu odpoveď. Overené: testy (810 prešlo), build
   riešenia, `smoke-linux.sh` 28/28, obrázok poznámky v editore macOS/Linux; nastavenia Windows aplikácie nespustené.
-- ⬜ **M13-04 – ⚪ Hotové súhrny z Claude Code.** Názov sedenia (`custom-title`, inak `ai-title`) do titulku
-  poznámky; `away_summary` a zhrnutie po `/compact` tam, kde v transkripte sú. Nie sú v každom sedení.
+- ✅ **M13-04 – ⚪ Zhrnutie po `/compact`.** Pôvodne „hotové súhrny z Claude Code“ (názov sedenia, `away_summary`,
+  zhrnutie po `/compact`). Rozhodnutia autora (2026-12-10): názov sedenia je samostatný bod (M13-10),
+  `away_summary` sa neimportuje, zhrnutie po zhustení kontextu sa importuje **celé**.
+  *Stav (2026-12-10):* pod promptom `/compact` (pri automatickom zhustení pod promptom, pri ktorom nastalo) vlastný
+  citát `> kontext zhustený (ručne|automaticky)` a za prázdnym riadkom citátu celé zhrnutie – editor ho zloží.
+  Z textu je odrezaný rámec pre model: úvodná veta, `<system-reminder>`, `Summary:` a záverečné pokyny s cestou
+  k transkriptu; neznámy tvar ostáva celý. Claude Code píše zhrnutie *pred* záznam príkazu `/compact`, preto čaká
+  na nasledujúci prompt. Novšie verzie zapisujú lomkový príkaz dvakrát (ako napísaný aj ako záznam príkazu,
+  v tom istom okamihu) – importuje sa raz (týkalo sa každého príkazu, nielen `/compact`). Prepínač v Nastavenia →
+  Claude Code (obe aplikácie), filter citlivých údajov platí. Na 57 skutočných transkriptoch: 24 zhustení
+  (23 ručných pod `/compact`, 1 automatické), priemer 16 tisíc znakov, rámec nikde neostal, kontrola formátu nič
+  nehlási. Overené: testy, build, `smoke-linux.sh`; nastavenia Windows aplikácie nespustené.
 - ⬜ **M13-05 – ⚪ LLM zhrnutie sedenia alebo dňa.** Vlastné zhrnutie modelom nad stopou z M13-01 až 03;
   nadväzuje na M9-09. *Otvorené:* model (API kľúč alebo lokálny), cena, nedeterministický výsledok vs. M7-04.
 - ⬜ **M13-06 – ⚪ Zápis v reálnom čase cez hooky.** `Stop`/`PostToolUse` popri `UserPromptSubmit` z M7-08 –
@@ -780,3 +790,20 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   *Stav (2026-12-09):* importuje sa s časom napísania (`attachment.timestamp`); ťah pred ňou ostáva bez značky
   (pokračuje). Test; na skutočných transkriptoch pribudlo ~100 promptov, žiadny dvakrát. Existujúce poznámky sa
   doplnia pri jednorazovom prepise (spolu s M13-01).
+- ⬜ **M13-10 – ⚪ Názov sedenia v titulku poznámky.** *Treba premyslieť – zatiaľ sa nerobí* (autor, 2026-12-10).
+  Zámer: titulok ostáva meno projektu a len sa rozšíri o názov sedenia (`# WolfMark – Projekt a backlog 13`), aby
+  sa sedenia jedného projektu dali v histórii rozlíšiť.
+  *Zistenia (transkripty tohto stroja, 2026-12-10):*
+  - Názov je záznam `{"type":"ai-title","aiTitle":"…","sessionId":"…"}` – bez času, zapisuje sa opakovane
+    (v tomto projekte vyše 2000 záznamov) a **počas sedenia sa mení**: v dlhom sedení až 12 rôznych názvov.
+    `custom-title` (názov zadaný používateľom) sa tu nevyskytuje ani raz – tvar jeho poľa nie je overený.
+  - Titulok poznámky je dnes **kľúčom počtov podľa projektu v týždennom páse**: `CalendarService.GetWeekTopicsAsync`
+    zoskupuje Claude poznámky podľa `n.title`. Rozšírený titulok by z každého sedenia spravil vlastný „projekt“.
+    Inde sa titulok ako projekt nepoužíva; história a kalendár ho len zobrazujú.
+  *Otvorené:*
+  - projekt oddeliť od titulku (stĺpec v indexe = zmena schémy a prestavba indexu vrátane embeddingov), alebo
+    zoskupovať podľa časti titulku pred oddeľovačom (bez zmeny schémy, ale krehké);
+  - ktorý z meniacich sa názvov platí – posledný v transkripte, alebo ten, čo platil na konci dňa danej poznámky
+    (sedenie cez viac dní má poznámku na každý deň);
+  - titulok by sa počas bežiaceho sedenia menil (poznámka sa prepíše, názov v histórii „skáče“);
+  - či nestačí názov ako riadok pod titulkom namiesto v ňom.

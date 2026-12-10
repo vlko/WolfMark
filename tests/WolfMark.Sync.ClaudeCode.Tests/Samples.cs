@@ -41,6 +41,24 @@ internal static class Samples
     public static string QueuedPrompt(string uuid, string typedAt, string deliveredAt, string text, string mode = "prompt", string origin = "human") =>
         $$"""{"parentUuid":"p","isSidechain":false,"type":"attachment","attachment":{"type":"queued_command","prompt":{{Text(text)}},"source_uuid":"{{uuid}}","commandMode":"{{mode}}","origin":{"kind":"{{origin}}"},"timestamp":"{{typedAt}}","humanTurn":true},"uuid":"att-{{uuid}}","timestamp":"{{deliveredAt}}","sessionId":"{{Session}}","cwd":"/work/WolfMark","gitBranch":"main","version":"2.1.339"}""";
 
+    /// <summary>The context was compacted: by the human's /compact ("manual") or by Claude Code itself ("auto").</summary>
+    public static string CompactBoundary(string timestamp, string trigger = "manual") =>
+        $$"""{"parentUuid":null,"isSidechain":false,"type":"system","subtype":"compact_boundary","content":"Conversation compacted","level":"info","compactMetadata":{"trigger":"{{trigger}}","preTokens":867461},"uuid":"cb-{{timestamp}}","timestamp":"{{timestamp}}","sessionId":"{{Session}}"}""";
+
+    /// <summary>The summary a compaction leaves, framed for the model as Claude Code frames it.</summary>
+    public static string CompactSummary(string timestamp, string summary) =>
+        User("cs-" + timestamp, timestamp, Text(
+            "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n" +
+            "<system-reminder>\n<tools-used-before-summary>Bash, Edit</tools-used-before-summary>\n</system-reminder>\nSummary:\n" + summary +
+            "\n\nIf you need specific details from before compaction (like exact code snippets), read the full transcript at: /home/x/.claude/projects/p/s.jsonl\n" +
+            "Continue the conversation from where it left off without asking the user any further questions.\n\n" +
+            "The messages after this summary are the most recent messages from before compaction, kept verbatim."),
+            ""","isVisibleInTranscriptOnly":true,"isCompactSummary":true""");
+
+    /// <summary>The record of a slash command, as Claude Code writes it after the command ran.</summary>
+    public static string Command(string uuid, string timestamp, string name) =>
+        User(uuid, timestamp, Text($"<command-name>/{name}</command-name>\n            <command-message>{name}</command-message>\n            <command-args></command-args>"));
+
     public static string Text(string text) => System.Text.Json.JsonSerializer.Serialize(text, SampleJson.Default.String);
 
     public static readonly string[] MixedTranscript =

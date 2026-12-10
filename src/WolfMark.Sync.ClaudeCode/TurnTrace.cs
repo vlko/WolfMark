@@ -64,6 +64,12 @@ public sealed record TurnLabels(string Interrupted, string Unfinished)
 
     public string Web { get; init; } = "web";
 
+    public string Compacted { get; init; } = "context compacted";
+
+    public string CompactManual { get; init; } = "by hand";
+
+    public string CompactAuto { get; init; } = "automatically";
+
     /// <summary>Everything that ends up in a note – the import compares it to know the notes need writing again.</summary>
-    internal string Stamp => string.Join('|', Interrupted, Unfinished, FormatWarning, UnreadableRecords, NoPrompts, NoTurnEnd, NoContent, Files, Commands, Tests, Commit, Agents, Web);
+    internal string Stamp => string.Join('|', Interrupted, Unfinished, FormatWarning, UnreadableRecords, NoPrompts, NoTurnEnd, NoContent, Files, Commands, Tests, Commit, Agents, Web, Compacted, CompactManual, CompactAuto);
 }
