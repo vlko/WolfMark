@@ -342,6 +342,12 @@
   <data name="Claude_CleanupFix" xml:space="preserve">
     <value>Uchovávať 365 dní</value>
   </data>
+  <data name="Claude_FormatTitle" xml:space="preserve">
+    <value>Import z Claude Code nerozumie niektorým transkriptom</value>
+  </data>
+  <data name="Claude_FormatMessage" xml:space="preserve">
+    <value>Transkripty: {0} (Claude Code {1}). Ich poznámky môžu byť neúplné alebo chýbať – pozrite, či nie je nová verzia WolfMarku.</value>
+  </data>
   <data name="Claude_TurnInterrupted" xml:space="preserve">
     <value>prerušené</value>
   </data>

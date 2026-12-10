@@ -342,6 +342,12 @@
   <data name="Claude_CleanupFix" xml:space="preserve">
     <value>Keep 365 days</value>
   </data>
+  <data name="Claude_FormatTitle" xml:space="preserve">
+    <value>The Claude Code import does not understand some transcripts</value>
+  </data>
+  <data name="Claude_FormatMessage" xml:space="preserve">
+    <value>Transcripts: {0} (Claude Code {1}). Their notes may be incomplete or missing – check for a WolfMark update.</value>
+  </data>
   <data name="Claude_TurnInterrupted" xml:space="preserve">
     <value>interrupted</value>
   </data>

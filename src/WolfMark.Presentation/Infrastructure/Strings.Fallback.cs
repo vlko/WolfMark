@@ -114,6 +114,8 @@ internal static partial class Strings
         [R.Claude_CleanupTitle] = "Claude Code deletes old transcripts",
         [R.Claude_CleanupMessage] = "cleanupPeriodDays is {0}; older prompts cannot be imported.",
         [R.Claude_CleanupFix] = "Keep 365 days",
+        [R.Claude_FormatTitle] = "The Claude Code import does not understand some transcripts",
+        [R.Claude_FormatMessage] = "Transcripts: {0} (Claude Code {1}). Their notes may be incomplete or missing – check for a WolfMark update.",
         [R.Claude_TurnInterrupted] = "interrupted",
         [R.Claude_TurnUnfinished] = "unfinished",
         [R.Claude_FormatWarning] = "The import does not understand this transcript (Claude Code {0}): {1}. Something may be missing here – WolfMark needs an update.",

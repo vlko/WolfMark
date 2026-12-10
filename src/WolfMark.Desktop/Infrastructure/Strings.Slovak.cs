@@ -116,6 +116,8 @@ internal static partial class DesktopStrings
         [R.Claude_CleanupTitle] = "Claude Code maže staré prepisy",
         [R.Claude_CleanupMessage] = "cleanupPeriodDays je {0}; staršie prompty sa nedajú naimportovať.",
         [R.Claude_CleanupFix] = "Uchovávať 365 dní",
+        [R.Claude_FormatTitle] = "Import z Claude Code nerozumie niektorým transkriptom",
+        [R.Claude_FormatMessage] = "Transkripty: {0} (Claude Code {1}). Ich poznámky môžu byť neúplné alebo chýbať – pozrite, či nie je nová verzia WolfMarku.",
         [R.Claude_TurnInterrupted] = "prerušené",
         [R.Claude_TurnUnfinished] = "nedokončené",
         [R.Claude_FormatWarning] = "Import tomuto transkriptu nerozumie (Claude Code {0}): {1}. Niečo tu môže chýbať – WolfMark treba aktualizovať.",

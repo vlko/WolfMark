@@ -159,6 +159,35 @@ internal sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial CleanupStatus? CleanupWarning { get; private set; }
 
+    /// <summary>
+    /// The import does not understand some transcripts (M13-07): Claude Code changed their format and the app needs
+    /// an update. Shown until it is closed; closed, it stays away until the number of such transcripts changes.
+    /// </summary>
+    [ObservableProperty]
+    public partial ClaudeFormatWarning? FormatWarning { get; private set; }
+
+    private int _formatWarningClosedAt = -1;
+
+    public void CloseFormatWarning()
+    {
+        _formatWarningClosedAt = FormatWarning?.Transcripts ?? -1;
+        FormatWarning = null;
+    }
+
+    /// <summary>What the last import said about transcripts it does not understand.</summary>
+    internal void ShowFormatWarning(int transcripts, string? version)
+    {
+        if (transcripts <= 0)
+        {
+            _formatWarningClosedAt = -1;
+            FormatWarning = null;
+        }
+        else if (transcripts != _formatWarningClosedAt)
+        {
+            FormatWarning = new ClaudeFormatWarning(transcripts, string.IsNullOrWhiteSpace(version) ? "?" : version);
+        }
+    }
+
     /// <summary>Calendar panel shows the whole month instead of the week band.</summary>
     [ObservableProperty]
     public partial bool IsCalendarExpanded { get; private set; }
@@ -830,6 +859,7 @@ internal sealed partial class MainViewModel : ObservableObject
 
         ClaudeStatusIsError = false;
         ClaudeStatus = text;
+        ShowFormatWarning(r.NotUnderstood, r.NotUnderstoodVersion);
         if (r.NotesCreated + r.NotesUpdated > 0)
         {
             LogSynced(r.NotesCreated, r.NotesUpdated);
@@ -927,3 +957,6 @@ internal sealed partial class RailTagViewModel(string tag, int count) : Observab
     [ObservableProperty]
     public partial bool IsActive { get; set; }
 }
+
+/// <summary>Transcripts of Claude Code the import does not understand, and the version that wrote the newest of them.</summary>
+public sealed record ClaudeFormatWarning(int Transcripts, string Version);

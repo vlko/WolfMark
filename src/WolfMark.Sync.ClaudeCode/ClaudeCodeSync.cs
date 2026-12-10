@@ -25,8 +25,12 @@ public sealed class ClaudeCodeSyncOptions
     public TurnLabels Labels { get; init; } = TurnLabels.Default;
 }
 
-/// <param name="NotUnderstood">Transcripts read in this run that the parser does not understand (M13-07).</param>
-public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpdated, int PromptsSeen, int NotUnderstood = 0);
+/// <param name="NotUnderstood">
+/// Transcripts the parser does not understand (M13-07) – all of them that are still there, not only those read in
+/// this run: an unchanged transcript is not read again, and the app must go on saying so.
+/// </param>
+/// <param name="NotUnderstoodVersion">The Claude Code version that wrote the newest of them.</param>
+public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpdated, int PromptsSeen, int NotUnderstood = 0, string? NotUnderstoodVersion = null);
 
 /// <summary>
 /// Imports human prompts from Claude Code transcripts as <c>ClaudeCode_HHmm.md</c> notes – one per
@@ -93,7 +97,7 @@ public sealed partial class ClaudeCodeSync
         var stamp = RenderVersion + (_options.ImportAnswers ? "|answers|" : "|no answers|") + _options.Labels.Stamp;
         var rerender = await _db.ReadAsync(LoadRenderStamp, ct).ConfigureAwait(false) != stamp;
 
-        int parsed = 0, created = 0, updated = 0, prompts = 0, notUnderstood = 0;
+        int parsed = 0, created = 0, updated = 0, prompts = 0;
         var transcripts = Directory.EnumerateFiles(ProjectsDirectory, "*.jsonl", new EnumerationOptions { RecurseSubdirectories = false, IgnoreInaccessible = true })
             .Concat(Directory.EnumerateDirectories(ProjectsDirectory).SelectMany(d => Directory.EnumerateFiles(d, "*.jsonl")))
             .Select(p => new FileInfo(p))
@@ -134,9 +138,13 @@ public sealed partial class ClaudeCodeSync
             var problems = health.Problems;
             if (problems.Count > 0)
             {
-                notUnderstood++;
                 LogNotUnderstood(file.FullName, health.Version ?? "?", string.Join(", ", problems));
             }
+
+            // Remembered with the transcript: it is not read again until it changes, and a transcript without a single
+            // prompt leaves no note that could carry the warning.
+            var problemVersion = problems.Count > 0 ? health.Version ?? string.Empty : null;
+            await _db.WriteAsync(c => SaveProblem(c, key, problemVersion), ct).ConfigureAwait(false);
 
             var tz = _time.LocalTimeZone;
             var groups = sessionPrompts
@@ -170,8 +178,10 @@ public sealed partial class ClaudeCodeSync
             await _db.WriteAsync(c => SaveRenderStamp(c, stamp), ct).ConfigureAwait(false);
         }
 
+        var present = transcripts.Select(f => f.FullName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var notUnderstood = await _db.WriteAsync(c => ProblemsOf(c, present), ct).ConfigureAwait(false);
         LogSynced(parsed, created, updated);
-        return new SyncResult(parsed, created, updated, prompts, notUnderstood);
+        return new SyncResult(parsed, created, updated, prompts, notUnderstood.Count, notUnderstood.Version);
     }
 
     private bool IsExcluded(string? cwd) => cwd is not null && _options.ExcludedProjects.Any(p => IsSameOrUnder(cwd, p));
@@ -263,6 +273,7 @@ public sealed partial class ClaudeCodeSync
             c => c.Execute(
                 """
                 CREATE TABLE IF NOT EXISTS claude_sync_files (path TEXT PRIMARY KEY, size INTEGER NOT NULL, mtime INTEGER NOT NULL) WITHOUT ROWID;
+                CREATE TABLE IF NOT EXISTS claude_sync_problems (path TEXT PRIMARY KEY, version TEXT NOT NULL) WITHOUT ROWID;
                 CREATE TABLE IF NOT EXISTS claude_sync_notes (session_id TEXT NOT NULL, day TEXT NOT NULL, rel_path TEXT NOT NULL, PRIMARY KEY (session_id, day)) WITHOUT ROWID;
                 """),
             ct).ConfigureAwait(false);
@@ -288,6 +299,46 @@ public sealed partial class ClaudeCodeSync
             .With("$p", path).With("$s", size).With("$m", mtime);
         cmd.ExecuteNonQuery();
         return null;
+    }
+
+    /// <summary>A transcript that is not understood (<paramref name="version"/>: its Claude Code version), or one that is again (null).</summary>
+    private static object? SaveProblem(SqliteConnection c, string path, string? version)
+    {
+        using var cmd = version is null
+            ? c.Command("DELETE FROM claude_sync_problems WHERE path = $p;").With("$p", path)
+            : c.Command("INSERT INTO claude_sync_problems (path, version) VALUES ($p, $v) ON CONFLICT(path) DO UPDATE SET version = excluded.version;").With("$p", path).With("$v", version);
+        cmd.ExecuteNonQuery();
+        return null;
+    }
+
+    /// <summary>The transcripts not understood that are still there (those Claude Code has removed are forgotten), and the newest version among them.</summary>
+    private static (int Count, string? Version) ProblemsOf(SqliteConnection c, HashSet<string> present)
+    {
+        var gone = new List<string>();
+        var versions = new List<string>();
+        using (var cmd = c.Command("SELECT path, version FROM claude_sync_problems;"))
+        using (var r = cmd.ExecuteReader())
+        {
+            while (r.Read())
+            {
+                if (present.Contains(r.GetString(0)))
+                {
+                    versions.Add(r.GetString(1));
+                }
+                else
+                {
+                    gone.Add(r.GetString(0));
+                }
+            }
+        }
+
+        foreach (var path in gone)
+        {
+            SaveProblem(c, path, null);
+        }
+
+        var newest = versions.Where(v => v.Length > 0).OrderBy(v => Version.TryParse(v, out var parsed) ? parsed : new Version(0, 0)).LastOrDefault();
+        return (versions.Count, newest);
     }
 
     private static string? LoadRenderStamp(SqliteConnection c)

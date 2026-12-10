@@ -731,7 +731,7 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   nadväzuje na M9-09. *Otvorené:* model (API kľúč alebo lokálny), cena, nedeterministický výsledok vs. M7-04.
 - ⬜ **M13-06 – ⚪ Zápis v reálnom čase cez hooky.** `Stop`/`PostToolUse` popri `UserPromptSubmit` z M7-08 –
   nezávislé od formátu transkriptu; vyžaduje inštaláciu hookov a CLI.
-- 🟨 **M13-07 – 🟡 Kontrola čítania transkriptu.** Formát je interný; keď sa zmení, import potichu prestane niečo
+- ✅ **M13-07 – 🟡 Kontrola čítania transkriptu.** Formát je interný; keď sa zmení, import potichu prestane niečo
   vidieť. Import má poznať, že transkriptu nerozumie, a napísať to do poznámky aj s verziou Claude Code z transkriptu
   – podnet na opravu alebo novú verziu. Bez falošných poplachov na starých a krátkych sedeniach. (Podnet autora
   2026-12-09.)
@@ -745,6 +745,12 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   (obe; vzor: upozornenie na `cleanupPeriodDays`). S M13-02/03 pribudol štvrtý príznak: odpovede bez čitateľného
   obsahu (≥ 5 odpovedí bez jediného známeho bloku, alebo ≥ 3 dokončené ťahy bez textu odpovede). Premenovanie
   nástroja (`Edit`, `Bash`) alebo jeho polí kontrola nepozná – stopa by len schudla.
+  *Oznam v aplikácii (2026-12-10):* transkripty, ktorým import nerozumie, si pamätá pri stave importu
+  (`claude_sync_problems`) – nezmenený transkript sa znova nečíta a oznam musí ostať aj po reštarte. `SyncResult`
+  nesie ich počet a najnovšiu verziu Claude Code; oba editory ukážu oznam „Import z Claude Code nerozumie niektorým
+  transkriptom“ (aj keď nevznikla žiadna poznámka). Zavretý sa vráti, až keď sa počet zmení; zmizne, keď im import
+  po aktualizácii rozumie alebo ich Claude Code zmaže. Testy importu a view modelu; macOS/Linux pozreté na obrázku,
+  Windows nespustené.
 - ✅ **M13-08 – 🟡 Skladací blok v editore.** Markdown prvok, ktorý ukáže prvé tri riadky textu a zvyšok až po
   rozkliknutí – pre záverečnú odpoveď (M13-03) a stopu (M13-02). (Podnet autora 2026-12-09; syntax: dlhý citát `>`
   skladaný len zobrazením, ADR 0019.)

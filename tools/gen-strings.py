@@ -113,6 +113,8 @@ S = {
  "Claude_CleanupTitle": ("Claude Code deletes old transcripts", "Claude Code maže staré prepisy"),
  "Claude_CleanupMessage": ("cleanupPeriodDays is {0}; older prompts cannot be imported.", "cleanupPeriodDays je {0}; staršie prompty sa nedajú naimportovať."),
  "Claude_CleanupFix": ("Keep 365 days", "Uchovávať 365 dní"),
+ "Claude_FormatTitle": ("The Claude Code import does not understand some transcripts", "Import z Claude Code nerozumie niektorým transkriptom"),
+ "Claude_FormatMessage": ("Transcripts: {0} (Claude Code {1}). Their notes may be incomplete or missing – check for a WolfMark update.", "Transkripty: {0} (Claude Code {1}). Ich poznámky môžu byť neúplné alebo chýbať – pozrite, či nie je nová verzia WolfMarku."),
  "Claude_TurnInterrupted": ("interrupted", "prerušené"),
  "Claude_TurnUnfinished": ("unfinished", "nedokončené"),
  "Claude_FormatWarning": ("The import does not understand this transcript (Claude Code {0}): {1}. Something may be missing here – WolfMark needs an update.", "Import tomuto transkriptu nerozumie (Claude Code {0}): {1}. Niečo tu môže chýbať – WolfMark treba aktualizovať."),

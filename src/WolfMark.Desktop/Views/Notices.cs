@@ -53,6 +53,15 @@ internal sealed class Notices : StackPanel
             return vm.CleanupWarning is not null;
         });
 
+        // The import does not understand some transcripts (M13-07): closable, back when their number changes.
+        var format = Notice(Strings.Get(R.Claude_FormatTitle), string.Empty, warning: true);
+        format.Closed = vm.CloseFormatWarning;
+        Bind(format, vm, nameof(MainViewModel.FormatWarning), () =>
+        {
+            format.Message.Text = vm.FormatWarning is { } f ? Strings.Format(R.Claude_FormatMessage, f.Transcripts, f.Version) : string.Empty;
+            return vm.FormatWarning is not null;
+        });
+
         // A share from the phone (M12): which one, and a way to it. Further shares update the same notice.
         var share = Notice(Strings.Get(R.Share_NoticeTitle), string.Empty, warning: false,
             (Strings.Get(R.Share_NoticeOpen), () => _ = vm.OpenSharedNoteAsync()));
@@ -71,7 +80,7 @@ internal sealed class Notices : StackPanel
             return vm.ErrorNotice is not null;
         });
 
-        Children.AddRange([error.Root, share.Root, external.Root, deleted.Root, conflict.Root, nonStandard.Root, cleanup.Root]);
+        Children.AddRange([error.Root, share.Root, external.Root, deleted.Root, conflict.Root, nonStandard.Root, cleanup.Root, format.Root]);
         Margin = new Thickness(24, 0, 24, 6);
     }
 

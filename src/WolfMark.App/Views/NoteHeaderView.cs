@@ -342,6 +342,15 @@ internal sealed partial class NoteHeaderView
             cleanup.Message = _vm.CleanupWarning is { } w ? Strings.Format(R.Claude_CleanupMessage, w.Days) : string.Empty;
         });
 
+        // The import does not understand some transcripts (M13-07): closable, back when their number changes.
+        var format = Info(Strings.Get(R.Claude_FormatTitle), string.Empty, InfoBarSeverity.Warning, null, null);
+        format.Bind(_vm, nameof(MainViewModel.FormatWarning), () =>
+        {
+            format.IsOpen = _vm.FormatWarning is not null;
+            format.Message = _vm.FormatWarning is { } f ? Strings.Format(R.Claude_FormatMessage, f.Transcripts, f.Version) : string.Empty;
+        });
+        format.Closed += (_, _) => _vm.CloseFormatWarning();
+
         var test = Info(Strings.Get(R.TestNotice_Title), Strings.Get(R.TestNotice_Message), InfoBarSeverity.Informational,
             Strings.Get(R.TestNotice_Action), () => _vm.IsTestNoticeOpen = false);
         test.Bind(_vm, nameof(MainViewModel.IsTestNoticeOpen), () => test.IsOpen = _vm.IsTestNoticeOpen);
@@ -367,7 +376,7 @@ internal sealed partial class NoteHeaderView
 
         // The area exists only while a notice is open: closed InfoBars take no space, but spacing and
         // margins would leave an empty strip. Each open bar gets its own gap instead.
-        var bars = new[] { error, share, external, deleted, conflict, nonStandard, cleanup, test };
+        var bars = new[] { error, share, external, deleted, conflict, nonStandard, cleanup, format, test };
         var panel = Ui.Ui.VStack(0, bars);
         void Update()
         {

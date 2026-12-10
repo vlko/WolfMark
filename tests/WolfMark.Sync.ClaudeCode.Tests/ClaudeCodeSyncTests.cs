@@ -244,10 +244,43 @@ public sealed class ClaudeCodeSyncTests : IAsyncLifetime
 
         var result = await CreateSync().SyncAsync(Ct);
 
-        Assert.Equal(1, result.NotUnderstood);
+        Assert.Equal((1, "2.4.0"), (result.NotUnderstood, result.NotUnderstoodVersion));
         var note = await File.ReadAllTextAsync(Path.Combine(Root, Assert.Single(NoteFiles())), Ct);
         Assert.Contains("\n> ⚠ The import does not understand this transcript (Claude Code 2.4.0): no end of a turn found.", note);
         Assert.Contains("### 10:00\n\nPrompt 0\n", note); // what was understood is still imported
+    }
+
+    [Fact]
+    public async Task Transcripts_not_understood_are_counted_until_they_are_gone_even_without_a_note()
+    {
+        // A later Claude Code writes prompts as another record type: no prompt is found, so no note can say so.
+        string[] Unknown(string version) =>
+        [
+            .. Enumerable.Range(0, 4).SelectMany(i => new[]
+            {
+                Samples.User("u" + i, $"2026-10-15T1{i}:00:00Z", Samples.Text("Prompt " + i)).Replace("\"type\":\"user\"", "\"type\":\"human\"", StringComparison.Ordinal).Replace("\"version\":\"2.1.0\"", $"\"version\":\"{version}\"", StringComparison.Ordinal),
+                Samples.Assistant("e" + i, $"2026-10-15T1{i}:01:00Z", "end_turn"),
+            }),
+        ];
+        await File.WriteAllLinesAsync(Transcript, Unknown("2.4.0"), Ct);
+        var other = Path.Combine(ProjectDir, "other.jsonl");
+        await File.WriteAllLinesAsync(other, Unknown("2.10.1"), Ct);
+        var sync = CreateSync();
+
+        var first = await sync.SyncAsync(Ct);
+        Assert.Empty(NoteFiles());
+        Assert.Equal((2, "2.10.1"), (first.NotUnderstood, first.NotUnderstoodVersion)); // the newest version, not the last in the alphabet
+
+        // Nothing changed and nothing is read again – the app still has to say it.
+        var second = await sync.SyncAsync(Ct);
+        Assert.Equal((0, 2, "2.10.1"), (second.FilesParsed, second.NotUnderstood, second.NotUnderstoodVersion));
+
+        // One transcript is understood again (here: rewritten), the other was removed by Claude Code.
+        await File.WriteAllLinesAsync(Transcript, WorkedTranscript, Ct);
+        File.Delete(other);
+        var third = await sync.SyncAsync(Ct);
+        Assert.Equal((0, null), (third.NotUnderstood, third.NotUnderstoodVersion));
+        Assert.NotEmpty(NoteFiles());
     }
 
     [Fact]
