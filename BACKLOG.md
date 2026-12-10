@@ -504,6 +504,14 @@ Z review 2026-11-17 (čítanie kódu, tri prieskumy). Poradie: najprv strata dá
 
 Návrhy funkcií z review (mimo existujúcich M9): hľadanie a nahradenie v poznámke (Ctrl+F/H), obnova z koša v UI,
 záloha/verzie poznámok (SPEC §7), osnova dlhej poznámky, pripnuté poznámky.
+- ✅ **M11-18 – Štart, keď predvolené písmo systému nefunguje (macOS/Linux).** Pod `LANG=sk_SK.UTF-8` (aj `cs_CZ`)
+  aplikácia spadla pri vytváraní editora: „Could not create glyphTypeface. Font family: $Default“. Skia/fontconfig
+  tam ako predvolené písmo vrátili písmo bez mena, ktoré sa nedá načítať; písma pýtané menom sa našli. Videné vo WSL
+  kontajneri bez DejaVu/Noto – na bežnom desktope sa to stať nemusí, ale pád pri štarte je privysoká cena.
+  *Stav (2026-12-10):* `DefaultFont.Replacement()` pred štartom overí predvolené písmo a ak nefunguje, nastaví
+  prvé dostupné z bežných (`Noto Sans`, `DejaVu Sans`, … `Liberation Sans`, `FreeSans`), inak písmo, ktoré systém má
+  pre latinku. Keď predvolené funguje, nič sa nemení. Overené spustením pod `C`, `sk_SK.UTF-8`, `cs_CZ.UTF-8`
+  (predtým pád, teraz 9/9 snímok), `smoke-linux.sh` 28/28. Na macOS nespustené.
 
 ## M12 – Android a zdieľanie 🟡
 

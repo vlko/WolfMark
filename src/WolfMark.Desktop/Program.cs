@@ -26,7 +26,14 @@ internal static class Program
         Strings.Source = DesktopStrings.Get;
         try
         {
-            return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+            var builder = AppBuilder.Configure<App>().UsePlatformDetect();
+            if (Infrastructure.DefaultFont.Replacement() is { } family)
+            {
+                // The system's default font cannot be used (see DefaultFont): without this the app would not start.
+                builder = builder.With(new Avalonia.Media.FontManagerOptions { DefaultFamilyName = family });
+            }
+
+            return builder.StartWithClassicDesktopLifetime(args);
         }
         finally
         {
