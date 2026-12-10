@@ -334,9 +334,15 @@ internal sealed class MarkdownTextEditor : UserControl
         }
     }
 
-    public void Load(string text, bool caretToEnd, bool readOnly)
+    /// <param name="keepView">
+    /// The same note in another version (reloaded from disk): the view stays on the line it shows, the caret where
+    /// it was and opened quotes open – a note that is rewritten while it is read must not jump.
+    /// </param>
+    public void Load(string text, bool caretToEnd, bool readOnly, bool keepView = false)
     {
         text = text.Replace("\r\n", "\n");
+        var caret = _editor.CaretOffset;
+        _keptView = keepView ? ViewAnchor() : null;
         _applying++;
         try
         {
@@ -344,13 +350,20 @@ internal sealed class MarkdownTextEditor : UserControl
             _tables = [];
             UpdateTableFolds();
             _quotes = [];
-            _openQuotes.Clear();
+            if (!keepView)
+            {
+                _openQuotes.Clear(); // another note
+            }
+
             UpdateQuoteFolds();
             _segments.Clear();
+            var open = _openQuotes.ToArray();
             _editor.Document.Text = text;
+            _openQuotes.Clear();
+            _openQuotes.UnionWith(open); // replacing the text is no edit: the quotes did not move with it
             _editor.Document.UndoStack.ClearAll();
             _editor.IsReadOnly = readOnly;
-            _editor.CaretOffset = caretToEnd ? text.Length : 0;
+            _editor.CaretOffset = keepView ? Math.Min(caret, text.Length) : caretToEnd ? text.Length : 0;
             _text = text;
         }
         finally
@@ -362,7 +375,46 @@ internal sealed class MarkdownTextEditor : UserControl
         _editor.Opacity = 0;
         _reveal.Start();
         _highlighter.Request(text);
-        Dispatcher.UIThread.Post(() => _editor.TextArea.Caret.BringCaretToView(), DispatcherPriority.Background);
+        if (!keepView)
+        {
+            Dispatcher.UIThread.Post(() => _editor.TextArea.Caret.BringCaretToView(), DispatcherPriority.Background);
+        }
+    }
+
+    /// <summary>The view of a note being loaded again, taken before its text was replaced: put back once the new text is lexed and folded.</summary>
+    private (int Line, double Delta)? _keptView;
+
+    /// <summary>The first line in view (1-based) and how far above the view's top it starts.</summary>
+    private (int Line, double Delta)? ViewAnchor()
+    {
+        var view = _editor.TextArea.TextView;
+        if (view.VerticalOffset <= 0 || !view.VisualLinesValid || view.VisualLines.Count == 0)
+        {
+            return null;
+        }
+
+        var first = view.VisualLines[0];
+        return (first.FirstDocumentLine.LineNumber, first.VisualTop - view.VerticalOffset);
+    }
+
+    private void RestoreKeptView()
+    {
+        if (_keptView is not { } kept)
+        {
+            return;
+        }
+
+        _keptView = null;
+        void Scroll()
+        {
+            if (kept.Line <= _editor.Document.LineCount)
+            {
+                _editor.ScrollToVerticalOffset(Math.Max(0, _editor.TextArea.TextView.GetVisualTopByDocumentLine(kept.Line) - kept.Delta));
+            }
+        }
+
+        Scroll();
+        Dispatcher.UIThread.Post(Scroll, DispatcherPriority.Background); // again once the folded text is laid out
     }
 
     public void FocusEditor() => _editor.Focus();
@@ -558,6 +610,7 @@ internal sealed class MarkdownTextEditor : UserControl
         UpdateTableFolds(); // after the quotes: a table a folded quote cuts is no grid
         UpdateQuoteFolds();
         Redraw();
+        RestoreKeptView();
         Reveal();
         OnCaretMoved();
     }

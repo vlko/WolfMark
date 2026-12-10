@@ -9,5 +9,6 @@
     <None Include="..\..\testdata\markdown-editing.json" Link="testdata\markdown-editing.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\testdata\markdown-lexer.json" Link="testdata\markdown-lexer.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\testdata\quote-folds.json" Link="testdata\quote-folds.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\testdata\line-diff.json" Link="testdata\line-diff.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

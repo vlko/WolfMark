@@ -500,7 +500,12 @@ internal sealed partial class MainWindow : Window
             _editor.NoteDirectory = editorVm.Path is { } notePath
                 ? Path.GetDirectoryName(_host.Engine.GetFullPath(notePath))
                 : _host.Engine.GetDayDirectory(editorVm.Day);
-            _editor.Load(request.Text, request.CaretToEnd, editorVm.IsReadOnly);
+            _editor.Load(request.Text, request.CaretToEnd, editorVm.IsReadOnly, request.KeepView);
+            if (request.KeepView)
+            {
+                return; // the same note in a newer version: neither the view nor the focus moves
+            }
+
             _editor.FocusEditor();
             if (request.CaretOffset is { } offset)
             {

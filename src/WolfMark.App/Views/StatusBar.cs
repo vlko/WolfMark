@@ -20,8 +20,8 @@ internal sealed partial class StatusBar : UserControl
 
         // Index: progress while scanning, otherwise the note count.
         var index = Item(Glyphs.Sync, out var indexText);
-        index.Bind(vm, [nameof(MainViewModel.StatusText), nameof(MainViewModel.IsIndexing), nameof(MainViewModel.NoteCount)], () =>
-            indexText.Text = (vm.IsIndexing ? vm.StatusText : Strings.Notes(vm.NoteCount)).ToUpper(CultureInfo.CurrentCulture));
+        index.Bind(vm, [nameof(MainViewModel.StatusText), nameof(MainViewModel.IsIndexing), nameof(MainViewModel.NoteCount), nameof(MainViewModel.StatusNotice)], () =>
+            indexText.Text = (vm.IsIndexing ? vm.StatusText : vm.StatusNotice ?? Strings.Notes(vm.NoteCount)).ToUpper(CultureInfo.CurrentCulture));
 
         // Claude Code: click = sync now.
         var claudeLabel = Typo.Caps(string.Empty, 11.5, Palette.InkTertiary);

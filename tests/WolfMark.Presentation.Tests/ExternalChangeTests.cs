@@ -1,7 +1,9 @@
 using WolfMark.App;
 using WolfMark.App.ViewModels;
 using WolfMark.Core.Events;
+using WolfMark.Core.Markdown;
 using WolfMark.Core.Notes;
+using WolfMark.Core.Settings;
 
 namespace WolfMark.Presentation.Tests;
 
@@ -252,6 +254,246 @@ public sealed class ExternalChangeTests : IAsyncLifetime
 
         Assert.Equal("# Stále tu", await OnDiskAsync());
         Assert.False(_editor.ExternalChangePending);
+    }
+
+    // ---------------------------------------------------------------- written by the app itself (M13-11)
+
+    [Fact]
+    public async Task A_note_rewritten_by_the_app_is_loaded_again_and_the_view_stays()
+    {
+        // The Claude Code import rewrites the open note through the engine: no watcher event, a local one.
+        var loads = new List<LoadRequest>();
+        var reloaded = 0;
+        _editor.LoadRequested += (_, request) => loads.Add(request);
+        _editor.ReloadedFromDisk += (_, _) => reloaded++;
+
+        await _host.Engine.SaveAsync(_path, "# Prepísaná importom", Ct);
+        await _editor.OnNoteEventAsync(new NoteChanged(_path, ChangeOrigin.Local));
+
+        Assert.Equal("# Prepísaná importom", _editor.Text);
+        Assert.True(Assert.Single(loads).KeepView);
+        Assert.Equal(1, reloaded);
+        Assert.False(_editor.ExternalChangePending);
+    }
+
+    [Fact]
+    public async Task A_note_rewritten_by_the_app_under_unsaved_edits_asks()
+    {
+        _editor.OnTextEdited("# Rozpísané");
+        await _host.Engine.SaveAsync(_path, "# Prepísaná inde v aplikácii", Ct);
+
+        await _editor.OnNoteEventAsync(new NoteChanged(_path, ChangeOrigin.Local));
+
+        Assert.True(_editor.ExternalChangePending);
+        Assert.Equal("# Rozpísané", _editor.Text);
+    }
+
+    [Fact]
+    public async Task The_editors_own_save_loads_nothing()
+    {
+        var loads = 0;
+        _editor.LoadRequested += (_, _) => loads++;
+
+        _editor.OnTextEdited("# Moja");
+        await _editor.FlushAsync();
+        await _editor.OnNoteEventAsync(new NoteChanged(_path, ChangeOrigin.Local));
+
+        Assert.Equal(0, loads);
+        Assert.Equal("# Moja", _editor.Text);
+        Assert.Equal(SaveState.Saved, _editor.SaveState);
+    }
+
+    [Fact]
+    public async Task A_read_only_import_note_follows_the_import()
+    {
+        var note = await _host.Engine.CreateAsync(At.AddMinutes(5), "ClaudeCode", "# WolfMark\n\n### 14:08\n\nprvý", Ct);
+        await _editor.OpenAsync(note);
+        Assert.True(_editor.IsReadOnly);
+        var loads = new List<LoadRequest>();
+        _editor.LoadRequested += (_, request) => loads.Add(request);
+
+        await _host.Engine.SaveAsync(note, "# WolfMark\n\n### 14:08\n\nprvý\n\n### 14:20\n\ndruhý", Ct);
+        await _editor.OnNoteEventAsync(new NoteChanged(note, ChangeOrigin.Local));
+
+        Assert.EndsWith("druhý", _editor.Text);
+        Assert.True(_editor.IsReadOnly);
+        Assert.True(Assert.Single(loads).KeepView);
+    }
+
+    [Fact]
+    public async Task Opening_another_note_does_not_keep_the_view()
+    {
+        var other = await _host.Engine.CreateAsync(At.AddMinutes(1), "doma", "# Iná", Ct);
+        var loads = new List<LoadRequest>();
+        _editor.LoadRequested += (_, request) => loads.Add(request);
+
+        await _editor.OpenAsync(other);
+
+        Assert.False(Assert.Single(loads).KeepView);
+    }
+
+    // ---------------------------------------------------------------- the difference and four answers (ADR 0020)
+
+    private async Task<NoteConflict> ConflictAsync(string mine = "# Pôvodná\nmoja", string theirs = "# Pôvodná\nz telefónu")
+    {
+        _editor.OnTextEdited(mine);
+        await ChangeOnDiskAsync(theirs);
+        await _editor.OnNoteEventAsync(new NoteChanged(_path, ChangeOrigin.External));
+        Assert.True(_editor.ExternalChangePending);
+        var conflict = await _editor.LoadConflictAsync();
+        Assert.NotNull(conflict);
+        return conflict;
+    }
+
+    [Fact]
+    public async Task A_conflict_shows_both_versions_and_their_difference()
+    {
+        var conflict = await ConflictAsync();
+
+        Assert.Equal("# Pôvodná\nmoja", conflict.Mine);
+        Assert.Equal("# Pôvodná\nz telefónu", conflict.Theirs);
+        Assert.Equal(
+            [new DiffLine(DiffKind.Same, "# Pôvodná"), new DiffLine(DiffKind.Mine, "moja"), new DiffLine(DiffKind.Theirs, "z telefónu")],
+            conflict.Lines);
+        Assert.True(_editor.ExternalChangePending); // looking decides nothing
+    }
+
+    [Fact]
+    public async Task The_same_text_on_both_sides_is_no_conflict()
+    {
+        _editor.OnTextEdited("# To isté");
+        await ChangeOnDiskAsync("# To isté");
+        await _editor.OnNoteEventAsync(new NoteChanged(_path, ChangeOrigin.External));
+
+        Assert.Null(await _editor.LoadConflictAsync());
+
+        Assert.False(_editor.ExternalChangePending);
+        _editor.OnTextEdited("# To isté, a ďalej");
+        await _editor.FlushAsync();
+        Assert.Equal("# To isté, a ďalej", await OnDiskAsync());
+    }
+
+    [Fact]
+    public async Task Keeping_mine_writes_over_the_version_that_was_shown()
+    {
+        var conflict = await ConflictAsync();
+
+        await _editor.ResolveAsync(conflict, ConflictChoice.KeepMine);
+
+        Assert.Equal("# Pôvodná\nmoja", await OnDiskAsync());
+        Assert.False(_editor.ExternalChangePending);
+        Assert.Equal(SaveState.Saved, _editor.SaveState);
+    }
+
+    [Fact]
+    public async Task Keeping_mine_does_not_write_over_a_version_nobody_saw()
+    {
+        var conflict = await ConflictAsync();
+        await ChangeOnDiskAsync("# Pôvodná\nz telefónu, znova");
+
+        await _editor.ResolveAsync(conflict, ConflictChoice.KeepMine);
+
+        Assert.Equal("# Pôvodná\nz telefónu, znova", await OnDiskAsync());
+        Assert.True(_editor.ExternalChangePending);
+        Assert.Equal("# Pôvodná\nmoja", _editor.Text);
+    }
+
+    [Fact]
+    public async Task Taking_the_newer_drops_what_was_typed()
+    {
+        var conflict = await ConflictAsync();
+
+        await _editor.ResolveAsync(conflict, ConflictChoice.TakeTheirs);
+
+        Assert.Equal("# Pôvodná\nz telefónu", _editor.Text);
+        Assert.Equal("# Pôvodná\nz telefónu", await OnDiskAsync());
+        Assert.False(_editor.ExternalChangePending);
+    }
+
+    [Fact]
+    public async Task Saving_mine_as_new_keeps_both_and_shows_the_newer()
+    {
+        var day = Path.GetDirectoryName(FullPath)!;
+        var before = Directory.GetFiles(day, "*.md");
+        var conflict = await ConflictAsync();
+
+        await _editor.ResolveAsync(conflict, ConflictChoice.SaveMineAsNew);
+
+        Assert.Equal("# Pôvodná\nz telefónu", await OnDiskAsync());
+        Assert.Equal("# Pôvodná\nmoja", await File.ReadAllTextAsync(Assert.Single(Directory.GetFiles(day, "*.md").Except(before)), Ct));
+        Assert.Equal(_path, _editor.Path);
+        Assert.Equal("# Pôvodná\nz telefónu", _editor.Text);
+        Assert.False(_editor.ExternalChangePending);
+    }
+
+    [Fact]
+    public async Task Editing_by_hand_puts_both_versions_in_the_text_and_saves_once_the_markers_are_gone()
+    {
+        var conflict = await ConflictAsync();
+        LoadRequest? shown = null;
+        _editor.LoadRequested += (_, request) => shown = request;
+        _editor.Mode = EditorMode.Formatted;
+
+        await _editor.ResolveAsync(conflict, ConflictChoice.MergeByHand);
+
+        Assert.True(_editor.IsMerging);
+        Assert.Equal(EditorMode.Raw, _editor.Mode); // the markers as written: ">>>>>>>" is a quote when formatted
+        Assert.False(_editor.ExternalChangePending);
+        Assert.True(LineDiff.HasMarkers(_editor.Text));
+        Assert.Contains("moja\n=======\nz telefónu", _editor.Text);
+        Assert.Equal(_editor.Text, shown?.Text);
+        Assert.Equal(_editor.Text.IndexOf(LineDiff.MarkMine, StringComparison.Ordinal), shown?.CaretOffset);
+
+        // With the markers in it the text is not written.
+        await _editor.FlushAsync();
+        Assert.Equal("# Pôvodná\nz telefónu", await OnDiskAsync());
+        Assert.Equal(SaveState.Pending, _editor.SaveState);
+
+        _editor.OnTextEdited("# Pôvodná\nmoja aj z telefónu");
+        await _editor.FlushAsync();
+
+        Assert.Equal("# Pôvodná\nmoja aj z telefónu", await OnDiskAsync());
+        Assert.False(_editor.IsMerging);
+        Assert.Equal(SaveState.Saved, _editor.SaveState);
+        Assert.Equal(EditorMode.Formatted, _editor.Mode);
+    }
+
+    [Fact]
+    public async Task Leaving_a_half_merged_text_makes_it_a_note_of_its_own()
+    {
+        var day = Path.GetDirectoryName(FullPath)!;
+        var before = Directory.GetFiles(day, "*.md");
+        var conflict = await ConflictAsync();
+        await _editor.ResolveAsync(conflict, ConflictChoice.MergeByHand);
+        var merged = _editor.Text;
+
+        await _editor.NewAsync(null);
+
+        Assert.Equal("# Pôvodná\nz telefónu", await OnDiskAsync());
+        Assert.Equal(merged, await File.ReadAllTextAsync(Assert.Single(Directory.GetFiles(day, "*.md").Except(before)), Ct));
+        Assert.False(_editor.IsMerging);
+    }
+
+    [Fact]
+    public async Task Conflict_markers_typed_into_a_note_are_ordinary_text()
+    {
+        // A note about version control: only a text that came from "edit by hand" waits for its markers to go.
+        _editor.OnTextEdited("<<<<<<< HEAD\na\n=======\nb\n>>>>>>> vetva");
+        await _editor.FlushAsync();
+
+        Assert.Equal("<<<<<<< HEAD\na\n=======\nb\n>>>>>>> vetva", await OnDiskAsync());
+    }
+
+    [Fact]
+    public async Task Closing_the_difference_without_an_answer_changes_nothing()
+    {
+        var conflict = await ConflictAsync();
+
+        await _editor.ResolveAsync(conflict, ConflictChoice.Later);
+
+        Assert.True(_editor.ExternalChangePending);
+        Assert.Equal("# Pôvodná\nmoja", _editor.Text);
+        Assert.Equal("# Pôvodná\nz telefónu", await OnDiskAsync());
     }
 
     public async ValueTask DisposeAsync()

@@ -1,0 +1,191 @@
+{
+  "about": "Line difference of two versions of a note (desktop LineDiff, Android LineDiff.kt; ADR 0018, 0020). Texts use \\n. diff and compact list one entry per line: the first character is the kind (= same, - only mine, + only theirs, ~ a gap of unchanged lines whose count follows), then a space, then the line. compact keeps `context` lines around every change. merged is both versions in one text with the labels given; markers says whether a text still has a block of such markers.",
+  "context": 2,
+  "mineLabel": "moja",
+  "theirsLabel": "novšia",
+  "cases": [
+    {
+      "name": "a changed line and an added one",
+      "mine": "# Porada\n\n- [x] zavolať\n- [ ] poslať\nkoniec",
+      "theirs": "# Porada\n\n- [ ] zavolať\n- [ ] poslať\npridané na počítači\nkoniec",
+      "diff": [
+        "= # Porada",
+        "= ",
+        "- - [x] zavolať",
+        "+ - [ ] zavolať",
+        "= - [ ] poslať",
+        "+ pridané na počítači",
+        "= koniec"
+      ],
+      "compact": [
+        "= # Porada",
+        "= ",
+        "- - [x] zavolať",
+        "+ - [ ] zavolať",
+        "= - [ ] poslať",
+        "+ pridané na počítači",
+        "= koniec"
+      ],
+      "merged": "# Porada\n\n<<<<<<< moja\n- [x] zavolať\n=======\n- [ ] zavolať\n>>>>>>> novšia\n- [ ] poslať\n<<<<<<< moja\n=======\npridané na počítači\n>>>>>>> novšia\nkoniec"
+    },
+    {
+      "name": "the same text has no difference",
+      "mine": "a\nb",
+      "theirs": "a\nb",
+      "diff": [
+        "= a",
+        "= b"
+      ],
+      "compact": [
+        "~ 2"
+      ],
+      "merged": "a\nb"
+    },
+    {
+      "name": "one line replaced",
+      "mine": "a",
+      "theirs": "b",
+      "diff": [
+        "- a",
+        "+ b"
+      ],
+      "compact": [
+        "- a",
+        "+ b"
+      ],
+      "merged": "<<<<<<< moja\na\n=======\nb\n>>>>>>> novšia"
+    },
+    {
+      "name": "a line break at the end is a line",
+      "mine": "a\n",
+      "theirs": "a",
+      "diff": [
+        "= a",
+        "- "
+      ],
+      "compact": [
+        "= a",
+        "- "
+      ],
+      "merged": "a\n<<<<<<< moja\n\n=======\n>>>>>>> novšia"
+    },
+    {
+      "name": "only one side has the end",
+      "mine": "# Porada\nkoniec\nlen u mňa",
+      "theirs": "# Porada\nkoniec",
+      "diff": [
+        "= # Porada",
+        "= koniec",
+        "- len u mňa"
+      ],
+      "compact": [
+        "= # Porada",
+        "= koniec",
+        "- len u mňa"
+      ],
+      "merged": "# Porada\nkoniec\n<<<<<<< moja\nlen u mňa\n=======\n>>>>>>> novšia"
+    },
+    {
+      "name": "long unchanged stretches are folded",
+      "mine": "riadok 1\nriadok 2\nriadok 3\nriadok 4\nriadok 5\nriadok 6\nriadok 7\nriadok 8\nriadok 9\nriadok 10\nmoje\nriadok 11\nriadok 12\nriadok 13\nriadok 14\nriadok 15\nriadok 16\nriadok 17\nriadok 18\nriadok 19\nriadok 20",
+      "theirs": "riadok 1\nriadok 2\nriadok 3\nriadok 4\nriadok 5\nriadok 6\nriadok 7\nriadok 8\nriadok 9\nriadok 10\nriadok 11\nriadok 12\nriadok 13\nriadok 14\nriadok 15\nriadok 16\nriadok 17\nriadok 18\nriadok 19\nriadok 20",
+      "diff": [
+        "= riadok 1",
+        "= riadok 2",
+        "= riadok 3",
+        "= riadok 4",
+        "= riadok 5",
+        "= riadok 6",
+        "= riadok 7",
+        "= riadok 8",
+        "= riadok 9",
+        "= riadok 10",
+        "- moje",
+        "= riadok 11",
+        "= riadok 12",
+        "= riadok 13",
+        "= riadok 14",
+        "= riadok 15",
+        "= riadok 16",
+        "= riadok 17",
+        "= riadok 18",
+        "= riadok 19",
+        "= riadok 20"
+      ],
+      "compact": [
+        "~ 8",
+        "= riadok 9",
+        "= riadok 10",
+        "- moje",
+        "= riadok 11",
+        "= riadok 12",
+        "~ 8"
+      ],
+      "merged": "riadok 1\nriadok 2\nriadok 3\nriadok 4\nriadok 5\nriadok 6\nriadok 7\nriadok 8\nriadok 9\nriadok 10\n<<<<<<< moja\nmoje\n=======\n>>>>>>> novšia\nriadok 11\nriadok 12\nriadok 13\nriadok 14\nriadok 15\nriadok 16\nriadok 17\nriadok 18\nriadok 19\nriadok 20"
+    },
+    {
+      "name": "a repeated line keeps its place",
+      "mine": "a\nx\na\nb",
+      "theirs": "a\nb",
+      "diff": [
+        "= a",
+        "- x",
+        "- a",
+        "= b"
+      ],
+      "compact": [
+        "= a",
+        "- x",
+        "- a",
+        "= b"
+      ],
+      "merged": "a\n<<<<<<< moja\nx\na\n=======\n>>>>>>> novšia\nb"
+    },
+    {
+      "name": "an empty text against a note",
+      "mine": "",
+      "theirs": "# Nová\ntext",
+      "diff": [
+        "- ",
+        "+ # Nová",
+        "+ text"
+      ],
+      "compact": [
+        "- ",
+        "+ # Nová",
+        "+ text"
+      ],
+      "merged": "<<<<<<< moja\n\n=======\n# Nová\ntext\n>>>>>>> novšia"
+    }
+  ],
+  "markers": [
+    {
+      "text": "a\n<<<<<<< moja\nb\n>>>>>>> novšia",
+      "has": true
+    },
+    {
+      "text": "<<<<<<<\na\n=======\n>>>>>>>",
+      "has": true
+    },
+    {
+      "text": "# Porada\n\nNadpis\n=======\n- [x] zavolať",
+      "has": false
+    },
+    {
+      "text": ">>>>>>> citát v citáte\n<<<<<<< nie je blok",
+      "has": false
+    },
+    {
+      "text": "<<<<<<<< osem znakov\n>>>>>>>> osem",
+      "has": false
+    },
+    {
+      "text": "> citát\n>> vnorený",
+      "has": false
+    },
+    {
+      "text": "",
+      "has": false
+    }
+  ]
+}

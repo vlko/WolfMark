@@ -117,6 +117,48 @@
   <data name="External_Keep" xml:space="preserve">
     <value>Ponechať moje</value>
   </data>
+  <data name="External_Diff" xml:space="preserve">
+    <value>Zobraziť rozdiel</value>
+  </data>
+  <data name="Diff_Title" xml:space="preserve">
+    <value>Zmenené mimo aplikácie</value>
+  </data>
+  <data name="Diff_Legend" xml:space="preserve">
+    <value>− len tu   + len v súbore</value>
+  </data>
+  <data name="Diff_Gap" xml:space="preserve">
+    <value>… nezmenené riadky: {0}</value>
+  </data>
+  <data name="Diff_KeepMine" xml:space="preserve">
+    <value>Ponechať moju</value>
+  </data>
+  <data name="Diff_TakeTheirs" xml:space="preserve">
+    <value>Vziať novšiu</value>
+  </data>
+  <data name="Diff_SaveAsNew" xml:space="preserve">
+    <value>Uložiť moju ako novú</value>
+  </data>
+  <data name="Diff_Merge" xml:space="preserve">
+    <value>Upraviť ručne</value>
+  </data>
+  <data name="Diff_Close" xml:space="preserve">
+    <value>Rozhodnúť neskôr</value>
+  </data>
+  <data name="Diff_MineLabel" xml:space="preserve">
+    <value>tento počítač</value>
+  </data>
+  <data name="Diff_TheirsLabel" xml:space="preserve">
+    <value>súbor</value>
+  </data>
+  <data name="Merging_Title" xml:space="preserve">
+    <value>V texte sú obe verzie</value>
+  </data>
+  <data name="Merging_Message" xml:space="preserve">
+    <value>Poznámka sa uloží, keď z nej zmiznú značky konfliktu (&lt;&lt;&lt;&lt;&lt;&lt;&lt;, =======, &gt;&gt;&gt;&gt;&gt;&gt;&gt;).</value>
+  </data>
+  <data name="Status_Reloaded" xml:space="preserve">
+    <value>Načítaná novšia verzia</value>
+  </data>
   <data name="Deleted_Title" xml:space="preserve">
     <value>Poznámka bola zmazaná</value>
   </data>

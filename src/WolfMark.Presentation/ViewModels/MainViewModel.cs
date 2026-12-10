@@ -23,6 +23,7 @@ internal sealed partial class MainViewModel : ObservableObject
     private readonly ILogger _logger;
     private readonly Debouncer _historyRefresh = new(TimeSpan.FromMilliseconds(300));
     private readonly Debouncer _externalSave = new(TimeSpan.FromSeconds(1));
+    private readonly Debouncer _statusNoticeEnd = new(TimeSpan.FromSeconds(4));
     private readonly HashSet<DateOnly> _pendingDays = [];
     private bool _initialized;
     private long _lastTick;
@@ -47,6 +48,7 @@ internal sealed partial class MainViewModel : ObservableObject
         // Another note in the editor (opened, new, reloaded from disk): a find bar left open would show the query and
         // the count of the note before.
         Editor.LoadRequested += (_, _) => Find.Close();
+        Editor.ReloadedFromDisk += (_, _) => ShowStatusNotice(Strings.Get(R.Status_Reloaded));
         Search.ResultInvoked += async (_, note) =>
         {
             IsSearchOpen = false;
@@ -106,6 +108,13 @@ internal sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatusText { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Status bar: something that just happened and needs no answer (the open note was loaded again in a newer
+    /// version) – shown for a moment in place of the number of notes.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? StatusNotice { get; private set; }
 
     [ObservableProperty]
     public partial int ConflictCount { get; private set; }
@@ -864,6 +873,16 @@ internal sealed partial class MainViewModel : ObservableObject
         {
             LogSynced(r.NotesCreated, r.NotesUpdated);
         }
+    }
+
+    internal void ShowStatusNotice(string text)
+    {
+        StatusNotice = text;
+        _statusNoticeEnd.Schedule(_ =>
+        {
+            StatusNotice = null;
+            return Task.CompletedTask;
+        });
     }
 
     private async Task OnNoteEventAsync(NoteEvent e)

@@ -58,6 +58,12 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
     /// <summary>Raised when the editor must show new content (open, reload).</summary>
     public event EventHandler<LoadRequest>? LoadRequested;
 
+    /// <summary>
+    /// The open note was changed somewhere else and, with nothing unsaved in it, loaded again without a question –
+    /// the window says so for a moment.
+    /// </summary>
+    public event EventHandler? ReloadedFromDisk;
+
     /// <summary>Raised after the note got a (new) path – history highlights it.</summary>
     public event EventHandler? PathChanged;
 
@@ -111,6 +117,36 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsDeletedExternally { get; private set; }
 
+    /// <summary>
+    /// Both versions of a conflict are in the text, the differences between markers (ADR 0020): the note is not
+    /// written until the markers are gone.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsMerging { get; private set; }
+
+    private EditorMode? _modeBeforeMerge;
+
+    /// <summary>
+    /// The markers are shown as they are written: in formatted mode the closing one (<c>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</c>)
+    /// would look like a quote. The mode the user had comes back with the last marker gone.
+    /// </summary>
+    partial void OnIsMergingChanged(bool value)
+    {
+        if (value)
+        {
+            _modeBeforeMerge = Mode;
+            Mode = EditorMode.Raw;
+        }
+        else if (_modeBeforeMerge is { } before)
+        {
+            _modeBeforeMerge = null;
+            if (Mode == EditorMode.Raw)
+            {
+                Mode = before;
+            }
+        }
+    }
+
     [ObservableProperty]
     public partial EditorMode Mode { get; set; }
 
@@ -119,7 +155,8 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
     public DateOnly Day => Path?.Date ?? DateOnly.FromDateTime(CreatedAt);
 
     /// <param name="line">Line to put the caret on (0-based) instead of the start or the end – a task from the list.</param>
-    public async Task OpenAsync(NotePath path, bool caretToEnd = true, int? line = null)
+    /// <param name="keepView">The same note again (reloaded from disk): the view stays where it is.</param>
+    public async Task OpenAsync(NotePath path, bool caretToEnd = true, int? line = null, bool keepView = false)
     {
         await FlushAsync(leaving: true);
         string text;
@@ -152,8 +189,9 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
         IsReadOnly = IsClaudeCode;
         ExternalChangePending = false;
         IsDeletedExternally = false;
+        IsMerging = false;
         SaveState = IsReadOnly ? SaveState.ReadOnly : SaveState.Saved;
-        LoadRequested?.Invoke(this, new LoadRequest(Text, caretToEnd && line is null, line is { } l ? TaskLines.LineStart(Text, l) : null));
+        LoadRequested?.Invoke(this, new LoadRequest(Text, caretToEnd && line is null, line is { } l ? TaskLines.LineStart(Text, l) : null, keepView));
         PathChanged?.Invoke(this, EventArgs.Empty);
         RememberLastNote();
         TrackCloud();
@@ -203,6 +241,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
         IsReadOnly = false;
         ExternalChangePending = false;
         IsDeletedExternally = false;
+        IsMerging = false;
         Text = initialText;
         _dirty = initialText.Length > 0;
         SaveState = SaveState.New;
@@ -265,8 +304,9 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
             return;
         }
 
-        if (leaving && ExternalChangePending)
+        if (leaving && (ExternalChangePending || (IsMerging && LineDiff.HasMarkers(Text))))
         {
+            // Neither an unanswered change nor a half-merged text goes into the note: it becomes one of its own.
             await SaveAsCopyAsync();
         }
         else
@@ -294,8 +334,19 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
                 return; // the user decides which version stays (M4-08)
             }
 
-            WolfMark.Core.Diagnostics.EditorTrace.Current?.Mark("autosave");
             var text = Text;
+            if (IsMerging)
+            {
+                if (LineDiff.HasMarkers(text))
+                {
+                    SaveState = SaveState.Pending;
+                    return; // both versions are still in the text (ADR 0020)
+                }
+
+                IsMerging = false;
+            }
+
+            WolfMark.Core.Diagnostics.EditorTrace.Current?.Mark("autosave");
             var content = _useCrLf ? text.Replace("\n", "\r\n", StringComparison.Ordinal) : text;
             if (!IsPersisted)
             {
@@ -387,6 +438,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
             LogSavedAsCopy(original, copy.RelativePath);
             _dirty = false;
             ExternalChangePending = false;
+            IsMerging = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -500,6 +552,19 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
 
         if (e.Origin != ChangeOrigin.External)
         {
+            // Written by the app, but not necessarily by this editor: an import that rewrites the open note (Claude
+            // Code), another window. The editor's own save leaves the file as the editor knows it – nothing happens.
+            var written = e switch
+            {
+                NoteChanged c => c.Path,
+                NoteCreated c => c.Path,
+                _ => null,
+            };
+            if (written is not null && IsPersisted && IsSame(written))
+            {
+                await CheckDiskAsync();
+            }
+
             return;
         }
 
@@ -556,6 +621,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
         {
             await ReloadFromDiskAsync();
             LogChangedOnDiskReloaded(path.RelativePath);
+            ReloadedFromDisk?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -658,15 +724,124 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
         {
             _dirty = false;
             _autosave.Cancel();
-            await OpenAsync(path, caretToEnd: false);
+            await OpenAsync(path, caretToEnd: false, keepView: true);
         }
     }
 
-    /// <summary>Overwrites the external version with the editor content.</summary>
-    public async Task KeepMineAsync()
+    /// <summary>
+    /// Overwrites the external version with the editor content. With <paramref name="seen"/> – the conflict the user
+    /// looked at – only that version is overwritten: a file changed once more stays, and the question comes back.
+    /// </summary>
+    public async Task KeepMineAsync(NoteConflict? seen = null)
     {
         _dirty = true;
-        await SaveAsync(overwrite: true); // clears the pending change once written
+        if (seen is null)
+        {
+            await SaveAsync(overwrite: true); // clears the pending change once written
+            return;
+        }
+
+        _diskHash = seen.TheirsHash;
+        ExternalChangePending = false;
+        await SaveAsync(overwrite: false);
+    }
+
+    /// <summary>
+    /// The open note against the file on disk, for the question which one stays (ADR 0020). Null when there is
+    /// nothing to decide: the file cannot be read, or it says the same as the editor – then the change is settled.
+    /// </summary>
+    public async Task<NoteConflict?> LoadConflictAsync()
+    {
+        if (Path is not { } path || !IsPersisted)
+        {
+            return null;
+        }
+
+        string theirs;
+        string hash;
+        try
+        {
+            (theirs, hash) = await Task.Run(() => _host.Engine.ReadSnapshotAsync(path, _host.ShutdownToken));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            return null;
+        }
+
+        if (!IsSame(path))
+        {
+            return null;
+        }
+
+        theirs = theirs.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var mine = Text;
+        if (string.Equals(mine, theirs, StringComparison.Ordinal))
+        {
+            _diskHash = hash;
+            ExternalChangePending = false;
+            return null;
+        }
+
+        var lines = await Task.Run(() => LineDiff.Compact(LineDiff.Diff(mine, theirs)));
+        return new NoteConflict(mine, theirs, hash, lines);
+    }
+
+    /// <summary>What the user chose over a conflict they were shown.</summary>
+    public async Task ResolveAsync(NoteConflict seen, ConflictChoice choice)
+    {
+        switch (choice)
+        {
+            case ConflictChoice.KeepMine:
+                await KeepMineAsync(seen);
+                break;
+            case ConflictChoice.TakeTheirs:
+                await ReloadFromDiskAsync();
+                break;
+            case ConflictChoice.SaveMineAsNew:
+                await SaveMineAsNewAsync();
+                break;
+            case ConflictChoice.MergeByHand:
+                MergeByHand(seen);
+                break;
+        }
+    }
+
+    /// <summary>The editor's text becomes a note of its own (same day and tag); this one shows what is on disk.</summary>
+    public async Task SaveMineAsNewAsync()
+    {
+        if (_dirty && !string.IsNullOrWhiteSpace(Text))
+        {
+            await SaveAsCopyAsync();
+            if (_dirty)
+            {
+                return; // not written: the text stays in the editor
+            }
+        }
+
+        await ReloadFromDiskAsync();
+    }
+
+    /// <summary>
+    /// Both versions in the editor, the differences between markers, to be put right by hand. What is then saved
+    /// replaces the version that was shown – and only that one.
+    /// </summary>
+    public void MergeByHand(NoteConflict seen)
+    {
+        if (IsReadOnly || Path is null)
+        {
+            return;
+        }
+
+        var merged = LineDiff.Merged(Text, seen.Theirs, Strings.Get(R.Diff_MineLabel), Strings.Get(R.Diff_TheirsLabel));
+        Text = merged;
+        _diskHash = seen.TheirsHash;
+        _dirty = true;
+        ExternalChangePending = false;
+        IsMerging = LineDiff.HasMarkers(merged);
+        SaveState = SaveState.Pending;
+        var first = merged.IndexOf(LineDiff.MarkMine, StringComparison.Ordinal);
+        LoadRequested?.Invoke(this, new LoadRequest(merged, CaretToEnd: false, first < 0 ? null : first));
+        _autosave.Schedule(SaveAsync);
     }
 
     private bool IsSame(NotePath other) => string.Equals(Path?.RelativePath, other.RelativePath, StringComparison.OrdinalIgnoreCase);
@@ -705,4 +880,23 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
 }
 
 /// <param name="CaretOffset">Where to put the caret (and scroll to) when the note opens at a given line.</param>
-internal sealed record LoadRequest(string Text, bool CaretToEnd, int? CaretOffset = null);
+/// <param name="KeepView">The same note with another text (reloaded from disk): scroll position and opened folds stay.</param>
+internal sealed record LoadRequest(string Text, bool CaretToEnd, int? CaretOffset = null, bool KeepView = false);
+
+/// <summary>The answers to a conflict of the open note (ADR 0020) – the same four the phone offers (ADR 0018).</summary>
+internal enum ConflictChoice
+{
+    /// <summary>Closed without an answer: the notice stays, nothing is written.</summary>
+    Later,
+    KeepMine,
+    TakeTheirs,
+    SaveMineAsNew,
+    MergeByHand,
+}
+
+/// <summary>
+/// The open note in two versions: the editor's and the file's, with the hash the file had when it was read – a
+/// decision made over this conflict writes only over that version.
+/// </summary>
+/// <param name="Lines">The difference with long unchanged stretches folded (<see cref="LineDiff.Compact"/>).</param>
+internal sealed record NoteConflict(string Mine, string Theirs, string TheirsHash, IReadOnlyList<DiffLine> Lines);

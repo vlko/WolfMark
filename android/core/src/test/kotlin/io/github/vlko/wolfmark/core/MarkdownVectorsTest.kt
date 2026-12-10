@@ -213,6 +213,38 @@ class MarkdownVectorsTest {
     }
 
     @Test
+    fun twoVersionsDifferAsOnTheDesktop() {
+        val root = vectors("line-diff.json")
+        val context = root.getInt("context")
+        val mineLabel = root.getString("mineLabel")
+        val theirsLabel = root.getString("theirsLabel")
+        fun written(line: DiffLine) = when (line.kind) {
+            DiffKind.SAME -> "= "
+            DiffKind.MINE -> "- "
+            DiffKind.THEIRS -> "+ "
+            DiffKind.GAP -> "~ "
+        } + line.text
+        val cases = root.getJSONArray("cases")
+        assertTrue(cases.length() >= 8)
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val name = c.getString("name")
+            val mine = c.getString("mine")
+            val theirs = c.getString("theirs")
+            fun listed(key: String) = c.getJSONArray(key).let { a -> (0 until a.length()).map { a.getString(it) } }
+            val diff = LineDiff.diff(mine, theirs)
+            assertEquals(name, listed("diff"), diff.map(::written))
+            assertEquals(name, listed("compact"), LineDiff.compact(diff, context).map(::written))
+            assertEquals(name, c.getString("merged"), LineDiff.merged(mine, theirs, mineLabel, theirsLabel))
+        }
+        val markers = root.getJSONArray("markers")
+        for (i in 0 until markers.length()) {
+            val m = markers.getJSONObject(i)
+            assertEquals(m.getString("text"), m.getBoolean("has"), LineDiff.hasMarkers(m.getString("text")))
+        }
+    }
+
+    @Test
     fun longUnchangedStretchesAreFolded() {
         val same = (1..20).map { "riadok $it" }
         val mine = (same.take(10) + "moje" + same.drop(10)).joinToString("\n")

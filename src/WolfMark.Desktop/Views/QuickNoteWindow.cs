@@ -137,8 +137,11 @@ internal sealed class QuickNoteWindow : Window
         {
             _editor.NotesRoot = _host.Engine.Root;
             _editor.NoteDirectory = _host.Engine.GetDayDirectory(_note.Day);
-            _editor.Load(request.Text, request.CaretToEnd, readOnly: false);
-            _editor.FocusEditor();
+            _editor.Load(request.Text, request.CaretToEnd, readOnly: false, request.KeepView);
+            if (!request.KeepView)
+            {
+                _editor.FocusEditor();
+            }
         };
     }
 

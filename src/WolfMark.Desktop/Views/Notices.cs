@@ -20,9 +20,14 @@ internal sealed class Notices : StackPanel
         var editor = vm.Editor;
 
         var external = Notice(Strings.Get(R.External_Title), Strings.Get(R.External_Message), warning: true,
+            (Strings.Get(R.External_Diff), () => _ = ShowConflictAsync(editor)),
             (Strings.Get(R.External_Reload), () => _ = editor.ReloadFromDiskAsync()),
             (Strings.Get(R.External_Keep), () => _ = editor.KeepMineAsync()));
         Bind(external, editor, nameof(NoteEditorViewModel.ExternalChangePending), () => editor.ExternalChangePending);
+
+        // Both versions are in the text (ADR 0020): why nothing is being saved.
+        var merging = Notice(Strings.Get(R.Merging_Title), Strings.Get(R.Merging_Message), warning: true);
+        Bind(merging, editor, nameof(NoteEditorViewModel.IsMerging), () => editor.IsMerging);
 
         var deleted = Notice(Strings.Get(R.Deleted_Title), Strings.Get(R.Deleted_Message), warning: true);
         Bind(deleted, editor, nameof(NoteEditorViewModel.IsDeletedExternally), () => editor.IsDeletedExternally);
@@ -80,8 +85,17 @@ internal sealed class Notices : StackPanel
             return vm.ErrorNotice is not null;
         });
 
-        Children.AddRange([error.Root, share.Root, external.Root, deleted.Root, conflict.Root, nonStandard.Root, cleanup.Root, format.Root]);
+        Children.AddRange([error.Root, share.Root, external.Root, merging.Root, deleted.Root, conflict.Root, nonStandard.Root, cleanup.Root, format.Root]);
         Margin = new Thickness(24, 0, 24, 6);
+    }
+
+    /// <summary>The difference between the editor and the file, and what the user makes of it.</summary>
+    private async Task ShowConflictAsync(NoteEditorViewModel editor)
+    {
+        if (await editor.LoadConflictAsync() is { } conflict)
+        {
+            await editor.ResolveAsync(conflict, await ConflictDialog.AskAsync(this, conflict));
+        }
     }
 
     internal static void Bind(Item item, System.ComponentModel.INotifyPropertyChanged source, string property, Func<bool> isOpen) =>

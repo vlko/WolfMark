@@ -122,4 +122,46 @@ public sealed class SharedMarkdownVectorsTests
 
         Assert.True(count >= 24);
     }
+
+    /// <summary><c>testdata/line-diff.json</c>: the difference of two versions of a note – the same on the desktop and on the phone.</summary>
+    [Fact]
+    public void Two_versions_differ_as_listed()
+    {
+        var root = Load("line-diff.json");
+        var context = root.GetProperty("context").GetInt32();
+        var mineLabel = root.GetProperty("mineLabel").GetString()!;
+        var theirsLabel = root.GetProperty("theirsLabel").GetString()!;
+        var count = 0;
+        foreach (var c in root.GetProperty("cases").EnumerateArray())
+        {
+            var name = c.GetProperty("name").GetString();
+            var mine = c.GetProperty("mine").GetString()!;
+            var theirs = c.GetProperty("theirs").GetString()!;
+            var diff = LineDiff.Diff(mine, theirs);
+
+            Assert.True(Listed(c, "diff").SequenceEqual(diff.Select(Written)), name);
+            Assert.True(Listed(c, "compact").SequenceEqual(LineDiff.Compact(diff, context).Select(Written)), name);
+            Assert.Equal(c.GetProperty("merged").GetString(), LineDiff.Merged(mine, theirs, mineLabel, theirsLabel));
+            Assert.Equal(mine != theirs, LineDiff.HasMarkers(LineDiff.Merged(mine, theirs, mineLabel, theirsLabel)));
+            count++;
+        }
+
+        foreach (var m in root.GetProperty("markers").EnumerateArray())
+        {
+            Assert.Equal(m.GetProperty("has").GetBoolean(), LineDiff.HasMarkers(m.GetProperty("text").GetString()!));
+            count++;
+        }
+
+        Assert.True(count >= 15);
+
+        static IEnumerable<string?> Listed(JsonElement c, string name) => c.GetProperty(name).EnumerateArray().Select(l => l.GetString());
+
+        static string Written(DiffLine line) => line.Kind switch
+        {
+            DiffKind.Same => "= ",
+            DiffKind.Mine => "- ",
+            DiffKind.Theirs => "+ ",
+            _ => "~ ",
+        } + line.Text;
+    }
 }

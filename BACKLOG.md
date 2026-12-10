@@ -127,7 +127,12 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
 - ✅ **M4-07 – Vkladanie obrázkov** do `assets/` dňa.
   *Stav:* Schránka (bitmapa aj súbory), drag & drop (alt text = názov súboru s príponou), náhľad; riadok len s obrázkom je blok (kurzor pred/za, šípky ho preskočia, text vedľa ide na nový riadok), dvojklik otvorí originál, hover nápoveda; len relatívne cesty v koreni poznámok. Overené na Windows.
 - 🟨 **M4-08 – Externé zmeny otvoreného súboru** (tichý reload / porovnanie pri konflikte).
-  *Stav:* Tichý reload / InfoBar „Načítať z disku | Ponechať moje“; diff/merge UI nie.
+  *Stav:* Tichý reload / InfoBar „Načítať z disku | Ponechať moje“.
+  *Doplnené (2026-12-10, ADR 0020):* „Zobraziť rozdiel“ – riadkový rozdiel (`LineDiff`, spoločné vektory
+  `testdata/line-diff.json` s telefónom) a štyri odpovede ako v telefóne: ponechať moju (len cez zobrazenú verziu),
+  vziať novšiu, uložiť moju ako novú, upraviť ručne (značky `<<<<<<<`/`=======`/`>>>>>>>`, surový režim, do
+  poznámky sa zapíše až bez značiek; odchod = nová poznámka). Testy `ExternalChangeTests`; Desktop overený snímkami
+  pod Xvfb. **Otvorené:** dialóg vo Windows aplikácii (len typová kontrola) a skutočná zmena z telefónu cez OneDrive.
 - ✅ **M4-09 – Hlavné okno v1.** Hlavička poznámky (výber tagu s farbou, čas, prepínač režimu, `+`), `Ctrl+N`, otvorenie poslednej poznámky pri štarte, vytvorenie súboru až po prvom znaku.
   *Stav:* Hotové. Štart do písania meraný (log + `tools/smoke-windows.ps1 -Checks startup`): **~545–565 ms**
   vo vyváženom režime napájania (2026-11-16; úsporný 1,2–1,6 s). Optimalizácie a merania v ADR 0011: editor bez
@@ -790,6 +795,12 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   *Stav (2026-12-09):* importuje sa s časom napísania (`attachment.timestamp`); ťah pred ňou ostáva bez značky
   (pokračuje). Test; na skutočných transkriptoch pribudlo ~100 promptov, žiadny dvakrát. Existujúce poznámky sa
   doplnia pri jednorazovom prepise (spolu s M13-01).
+- 🟨 **M13-11 – Otvorená poznámka sa po importe obnoví a drží miesto.** Otvorená `ClaudeCode_HHmm.md` ostávala
+  po importe stará, kým sa neprepla inam a späť: import zapisuje cez engine (udalosť `Local`), editor bral len
+  zmeny zvonku. Editor teraz pri zápise aplikácie porovná hash súboru (`CheckDiskAsync`) – vlastné uloženie nič
+  nespustí. Poznámka načítaná znova drží posun, kurzor a rozbalené citáty (`LoadRequest.KeepView`, oba editory) a
+  stavový riadok na 4 s povie „Načítaná novšia verzia“. ADR 0020. Testy `ExternalChangeTests`; Desktop overený
+  pod Xvfb (posun aj rozbalený citát po prepísaní ostali). **Otvorené:** overiť vo Windows aplikácii.
 - ⬜ **M13-10 – ⚪ Názov sedenia v titulku poznámky.** *Treba premyslieť – zatiaľ sa nerobí* (autor, 2026-12-10).
   Zámer: titulok ostáva meno projektu a len sa rozšíri o názov sedenia (`# WolfMark – Projekt a backlog 13`), aby
   sa sedenia jedného projektu dali v histórii rozlíšiť.

@@ -50,7 +50,7 @@ typovo skontroluje aj WinUI projekty (PRI/manifest kroky sú mimo Windows vypnut
 ## Android (`android/`, ADR 0017, 0018)
 - Kotlin + Compose; logika bez Androidu patrí do modulu `core` (čistá JVM, unit testy), v `app` ostáva UI, MSAL a WorkManager.
 - Pravidlá názvov súborov, protokol zdieľania, formátovacie príkazy editora (`MarkdownEditing`), lexer Markdownu
-  (`MarkdownLineLexer`) a skladanie dlhých citátov (`QuoteFold`, ADR 0019) existujú dvakrát (C# a Kotlin). Držia ich pri sebe `testdata/*.json`:
+  (`MarkdownLineLexer`), skladanie dlhých citátov (`QuoteFold`, ADR 0019) a rozdiel dvoch verzií (`LineDiff`, ADR 0020) existujú dvakrát (C# a Kotlin). Držia ich pri sebe `testdata/*.json`:
   zmena pravidla = zmena oboch implementácií aj vektorov v tej istej zmene.
 - Aplikácia poznámky číta, pridáva nové (`Share_HHmm.md`, obrázky do `assets`) a upravuje existujúce (ADR 0018).
   Existujúcu poznámku prepíše **len cez verziu, z ktorej úprava vyšla** (`GraphClient.replace` s `cTag`); pri zmene

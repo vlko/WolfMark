@@ -54,4 +54,14 @@ public sealed class FormatWarningTests : IAsyncLifetime
         _vm.ShowFormatWarning(3, "2.5.0");
         Assert.NotNull(_vm.FormatWarning);
     }
+
+    [Fact]
+    public void A_status_notice_takes_the_place_of_the_note_count_for_a_moment()
+    {
+        Assert.Null(_vm.StatusNotice);
+
+        _vm.ShowStatusNotice("Načítaná novšia verzia");
+
+        Assert.Equal("Načítaná novšia verzia", _vm.StatusNotice);
+    }
 }

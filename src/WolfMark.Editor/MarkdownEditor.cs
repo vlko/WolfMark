@@ -226,17 +226,32 @@ public sealed partial class MarkdownEditor : UserControl
     private (int Start, int End) Selection => (Math.Min(_caret, _anchor), Math.Max(_caret, _anchor));
 
     /// <summary>Replaces the whole document (opening a note). Clears undo history.</summary>
-    public void Load(string text, bool caretToEnd, bool readOnly)
+    /// <param name="keepView">
+    /// The same note in another version (reloaded from disk): the view stays on the line it shows, the caret where
+    /// it was and opened quotes open – a note that is rewritten while it is read must not jump.
+    /// </param>
+    public void Load(string text, bool caretToEnd, bool readOnly, bool keepView = false)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        keepView &= !_layoutDeferred;
+        var view = keepView ? ViewAnchor() : null;
+        var caret = _caret;
         _layoutDeferred = false;
         _readOnly = readOnly;
         _doc = new MarkdownDocumentModel();
         _doc.Update(text.Replace("\r\n", "\n", StringComparison.Ordinal));
         _undo.Clear();
-        _caret = _anchor = caretToEnd ? _doc.Length : 0;
+        _caret = _anchor = keepView ? Math.Min(caret, _doc.Length) : caretToEnd ? _doc.Length : 0;
         _preferredX = -1;
-        _openFolds.Clear();
+        if (keepView)
+        {
+            _followCaret = false;
+        }
+        else
+        {
+            _openFolds.Clear();
+        }
+
         ResetLines();
         if (readOnly && FoldEdgeOffset(_doc.GetLineAtOffset(_caret)) is { } edge)
         {
@@ -249,7 +264,7 @@ public sealed partial class MarkdownEditor : UserControl
 
         _numberDigits = Math.Max(MinNumberDigits, _doc.LineCount.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
         _layoutWidth = TextWidth(); // the gutter may have grown: one layout pass, not two
-        RelayoutAll(keepView: false);
+        RelayoutAll(keepView: false, view);
         EditorTrace.Current?.RecordSince(EditorPhase.Load, started, _doc.LineCount, () => $"canvas, {_doc.Length} chars, {_doc.LineCount} lines, {_mode}");
         EditorTrace.Current?.Mark($"editor: canvas loaded ({_doc.Length} chars)");
         RefreshActiveFormats();

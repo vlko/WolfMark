@@ -652,7 +652,12 @@ internal sealed partial class MainWindow : Window
                 : _host.Engine.GetDayDirectory(editorVm.Day);
             // Read-only goes with the text: switching it on its own (before the load) re-proofed the old note,
             // which was then replaced while the spell checker ran – a WinUIEdit crash.
-            _editor.Load(request.Text, request.CaretToEnd, editorVm.IsReadOnly);
+            _editor.Load(request.Text, request.CaretToEnd, editorVm.IsReadOnly, request.KeepView);
+            if (request.KeepView)
+            {
+                return; // the same note in a newer version: neither the view nor the focus moves
+            }
+
             _editor.FocusEditor();
             if (request.CaretOffset is { } offset)
             {

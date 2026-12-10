@@ -139,7 +139,8 @@ public sealed partial class MarkdownEditor
     /// (5,000 lines on the UI thread took ~330 ms). The first visible line keeps its place on screen.
     /// </summary>
     /// <param name="keepView">False when a new note replaced the text: the old scroll position means nothing.</param>
-    private void RelayoutAll(bool keepView = true)
+    /// <param name="from">The view to go back to, taken before the document was replaced (a note loaded again).</param>
+    private void RelayoutAll(bool keepView = true, (int Line, double Delta)? from = null)
     {
         if (_layoutDeferred)
         {
@@ -147,7 +148,7 @@ public sealed partial class MarkdownEditor
         }
 
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        var anchor = keepView ? ViewAnchor() : null;
+        var anchor = from is { } kept && kept.Line < _lines.Count ? from : keepView ? ViewAnchor() : null;
         ClearLayouts();
         if (_format is null)
         {

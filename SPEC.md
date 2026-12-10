@@ -211,7 +211,7 @@ Správanie:
 - **Dlhý citát sa skladá** (formátovaný režim, ADR 0019): citát s aspoň 5 riadkami ukáže prvé 3 a riadok „Zobraziť všetko (+N)“; otvorí ho klik alebo kurzor v skrytej časti. Súbor sa nemení, stav sa neukladá. Rovnako v Android aplikácii.
 - **Vloženie obrázka** (`Ctrl+V` zo schránky) → uloží do `assets/` daného dňa a vloží relatívny odkaz.
 - Spell check cez Windows Spell Checking API (jazyk sk/en, ADR 0007).
-- Pri externej zmene otvoreného súboru: ak editor nemá neuložené zmeny → potichu načítať; ak má → ponúknuť porovnanie/zlúčenie.
+- Pri zmene otvoreného súboru inde (OneDrive, iný program, import samotnej aplikácie): ak editor nemá neuložené zmeny → načítať bez otázky, na mieste (posun, kurzor a rozbalené citáty ostávajú) a krátko to oznámiť v stavovom riadku; ak má → oznam s rozdielom a štyrmi odpoveďami: ponechať moju (len cez zobrazenú verziu), vziať novšiu, uložiť moju ako novú poznámku, upraviť ručne (obe verzie so značkami; zapíše sa až bez nich). ADR 0014, 0020.
 
 ### 4.5 Hlavné okno – rozloženie
 

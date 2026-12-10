@@ -308,8 +308,22 @@ internal sealed partial class NoteHeaderView
             Strings.Get(R.External_Reload), () => _ = editor.ReloadFromDiskAsync());
         var keep = Ui.Ui.TextButton(Strings.Get(R.External_Keep));
         keep.Click += async (_, _) => await editor.KeepMineAsync();
-        external.Content = keep;
+        // The difference between the editor and the file, and what the user makes of it (ADR 0020).
+        var diff = Ui.Ui.TextButton(Strings.Get(R.External_Diff));
+        diff.Click += async (_, _) =>
+        {
+            if (await editor.LoadConflictAsync() is { } found)
+            {
+                await editor.ResolveAsync(found, await ConflictDialog.AskAsync(diff.XamlRoot, found));
+            }
+        };
+        external.Content = Ui.Ui.HStack(8, diff, keep);
         external.Bind(editor, nameof(NoteEditorViewModel.ExternalChangePending), () => external.IsOpen = editor.ExternalChangePending);
+
+        // Both versions are in the text: why nothing is being saved.
+        var merging = Info(Strings.Get(R.Merging_Title), Strings.Get(R.Merging_Message), InfoBarSeverity.Warning, null, null);
+        merging.IsClosable = false;
+        merging.Bind(editor, nameof(NoteEditorViewModel.IsMerging), () => merging.IsOpen = editor.IsMerging);
 
         var deleted = Info(Strings.Get(R.Deleted_Title), Strings.Get(R.Deleted_Message), InfoBarSeverity.Warning, null, null);
         deleted.Bind(editor, nameof(NoteEditorViewModel.IsDeletedExternally), () => deleted.IsOpen = editor.IsDeletedExternally);
@@ -376,7 +390,7 @@ internal sealed partial class NoteHeaderView
 
         // The area exists only while a notice is open: closed InfoBars take no space, but spacing and
         // margins would leave an empty strip. Each open bar gets its own gap instead.
-        var bars = new[] { error, share, external, deleted, conflict, nonStandard, cleanup, format, test };
+        var bars = new[] { error, share, external, merging, deleted, conflict, nonStandard, cleanup, format, test };
         var panel = Ui.Ui.VStack(0, bars);
         void Update()
         {
