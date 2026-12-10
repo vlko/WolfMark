@@ -33,7 +33,11 @@ public sealed class ClaudeCodeSyncOptions
 /// this run: an unchanged transcript is not read again, and the app must go on saying so.
 /// </param>
 /// <param name="NotUnderstoodVersion">The Claude Code version that wrote the newest of them.</param>
-public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpdated, int PromptsSeen, int NotUnderstood = 0, string? NotUnderstoodVersion = null);
+public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpdated, int PromptsSeen, int NotUnderstood = 0, string? NotUnderstoodVersion = null)
+{
+    /// <summary>A look at the sessions being worked in (<see cref="ClaudeCodeSync.SyncLiveAsync"/>), not a pass over every transcript.</summary>
+    public bool Live { get; init; }
+}
 
 /// <summary>
 /// Imports human prompts from Claude Code transcripts as <c>ClaudeCode_HHmm.md</c> notes – one per
@@ -62,6 +66,18 @@ public sealed partial class ClaudeCodeSync
     private readonly SemaphoreSlim _gate = new(1, 1);
     private bool _tablesReady;
 
+    // What the look between two whole passes goes by (M13-12); kept in memory, read and written under the gate.
+    private Dictionary<string, long>? _folderTimes; // null: no whole pass yet
+    private List<string> _live = [];
+    private HashSet<string> _present = new(StringComparer.OrdinalIgnoreCase);
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string> _touched = new();
+
+    /// <summary>How many of the transcripts changed lately are looked at between two whole passes.</summary>
+    internal const int LiveFiles = 5;
+
+    /// <summary>A transcript not written to for this long is no longer looked at between two whole passes.</summary>
+    internal static readonly TimeSpan LiveWindow = TimeSpan.FromMinutes(30);
+
     public ClaudeCodeSync(DirectoryEngine engine, IndexDatabase db, ClaudeCodeSyncOptions options, TimeProvider time, ILogger<ClaudeCodeSync> logger)
     {
         _engine = engine;
@@ -69,7 +85,11 @@ public sealed partial class ClaudeCodeSync
         _options = options;
         _time = time;
         _logger = logger;
-        _db.Reset += (_, _) => _tablesReady = false;
+        _db.Reset += (_, _) =>
+        {
+            _tablesReady = false;
+            _folderTimes = null; // the file states are gone with the index: a whole pass first
+        };
     }
 
     public string ProjectsDirectory => Path.Combine(_options.ClaudeDirectory, "projects");
@@ -93,6 +113,7 @@ public sealed partial class ClaudeCodeSync
     {
         if (!Directory.Exists(ProjectsDirectory))
         {
+            _folderTimes = null;
             return new SyncResult(0, 0, 0, 0);
         }
 
@@ -101,80 +122,23 @@ public sealed partial class ClaudeCodeSync
         var stamp = RenderVersion + (_options.ImportAnswers ? "|answers" : "|no answers") + (_options.ImportCompactSummaries ? "|summaries|" : "|no summaries|") + _options.Labels.Stamp;
         var rerender = await _db.ReadAsync(LoadRenderStamp, ct).ConfigureAwait(false) != stamp;
 
-        int parsed = 0, created = 0, updated = 0, prompts = 0;
+        // The folders' times are taken before their files are listed: a session that appears meanwhile changes its
+        // folder's time after this, and the next look between two passes sees it.
+        var folderTimes = FolderTimes();
+
+        // Newest first: after an update that rewrites every note, or on the first import, the session being worked
+        // in is done before last year's.
         var transcripts = Directory.EnumerateFiles(ProjectsDirectory, "*.jsonl", new EnumerationOptions { RecurseSubdirectories = false, IgnoreInaccessible = true })
             .Concat(Directory.EnumerateDirectories(ProjectsDirectory).SelectMany(d => Directory.EnumerateFiles(d, "*.jsonl")))
             .Select(p => new FileInfo(p))
-            .OrderBy(f => f.LastWriteTimeUtc)
+            .OrderByDescending(f => f.LastWriteTimeUtc)
             .ToList();
 
+        var counts = new Counts();
         foreach (var file in transcripts)
         {
             ct.ThrowIfCancellationRequested();
-            var key = file.FullName;
-            var unchanged = known.TryGetValue(key, out var state) && state.Size == file.Length && state.Mtime == file.LastWriteTimeUtc.Ticks;
-            if (unchanged && !rerender)
-            {
-                continue;
-            }
-
-            var sessionPrompts = new List<ClaudePrompt>();
-            var health = new TranscriptHealth();
-            try
-            {
-                await using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                await foreach (var prompt in TranscriptParser.ReadAsync(stream, health, ct).ConfigureAwait(false))
-                {
-                    if (!IsExcluded(prompt.Cwd))
-                    {
-                        sessionPrompts.Add(_options.RedactSecrets ? SecretRedactor.Redact(prompt) : prompt);
-                    }
-                }
-            }
-            catch (IOException ex)
-            {
-                LogReadFailed(ex, file.FullName);
-                continue;
-            }
-
-            parsed++;
-            prompts += sessionPrompts.Count;
-            var problems = health.Problems;
-            if (problems.Count > 0)
-            {
-                LogNotUnderstood(file.FullName, health.Version ?? "?", string.Join(", ", problems));
-            }
-
-            // Remembered with the transcript: it is not read again until it changes, and a transcript without a single
-            // prompt leaves no note that could carry the warning.
-            var problemVersion = problems.Count > 0 ? health.Version ?? string.Empty : null;
-            await _db.WriteAsync(c => SaveProblem(c, key, problemVersion), ct).ConfigureAwait(false);
-
-            var tz = _time.LocalTimeZone;
-            var groups = sessionPrompts
-                .DistinctBy(p => p.Uuid.Length > 0 ? p.Uuid : p.Timestamp.ToString("O", CultureInfo.InvariantCulture) + p.Text)
-                .OrderBy(p => p.Timestamp)
-                .Select(p => (Local: TimeZoneInfo.ConvertTime(p.Timestamp, tz).DateTime, Prompt: p))
-                .GroupBy(p => (p.Prompt.SessionId, Day: DateOnly.FromDateTime(p.Local)));
-
-            foreach (var group in groups)
-            {
-                var items = group.ToList();
-                var content = SessionNoteRenderer.Render(group.Key.SessionId, items, tz, _options.Labels, problems, health.Version, _options.ImportAnswers, _options.ImportCompactSummaries);
-                // The note's modification time is its last prompt, not the time the sync ran.
-                var lastPromptUtc = items[^1].Prompt.Timestamp.UtcDateTime;
-                var result = await WriteSessionNoteAsync(group.Key.SessionId, group.Key.Day, items[0].Local, lastPromptUtc, content, createMissing: !unchanged, ct).ConfigureAwait(false);
-                if (result == WriteResult.Created)
-                {
-                    created++;
-                }
-                else if (result == WriteResult.Updated)
-                {
-                    updated++;
-                }
-            }
-
-            await _db.WriteAsync(c => SaveFileState(c, key, file.Length, file.LastWriteTimeUtc.Ticks), ct).ConfigureAwait(false);
+            await ImportAsync(file, known, rerender, counts, ct).ConfigureAwait(false);
         }
 
         if (rerender)
@@ -182,10 +146,188 @@ public sealed partial class ClaudeCodeSync
             await _db.WriteAsync(c => SaveRenderStamp(c, stamp), ct).ConfigureAwait(false);
         }
 
-        var present = transcripts.Select(f => f.FullName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var notUnderstood = await _db.WriteAsync(c => ProblemsOf(c, present), ct).ConfigureAwait(false);
-        LogSynced(parsed, created, updated);
-        return new SyncResult(parsed, created, updated, prompts, notUnderstood.Count, notUnderstood.Version);
+        _present = transcripts.Select(f => f.FullName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _folderTimes = folderTimes;
+        KeepLive(transcripts);
+        var notUnderstood = await _db.WriteAsync(c => ProblemsOf(c, _present), ct).ConfigureAwait(false);
+        LogSynced(counts.Parsed, counts.Created, counts.Updated);
+        return new SyncResult(counts.Parsed, counts.Created, counts.Updated, counts.Prompts, notUnderstood.Count, notUnderstood.Version);
+    }
+
+    /// <summary>
+    /// A look at the sessions being worked in, between two whole passes (M13-12): only the transcripts that changed
+    /// lately (<see cref="LiveFiles"/> of them, within <see cref="LiveWindow"/>), those a watcher named
+    /// (<see cref="Touch"/>), and the folders in which a file appeared – a new session. Nothing else is listed or
+    /// read; what this misses (an old session taken up again without a watcher), the next whole pass finds.
+    /// </summary>
+    public async Task<SyncResult> SyncLiveAsync(CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_folderTimes is not { } folderTimes || !Directory.Exists(ProjectsDirectory))
+            {
+                return await SyncCoreAsync(ct).ConfigureAwait(false); // no whole pass yet: nothing to go by
+            }
+
+            var candidates = new HashSet<string>(_live, StringComparer.OrdinalIgnoreCase);
+            while (_touched.TryDequeue(out var touched))
+            {
+                candidates.Add(touched);
+            }
+
+            foreach (var (folder, time) in FolderTimes())
+            {
+                if (!folderTimes.TryGetValue(folder, out var before) || before != time)
+                {
+                    folderTimes[folder] = time;
+                    candidates.UnionWith(Directory.EnumerateFiles(folder, "*.jsonl"));
+                }
+            }
+
+            var files = candidates.Select(p => new FileInfo(p)).Where(f => f.Exists).OrderByDescending(f => f.LastWriteTimeUtc).ToList();
+            var known = files.Count == 0 ? [] : await _db.ReadAsync(LoadFileState, ct).ConfigureAwait(false);
+            var counts = new Counts();
+            foreach (var file in files)
+            {
+                ct.ThrowIfCancellationRequested();
+                await ImportAsync(file, known, rerender: false, counts, ct).ConfigureAwait(false);
+                _present.Add(file.FullName);
+            }
+
+            KeepLive(files);
+            if (counts.Parsed == 0)
+            {
+                return new SyncResult(0, 0, 0, 0) { Live = true };
+            }
+
+            var notUnderstood = await _db.WriteAsync(c => ProblemsOf(c, _present), ct).ConfigureAwait(false);
+            LogSynced(counts.Parsed, counts.Created, counts.Updated);
+            return new SyncResult(counts.Parsed, counts.Created, counts.Updated, counts.Prompts, notUnderstood.Count, notUnderstood.Version) { Live = true };
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>A transcript somebody saw change (the folder watcher): the next <see cref="SyncLiveAsync"/> looks at it.</summary>
+    public void Touch(string transcriptPath)
+    {
+        if (_touched.Count < 256) // nobody is looking: the whole pass will
+        {
+            _touched.Enqueue(transcriptPath);
+        }
+    }
+
+    /// <summary>The transcripts looked at between two whole passes: the newest of those changed lately.</summary>
+    private void KeepLive(IEnumerable<FileInfo> newestFirst)
+    {
+        var since = _time.GetUtcNow().UtcDateTime - LiveWindow;
+        _live = [.. newestFirst.Where(f => f.LastWriteTimeUtc >= since).Take(LiveFiles).Select(f => f.FullName)];
+    }
+
+    /// <summary>
+    /// When each folder of transcripts last got or lost a file. A session is a file of its own, so a new one shows
+    /// here without listing a single transcript; writing into an existing file does not change its folder's time.
+    /// </summary>
+    private Dictionary<string, long> FolderTimes()
+    {
+        var times = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            times[ProjectsDirectory] = Directory.GetLastWriteTimeUtc(ProjectsDirectory).Ticks;
+            foreach (var folder in Directory.EnumerateDirectories(ProjectsDirectory))
+            {
+                times[folder] = Directory.GetLastWriteTimeUtc(folder).Ticks;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Away for the moment: the next look, or the whole pass, tells.
+        }
+
+        return times;
+    }
+
+    private sealed class Counts
+    {
+        public int Parsed { get; set; }
+
+        public int Created { get; set; }
+
+        public int Updated { get; set; }
+
+        public int Prompts { get; set; }
+    }
+
+    /// <summary>One transcript: read when it changed (or when every note is being rewritten), its notes written.</summary>
+    private async Task ImportAsync(FileInfo file, Dictionary<string, (long Size, long Mtime)> known, bool rerender, Counts counts, CancellationToken ct)
+    {
+        var key = file.FullName;
+        var unchanged = known.TryGetValue(key, out var state) && state.Size == file.Length && state.Mtime == file.LastWriteTimeUtc.Ticks;
+        if (unchanged && !rerender)
+        {
+            return;
+        }
+
+        var sessionPrompts = new List<ClaudePrompt>();
+        var health = new TranscriptHealth();
+        try
+        {
+            await using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            await foreach (var prompt in TranscriptParser.ReadAsync(stream, health, ct).ConfigureAwait(false))
+            {
+                if (!IsExcluded(prompt.Cwd))
+                {
+                    sessionPrompts.Add(_options.RedactSecrets ? SecretRedactor.Redact(prompt) : prompt);
+                }
+            }
+        }
+        catch (IOException ex)
+        {
+            LogReadFailed(ex, file.FullName);
+            return;
+        }
+
+        counts.Parsed++;
+        counts.Prompts += sessionPrompts.Count;
+        var problems = health.Problems;
+        if (problems.Count > 0)
+        {
+            LogNotUnderstood(file.FullName, health.Version ?? "?", string.Join(", ", problems));
+        }
+
+        // Remembered with the transcript: it is not read again until it changes, and a transcript without a single
+        // prompt leaves no note that could carry the warning.
+        var problemVersion = problems.Count > 0 ? health.Version ?? string.Empty : null;
+        await _db.WriteAsync(c => SaveProblem(c, key, problemVersion), ct).ConfigureAwait(false);
+
+        var tz = _time.LocalTimeZone;
+        var groups = sessionPrompts
+            .DistinctBy(p => p.Uuid.Length > 0 ? p.Uuid : p.Timestamp.ToString("O", CultureInfo.InvariantCulture) + p.Text)
+            .OrderBy(p => p.Timestamp)
+            .Select(p => (Local: TimeZoneInfo.ConvertTime(p.Timestamp, tz).DateTime, Prompt: p))
+            .GroupBy(p => (p.Prompt.SessionId, Day: DateOnly.FromDateTime(p.Local)));
+
+        foreach (var group in groups)
+        {
+            var items = group.ToList();
+            var content = SessionNoteRenderer.Render(group.Key.SessionId, items, tz, _options.Labels, problems, health.Version, _options.ImportAnswers, _options.ImportCompactSummaries);
+            // The note's modification time is its last prompt, not the time the sync ran.
+            var lastPromptUtc = items[^1].Prompt.Timestamp.UtcDateTime;
+            var result = await WriteSessionNoteAsync(group.Key.SessionId, group.Key.Day, items[0].Local, lastPromptUtc, content, createMissing: !unchanged, ct).ConfigureAwait(false);
+            if (result == WriteResult.Created)
+            {
+                counts.Created++;
+            }
+            else if (result == WriteResult.Updated)
+            {
+                counts.Updated++;
+            }
+        }
+
+        await _db.WriteAsync(c => SaveFileState(c, key, file.Length, file.LastWriteTimeUtc.Ticks), ct).ConfigureAwait(false);
     }
 
     private bool IsExcluded(string? cwd) => cwd is not null && _options.ExcludedProjects.Any(p => IsSameOrUnder(cwd, p));

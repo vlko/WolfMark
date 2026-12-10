@@ -11,7 +11,15 @@ public sealed partial class ClaudeCodeSyncScheduler : IAsyncDisposable
 {
     internal static readonly TimeSpan CoalesceDelay = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// How often the sessions being worked in are looked at between two whole passes (M13-12). The pass over every
+    /// transcript keeps the interval from Settings; an interval this short needs no look in between.
+    /// </summary>
+    internal static readonly TimeSpan LiveInterval = TimeSpan.FromMinutes(1);
+
     private readonly Func<CancellationToken, Task<SyncResult>> _sync;
+    private readonly Func<CancellationToken, Task<SyncResult>>? _live;
+    private readonly Action<string>? _touch;
     private readonly string _projectsDirectory;
     private readonly TimeSpan _interval;
     private readonly bool _watch;
@@ -25,7 +33,7 @@ public sealed partial class ClaudeCodeSyncScheduler : IAsyncDisposable
     private FileSystemWatcher? _watcher;
 
     public ClaudeCodeSyncScheduler(ClaudeCodeSync sync, TimeSpan interval, bool watch, ILogger<ClaudeCodeSyncScheduler> logger)
-        : this(sync.SyncAsync, sync.ProjectsDirectory, interval, watch, TimeProvider.System, logger)
+        : this(sync.SyncAsync, sync.ProjectsDirectory, interval, watch, TimeProvider.System, logger, sync.SyncLiveAsync, sync.Touch)
     {
     }
 
@@ -35,8 +43,12 @@ public sealed partial class ClaudeCodeSyncScheduler : IAsyncDisposable
         TimeSpan interval,
         bool watch,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        Func<CancellationToken, Task<SyncResult>>? live = null,
+        Action<string>? touch = null)
     {
+        _live = interval > LiveInterval ? live : null;
+        _touch = touch;
         _sync = sync;
         _projectsDirectory = projectsDirectory;
         _interval = interval;
@@ -81,17 +93,29 @@ public sealed partial class ClaudeCodeSyncScheduler : IAsyncDisposable
                 IncludeSubdirectories = true,
                 NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
             };
-            _watcher.Changed += (_, _) => Wake();
-            _watcher.Created += (_, _) => Wake();
+            _watcher.Changed += (_, e) => Seen(e.FullPath);
+            _watcher.Created += (_, e) => Seen(e.FullPath);
             _watcher.EnableRaisingEvents = true;
         }
 
+        // The first run, "Sync now" and every interval: all transcripts. In between – on a write the watcher saw, and
+        // every LiveInterval – only the sessions being worked in.
+        var whole = true;
+        var wholeDue = _time.GetUtcNow();
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                var result = await _sync(ct).ConfigureAwait(false);
-                Synced?.Invoke(this, result);
+                if (whole)
+                {
+                    wholeDue = _time.GetUtcNow() + _interval;
+                }
+
+                var result = await (whole ? _sync : _live!)(ct).ConfigureAwait(false);
+                if (whole || result.FilesParsed > 0)
+                {
+                    Synced?.Invoke(this, result); // a look that found nothing new is not news
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -99,15 +123,27 @@ public sealed partial class ClaudeCodeSyncScheduler : IAsyncDisposable
                 Failed?.Invoke(this, ex);
             }
 
-            var woken = await WaitForWakeAsync(ct).ConfigureAwait(false);
-            if (woken && Interlocked.Exchange(ref _manual, 0) == 0)
+            var left = wholeDue - _time.GetUtcNow();
+            var wait = _live is null ? _interval : left < LiveInterval ? left : LiveInterval;
+            var woken = wait > TimeSpan.Zero && await WaitForWakeAsync(wait, ct).ConfigureAwait(false);
+            var manual = woken && Interlocked.Exchange(ref _manual, 0) == 1;
+            if (woken && !manual)
             {
                 await Task.Delay(CoalesceDelay, _time, ct).ConfigureAwait(false);
                 // Writes during the window are covered by the run below; a manual trigger meanwhile is too.
                 await _wake.WaitAsync(0, CancellationToken.None).ConfigureAwait(false);
-                Interlocked.Exchange(ref _manual, 0);
+                manual = Interlocked.Exchange(ref _manual, 0) == 1;
             }
+
+            whole = _live is null || manual || _time.GetUtcNow() >= wholeDue;
         }
+    }
+
+    /// <summary>The watcher saw a transcript written: the next look takes it in, whatever its age.</summary>
+    private void Seen(string path)
+    {
+        _touch?.Invoke(path);
+        Wake();
     }
 
     /// <summary>Sync now (status bar, Settings) – no coalescing delay.</summary>
@@ -130,11 +166,11 @@ public sealed partial class ClaudeCodeSyncScheduler : IAsyncDisposable
     }
 
     /// <summary>True when woken by a trigger, false when the interval elapsed.</summary>
-    private async Task<bool> WaitForWakeAsync(CancellationToken ct)
+    private async Task<bool> WaitForWakeAsync(TimeSpan timeout, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var wake = _wake.WaitAsync(cts.Token);
-        var elapsed = Task.Delay(_interval, _time, cts.Token);
+        var elapsed = Task.Delay(timeout, _time, cts.Token);
         await Task.WhenAny(wake, elapsed).ConfigureAwait(false);
         await cts.CancelAsync().ConfigureAwait(false); // the losing wait must not swallow a later wake-up
         try

@@ -801,6 +801,20 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   nespustí. Poznámka načítaná znova drží posun, kurzor a rozbalené citáty (`LoadRequest.KeepView`, oba editory) a
   stavový riadok na 4 s povie „Načítaná novšia verzia“. ADR 0020. Testy `ExternalChangeTests`; Desktop overený
   pod Xvfb (posun aj rozbalený citát po prepísaní ostali). **Otvorené:** overiť vo Windows aplikácii.
+- ✅ **M13-12 – Najnovšie sedenia prvé a ľahká kontrola živých sedení.** Autor (2026-12-10): najnovšie sedenia
+  majú prednosť a posledných pár sa má sledovať častejšie – bez prechádzania všetkých súborov.
+  *Stav:* celý prechod (`ClaudeCodeSync.SyncAsync`) radí transkripty od najnovšieho – pri prvom importe a pri
+  jednorazovom prepise po zmene tvaru je aktuálne sedenie prvé. Medzi dvoma prechodmi beží každú minútu
+  `SyncLiveAsync` (`ClaudeCodeSyncScheduler.LiveInterval`): pozrie najviac 5 transkriptov zmenených za posledných
+  30 min (`LiveFiles`, `LiveWindow`), tie, ktoré pomenoval watcher (`Touch` – aj staré sedenie, v ktorom sa
+  pokračuje), a priečinky projektov, ktorým sa zmenil čas (nové sedenie = nový súbor); nič iné nevymenúva ani
+  nečíta. Watcher budí túto kontrolu, nie celý prechod; „Synchronizovať teraz“ a nastavený interval ostávajú
+  celým prechodom. Kontrola, ktorá nič nenašla, sa neoznamuje (stavový riadok sa nemení). Bez watchera staré
+  sedenie, v ktorom sa pokračuje, počká na celý prechod – ako doteraz. Zvlášť rozvrh pre staré sedenia sa
+  nerobí: kontrola nezmeneného transkriptu je len porovnanie veľkosti a času.
+  *Overené:* `LiveSyncTests`, `SyncSchedulerTests`; nad 57 skutočnými transkriptmi celý prechod 29 s, ďalší
+  0,8 s (jeden zmenený), kontrola bez zmien 30 ms. Na Windows nespustené (čas zmeny priečinka pri novom súbore
+  overí test v CI).
 - ⬜ **M13-10 – ⚪ Názov sedenia v titulku poznámky.** *Treba premyslieť – zatiaľ sa nerobí* (autor, 2026-12-10).
   Zámer: titulok ostáva meno projektu a len sa rozšíri o názov sedenia (`# WolfMark – Projekt a backlog 13`), aby
   sa sedenia jedného projektu dali v histórii rozlíšiť.

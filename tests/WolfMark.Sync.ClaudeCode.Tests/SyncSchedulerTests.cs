@@ -37,6 +37,125 @@ public sealed class SyncSchedulerTests : IDisposable
         return scheduler;
     }
 
+    private readonly Channel<string> _kinds = Channel.CreateUnbounded<string>();
+    private readonly List<string> _touched = [];
+
+    /// <summary>A scheduler that also has the look between two whole passes (M13-12); each run reports "whole" or "live".</summary>
+    private ClaudeCodeSyncScheduler StartWithLive(bool watch, TimeSpan? interval = null, int liveFinds = 0)
+    {
+        Task<SyncResult> Run(string kind, SyncResult result)
+        {
+            _kinds.Writer.TryWrite(kind);
+            return Task.FromResult(result);
+        }
+
+        var scheduler = new ClaudeCodeSyncScheduler(
+            _ => Run("whole", Empty),
+            _projects,
+            interval ?? Interval,
+            watch,
+            _clock,
+            NullLogger.Instance,
+            _ => Run("live", new SyncResult(liveFinds, 0, liveFinds, 0) { Live = true }),
+            path =>
+            {
+                lock (_touched)
+                {
+                    _touched.Add(path);
+                }
+            });
+        _ = scheduler.RunAsync(_stop.Token);
+        return scheduler;
+    }
+
+    private async Task<string> NextKindAsync() =>
+        await _kinds.Reader.ReadAsync(_stop.Token).AsTask().WaitAsync(TimeSpan.FromSeconds(10), _stop.Token);
+
+    [Fact]
+    public async Task Between_two_whole_passes_the_live_sessions_are_looked_at_every_minute()
+    {
+        await using var scheduler = StartWithLive(watch: false);
+        Assert.Equal("whole", await NextKindAsync());
+
+        for (var minute = 1; minute < 10; minute++)
+        {
+            await WaitForTimersAsync(minute);
+            _clock.Advance(ClaudeCodeSyncScheduler.LiveInterval);
+            Assert.Equal("live", await NextKindAsync());
+        }
+
+        await WaitForTimersAsync(10);
+        _clock.Advance(ClaudeCodeSyncScheduler.LiveInterval);
+        Assert.Equal("whole", await NextKindAsync()); // the interval from Settings is up
+
+        await WaitForTimersAsync(11);
+        _clock.Advance(ClaudeCodeSyncScheduler.LiveInterval);
+        Assert.Equal("live", await NextKindAsync());
+    }
+
+    [Fact]
+    public async Task An_interval_as_short_as_the_look_keeps_whole_passes_only()
+    {
+        await using var scheduler = StartWithLive(watch: false, ClaudeCodeSyncScheduler.LiveInterval);
+        Assert.Equal("whole", await NextKindAsync());
+
+        await WaitForTimersAsync(1);
+        _clock.Advance(ClaudeCodeSyncScheduler.LiveInterval);
+        Assert.Equal("whole", await NextKindAsync());
+    }
+
+    [Fact]
+    public async Task A_transcript_write_wakes_the_look_and_names_the_file_and_sync_now_is_a_whole_pass()
+    {
+        await using var scheduler = StartWithLive(watch: true);
+        Assert.Equal("whole", await NextKindAsync());
+        await WaitForTimersAsync(1);
+
+        var transcript = Path.Combine(_projects, "session.jsonl");
+        await File.WriteAllTextAsync(transcript, "{}\n", _stop.Token);
+        await WaitForTimersAsync(2); // the coalescing delay started
+        _clock.Advance(ClaudeCodeSyncScheduler.CoalesceDelay);
+
+        Assert.Equal("live", await NextKindAsync());
+        lock (_touched)
+        {
+            Assert.Contains(transcript, _touched);
+        }
+
+        await WaitForTimersAsync(3);
+        scheduler.Trigger();
+        Assert.Equal("whole", await NextKindAsync());
+    }
+
+    [Fact]
+    public async Task A_look_that_found_nothing_is_not_reported_and_one_that_did_is()
+    {
+        var reported = Channel.CreateUnbounded<SyncResult>();
+        await using var quiet = StartWithLive(watch: false);
+        quiet.Synced += (_, r) => reported.Writer.TryWrite(r);
+        Assert.Equal("whole", await NextKindAsync());
+        await WaitForTimersAsync(1);
+        _clock.Advance(ClaudeCodeSyncScheduler.LiveInterval);
+        Assert.Equal("live", await NextKindAsync());
+        await WaitForTimersAsync(2);
+        Assert.False(reported.Reader.TryRead(out _)); // subscribed after the first whole pass; the quiet look said nothing
+    }
+
+    [Fact]
+    public async Task A_look_that_imported_something_is_reported()
+    {
+        var reported = Channel.CreateUnbounded<SyncResult>();
+        await using var busy = StartWithLive(watch: false, liveFinds: 1);
+        busy.Synced += (_, r) => reported.Writer.TryWrite(r);
+        Assert.Equal("whole", await NextKindAsync());
+        await WaitForTimersAsync(1);
+        _clock.Advance(ClaudeCodeSyncScheduler.LiveInterval);
+        Assert.Equal("live", await NextKindAsync());
+
+        var result = await reported.Reader.ReadAsync(_stop.Token).AsTask().WaitAsync(TimeSpan.FromSeconds(10), _stop.Token);
+        Assert.True(result.Live);
+    }
+
     private async Task<int> NextRunAsync() =>
         await _runs.Reader.ReadAsync(_stop.Token).AsTask().WaitAsync(TimeSpan.FromSeconds(10), _stop.Token);
 
