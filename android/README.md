@@ -9,7 +9,9 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
 - **Read** your notes in a window that looks like the desktop's: the day and the week band coloured by tags, the
   tag tabs at the right edge, the open note with the history under it, the month on its own view. Pinch a note
   with two fingers to change its text size. Tables are grids and pictures are small previews, as on the desktop;
-  tap a picture to see it whole. A copy is kept on the phone for reading without a connection.
+  tap a picture to see it whole. A long block quote – an answer in a note imported from Claude Code – shows its
+  first three lines and *Show all*. A copy is kept on the phone for reading without a connection; the newest
+  notes are downloaded first.
 - **Edit** a note: the pencil above it opens the text as Markdown, coloured as the desktop's editor colours it in
   RAW mode, with the line of the caret shown beside undo and *done*. Enter continues a list. *Format* beside *Raw*
   shows what you typed the way it will read; you type in *Raw*. Select some text and the menu over it has, under
@@ -66,11 +68,13 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
 <td><img src="../docs/screenshots/android/conflict-by-hand.png" alt="Both versions in the editor, the differences between the marks" width="210"></td>
 <td><img src="../docs/screenshots/android/tag-picker.png" alt="The list of tags over the note, with a field for a new one" width="210"></td>
 <td><img src="../docs/screenshots/android/tables-light.png" alt="Tables as grids: aligned columns, a wrapped cell" width="210"></td>
+<td><img src="../docs/screenshots/android/quote-folded.png" alt="A turn of a Claude Code session: the time, the trace and the folded answer" width="210"></td>
 </tr>
 <tr>
 <td align="center">Put right by hand</td>
 <td align="center">Changing the tag</td>
 <td align="center">Tables</td>
+<td align="center">A folded quote</td>
 </tr>
 </table>
 
@@ -145,7 +149,7 @@ cd android
 ./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintDebug        # warnings are errors
 ./gradlew :app:testDebugUnitTest -Pscreenshots   # draws the screens to app/build/outputs/roborazzi (no device)
-./gradlew :app:assembleRelease -Pwolfmark.version=0.10.0  # signed only with a key of your own (below)
+./gradlew :app:assembleRelease -Pwolfmark.version=0.11.0  # signed only with a key of your own (below)
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

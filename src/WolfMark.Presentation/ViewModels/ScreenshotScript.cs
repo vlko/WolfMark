@@ -66,8 +66,11 @@ internal sealed partial class ScreenshotScript(MainViewModel vm, IScreenshotStag
 
             if (claude is not null)
             {
+                // In full view: the prompts with what came of them (M13) need the room the history takes.
                 await OpenAsync(claude);
+                vm.IsFullView = true;
                 await stage.ShotAsync("claude-session.png");
+                vm.IsFullView = false;
             }
 
             await OpenAsync(main);

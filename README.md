@@ -58,10 +58,11 @@ notebook unless I ask.
 
 | | |
 |---|---|
-| **Markdown editor** | Formatted (live preview) and raw mode over one text model, `Ctrl+E` to switch; headings, lists, tasks, quotes, code, links, tables; toolbar and context menu; native spell check (Windows); font size with `Ctrl` `+`/`−`; optional text width for wide monitors; colour emoji |
+| **Markdown editor** | Formatted (live preview) and raw mode over one text model, `Ctrl+E` to switch; headings, lists, tasks, quotes, code, links, tables; long block quotes fold to their first three lines with *Show all*; toolbar and context menu; native spell check (Windows); font size with `Ctrl` `+`/`−`; optional text width for wide monitors; colour emoji |
 | **Tables & images** | GFM pipe tables as a grid with aligned, wrapped columns; pasted or dropped images copied next to the note and previewed inline |
 | **Calendar** | Week strip with per-tag counts and hatched tag bands, full month view with labels between weeks, keyboard navigation |
 | **Tags** | One tag per note, in the file name (`work_1403.md`); add, rename, merge, recolour or remove tags in Settings; colours travel with the notes |
+| **Changed elsewhere** | A note open here and changed on the phone or by another program is loaded again where you were reading; with unsaved edits you see the difference line by line and keep yours, take the newer, save yours as a new note, or put both together by hand |
 | **History** | All notes ordered by last edit, filter by tag or day; right-click to change the tag, open the folder, copy a link or move to trash; Markdown files opened from elsewhere appear there too |
 | **Open tasks** | One click turns the history into the list of what is left to do: every unfinished `- [ ]` across all days, under its note; tick it off right there or click it to open the note at that line; the calendar shows how many each day still has |
 | **Search** | `Ctrl+K` command palette, SQLite FTS5 full-text with `#tag` and `@2026-10` filters; `Ctrl+F` / `Ctrl+H` find and replace within the note |
@@ -70,7 +71,7 @@ notebook unless I ask.
 | **Quick note** | A small window for a new note of today without the main window: a global shortcut on Windows, `--quick-note` for a shortcut of the system elsewhere |
 | **Links** | `wolfmark://today`, `day/…`, `note/…`, `new`, `search?q=…` open the app where you point them; New note / Today / Search in the taskbar jump list, the Dock menu and Linux launcher actions |
 | **Android companion** | Share a link, a text or pictures from the phone into a note tagged `Share`, and read and edit your notes there, for notes kept in OneDrive ([below](#android-share-read-and-edit-your-notes)) |
-| **Claude Code sync** | Human prompts from `~/.claude/projects` become notes, per session and day, secrets redacted |
+| **Claude Code sync** | Your prompts from `~/.claude/projects` become notes, per session and day – with how long Claude worked, what it touched and what it answered; secrets redacted |
 | **Markdown files anywhere** | WolfMark can open every `.md` file: notes switch the main window, other files open in their own window with *Save*, a status bar and *Copy to my notes* |
 | **Full view** | `F11` (macOS `Ctrl+Cmd+F`): only the formatting buttons and the note |
 | **Portable mode** | Notes, settings and index in a `WolfMarkData` folder next to the app – carry it on a USB drive, nothing written to the computer |
@@ -106,23 +107,32 @@ up to date, so it stays instant even with years of notes.
 
 ## Claude Code sync
 
-![An imported Claude Code session](docs/screenshots/claude-session.png)
+![An imported Claude Code session: each prompt with the time of the work, a trace and the folded answer](docs/screenshots/claude-session.png)
 
 WolfMark reads the transcripts Claude Code keeps on your machine
 (`%USERPROFILE%\.claude\projects\<project>\<session>.jsonl`) and turns them into notes:
 
-- **Only what you typed.** Human prompts are imported; tool calls, tool results, system-injected messages and
-  compaction notices are skipped.
+- **What you asked, and what came of it.** Every prompt you typed – also one sent while Claude was working – is
+  followed by one block quote: the time of the work (`14:03 – 14:41 · 38 min`), a short trace (files, commands,
+  tests, commits, subagents, web lookups – counts and names) and Claude's final answer. Tool results, thinking and
+  system-injected messages are skipped. The summary Claude continues from after `/compact` is kept too. Answers and
+  summaries can be switched off in Settings.
+- **Long quotes fold.** A block quote of five lines or more shows its first three and *Show all (+N)* – in every
+  note, on the phone as well. The file keeps every line.
 - **One note per session and day** – `YYYY/MM/DD/ClaudeCode_HHmm.md`, titled with the project name. Each prompt is
   a `### 14:03` section with its text; sessions that run past midnight continue in the next day's note.
 - **Idempotent.** Importing the same transcript again gives the same note, also after the index is deleted – the
   session is written in the note itself. A session note you move to the trash comes back with the next import: it is
   a backup of your prompts, and *Copy to my note* is the way to a version of your own.
-- **Runs by itself** at start-up, on an interval (default 10 minutes) and optionally in real time with a file watcher.
+- **Runs by itself** at start-up and on an interval (default 10 minutes), newest sessions first. In between, the
+  sessions you are working in – and new ones – are looked at every minute, without going through the rest;
+  optionally in real time with a file watcher.
 - **Privacy built in.** API keys and tokens (`sk-…`, `ghp_…`, connection strings and similar) are redacted before
   anything is written to OneDrive, and whole projects can be excluded by path.
 - **Read-only in the editor** – the transcript stays the source of truth; *Copy to my note* in the corner of the
   editor starts your own note from it.
+- **Tells you when the format changes.** If a new Claude Code version writes transcripts the import no longer
+  understands, the app and the affected note say so.
 - **Retention warning.** Claude Code deletes old transcripts after `cleanupPeriodDays` (30 by default); WolfMark
   warns you and can raise the value in `~/.claude/settings.json` for you.
 
