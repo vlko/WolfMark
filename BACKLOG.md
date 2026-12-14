@@ -717,7 +717,7 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   tabuľku ako jeden riadok – `NoteText.body` dáva čítačke vždy `\n` (aj pre poznámky z OneDrive). Otvorenie
   z Outlooku a kópia overené autorom na telefóne.
   **Otvorené:** Súbory a Stiahnuté, kópia bez pripojenia; kópia na Windows.
-- 🟨 **M12-22 – 🟡 Odškrtnutie úlohy v čítačke.** Ťuknutie na políčko úlohy (`- [ ]` / `- [x]`) v čítanej
+- ✅ **M12-22 – 🟡 Odškrtnutie úlohy v čítačke.** Ťuknutie na políčko úlohy (`- [ ]` / `- [x]`) v čítanej
   poznámke úlohu prepne bez otvorenia editora. Zmena je úprava ako každá iná: ide do `EditStore` a do OneDrive
   cez verziu, z ktorej vyšla (`GraphClient.replace` s `cTag`), bez pripojenia počká, pri zmene inde rozhodne
   používateľ na obrazovke rozdielu. Nie pre importy z Claude Code, ani kým poznámka má rozpísaný koncept alebo
@@ -735,7 +735,7 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   Rovnako každý riadok textu: „Text⏎Druhý riadok“ sa vo FORMÁTe spájalo medzerou do jedného riadku; čítačka teraz
   láme riadok tam, kde ho autor ukončil (dve medzery na konci riadku len v texte pre vykresľovač – kód, tabuľky
   a podčiarknuté nadpisy sa nemenia). Políčko je zdvihnuté k písmenám, nie na stred výšky riadku.
-  **Otvorené:** overiť na telefóne.
+  Odškrtávanie, výšku a zarovnanie políčka aj zalamovanie riadkov autor potvrdil na telefóne (2026-12-14).
 - 🟨 **M12-23 – 🟡 Obrázok do poznámky pri úprave.** Ikona obrázka v lište editora: odfotiť alebo vybrať obrázok
   (systémový výber fotiek, bez povolení). Súbor čaká pri úprave v telefóne, do textu sa na miesto kurzora vloží
   `![](assets/HHmm-NN.jpg)`; pri odoslaní ide obrázok do `assets` dňa pred poznámkou (`conflictBehavior=fail`,
