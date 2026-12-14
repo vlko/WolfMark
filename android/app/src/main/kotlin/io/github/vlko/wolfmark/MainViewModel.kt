@@ -1353,11 +1353,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
      * link is pointed at that file. Links to the web are left alone – the renderer loads nothing from them.
      */
     private fun prepare(note: NotePath, markdown: String): String {
+        val links = IMAGE.findAll(markdown).map { it.groupValues[2] }.distinct().toList()
+        if (links.isEmpty()) return markdown
         val graph = runCatching { app.graphOrNull() }.getOrNull()
-        return IMAGE.replace(markdown) { match ->
-            val link = match.groupValues[2]
+        val files = java.util.concurrent.ConcurrentHashMap<String, java.io.File>()
+        // Each picture is found (fetched, the first time) and measured – a note with several, several at a time:
+        // the reader then knows every picture's size before it draws the first one.
+        val work = { link: String ->
             // A picture put in on the phone and not sent yet is shown from where it waits.
             val file = runCatching { app.edits.picture(note.relativePath, link) ?: app.mirror.asset(graph, note, link) }.getOrNull()
+            if (file != null) {
+                files[link] = file
+                PictureSizes.measure(android.net.Uri.fromFile(file).toString())
+            }
+        }
+        if (links.size == 1) {
+            work(links[0])
+        } else {
+            val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(PICTURES_AT_A_TIME, links.size))
+            try {
+                pool.invokeAll(links.map { link -> java.util.concurrent.Callable { work(link) } })
+            } finally {
+                pool.shutdown()
+            }
+        }
+        return IMAGE.replace(markdown) { match ->
+            val file = files[match.groupValues[2]]
             if (file == null) match.value else "![${match.groupValues[1]}](${android.net.Uri.fromFile(file)})"
         }
     }
@@ -1406,6 +1427,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 2.5f
         private const val DRAFT_DELAY_MS = 1000L
+        private const val PICTURES_AT_A_TIME = 4
         private val IMAGE = Regex("""!\[([^\]]*)]\(([^)\s]+)[^)]*\)""")
 
         /** When a note was last changed, on this phone's clock. */

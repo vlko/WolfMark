@@ -805,9 +805,10 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   Súborov, Stiahnutých aj Outlooku, fotka, skratka a dlaždica, zdieľanie von, cesty z konfliktnej kópie proti
   skutočnému OneDrive, Nastavenia → Čaká, tlačidlo úlohy) a kópiu so zachovaným menom na Windows (M8-08);
   rovnaké zalomenie riadkov na počítači a v telefóne. Pri fotke si všimol, že sa najprv ukáže väčšia a potom
-  menšia: kým sa obrázok nenačíta, drží sa mu miesto na šírku a fotka na výšku sa potom zúži – veľkosť raz
-  videného obrázka si aplikácia pamätá, takže pri ďalšom vykreslení je miesto hneď správne (nezreprodukované,
-  **otvorené:** pozrieť, či to tak je).
+  menšia – bola to fotka na výšku: kým sa obrázok nenačíta, držalo sa mu miesto na šírku a potom sa zúžil.
+  Rozmery obrázkov poznámky sa teraz zistia už pri príprave jej textu, pred vykreslením (`PictureSizes`: len
+  hlavička súboru a orientácia z EXIF), pre viac obrázkov naraz (najviac 4), a pamätajú sa, kým aplikácia beží;
+  rovnako naraz sa obrázky prvý raz sťahujú (doteraz po jednom). **Otvorené:** pozrieť na telefóne.
 - ⬜ **M12-26 – ⚪ Hľadanie v telefóne.** *Odložené (2026-12-14): nízka priorita, až keď bude jasné, či to autor
   chce.* Fulltext nad kópiou poznámok v telefóne (názov a text), bez pripojenia: lupa v hlavičke histórie, pole
   hľadania a výsledky namiesto histórie – riadok ako v histórii s úryvkom a zvýraznenou zhodou; filter tagu a dňa
