@@ -147,8 +147,32 @@ class ConflictCopiesTest {
         assertEquals("# Porada\n<<<<<<< note\nz telefónu\n=======\nz počítača\n>>>>>>> copy\n", draft.text)
         assertTrue(LineDiff.hasMarkers(draft.text))
         assertEquals("# Porada\nz telefónu\n", drive.text("WolfMark/$note"))
-        // A second one does not write over the draft being worked on.
+        // Asked for again, the merge left unfinished is gone on with – not started over.
+        store.update(draft, text = draft.text.replace("z telefónu", "z telefónu, rozrobené"))
+        assertTrue(copies.mergeDraft(path(copy), path(note), "note", "copy"))
+        assertTrue("rozrobené" in store.all().single().text)
+    }
+
+    @Test
+    fun anUnfinishedMergeIsGivenUpByTakingTheCopysVersionButAnyOtherEditIsNot() {
+        seed()
+        assertTrue(copies.mergeDraft(path(copy), path(note), "note", "copy"))
+
+        assertTrue(copies.useCopy(path(copy), path(note), delivery) is ConflictCopies.Result.Moved)
+        assertEquals("# Porada\nz počítača\n", drive.text("WolfMark/$note"))
+        assertTrue(store.all().isEmpty())
+    }
+
+    @Test
+    fun aNoteWithItsOwnEditWaitingIsNotReplacedOrMergedOver() {
+        seed()
+        val version = mirror.version(path(note))!!
+        store.put(note, version.itemId, version.contentTag, "# Porada\nrozpísané v telefóne\n", false, EditState.DRAFT)
+
+        assertEquals(ConflictCopies.Result.Waiting, copies.useCopy(path(copy), path(note), delivery))
         assertTrue(!copies.mergeDraft(path(copy), path(note), "note", "copy"))
+        assertEquals("# Porada\nrozpísané v telefóne\n", store.all().single().text)
+        assertEquals("# Porada\nz telefónu\n", drive.text("WolfMark/$note"))
     }
 
     @Test

@@ -37,6 +37,9 @@ class ConflictCopies(
         /** Not a conflict copy the phone has, or one with an edit waiting. */
         data object NotPossible : Result
 
+        /** The note has an edit of its own waiting on the phone – a draft, a change not sent yet, a conflict. */
+        data object Waiting : Result
+
         /** It is no longer the version shown – changed or removed elsewhere. Nothing was moved. */
         data object Changed : Result
 
@@ -86,7 +89,12 @@ class ConflictCopies(
         if (copy.name?.takeIf { copy.isStandard }?.isConflictCopy != true) return Result.NotPossible
         val copyVersion = mirror.version(copy) ?: return Result.NotPossible
         val noteVersion = mirror.version(original) ?: return Result.NotPossible
-        if (store.find(copyVersion.itemId) != null || store.find(noteVersion.itemId) != null) return Result.NotPossible
+        if (store.find(copyVersion.itemId) != null) return Result.NotPossible
+        store.find(noteVersion.itemId)?.let { waiting ->
+            // A merge by hand left unfinished is given up by this choice: the copy's version is taken whole.
+            if (!isUnfinishedMerge(waiting)) return Result.Waiting
+            store.remove(waiting)
+        }
         val copyText = mirror.read(copy)?.let { NoteContent.forEditing(it).text } ?: return Result.NotPossible
         val note = mirror.read(original)?.let(NoteContent::forEditing) ?: return Result.NotPossible
         try {
@@ -115,12 +123,13 @@ class ConflictCopies(
     /**
      * Leaves a draft of the note that holds both versions, the differences marked (`<<<<<<<` … `>>>>>>>`), for the
      * editor. Nothing is sent: a text with the marks in it never is. The copy stays where it is.
-     * @return false when there is nothing to merge or the note has an edit waiting already
+     * A merge left unfinished – a draft with the marks still in it – is gone on with as it is.
+     * @return false when there is nothing to merge or the note has another edit waiting
      */
     fun mergeDraft(copy: NotePath, original: NotePath, noteLabel: String, copyLabel: String): Boolean {
         if (copy.name?.takeIf { copy.isStandard }?.isConflictCopy != true) return false
         val noteVersion = mirror.version(original) ?: return false
-        if (store.find(noteVersion.itemId) != null) return false
+        store.find(noteVersion.itemId)?.let { return isUnfinishedMerge(it) }
         val copyText = mirror.read(copy)?.let { NoteContent.forEditing(it).text } ?: return false
         val note = mirror.read(original)?.let(NoteContent::forEditing) ?: return false
         if (copyText == note.text) return false
@@ -166,6 +175,8 @@ class ConflictCopies(
             Result.Failed(e.message ?: e.javaClass.simpleName)
         }
     }
+
+    private fun isUnfinishedMerge(edit: PendingEdit): Boolean = edit.state == EditState.DRAFT && LineDiff.hasMarkers(edit.text)
 
     companion object {
         /** The notes' trash, relative to the notes folder – the desktop's `NoteTrash`. */

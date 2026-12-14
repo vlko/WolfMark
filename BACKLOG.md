@@ -774,6 +774,13 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   a **Ponechať obe** (kópia sa premenuje na bežnú poznámku, napr. `praca_092727.md` – druhá výnimka, z „premenúva
   len zmenou tagu“, tiež len pre konfliktné kópie). Testy jadra `ConflictCopiesTest` (11): každá cesta, poznámka
   zmenená inde, bez pripojenia, obsadené meno, nič sa neodošle so značkami.
+  *Oprava (2026-12-14, z telefónu autora):* po ručnom zlúčení a uložení kópia ostala a konflikt pôsobil
+  nevyriešený – obrazovka ju len ukázala znova. Uloženie zlúčenej poznámky teraz kópiu samo presunie do koša
+  (až keď ju OneDrive má; inak kópia ostane a obrazovka povie prečo). Zlúčenie, ktoré skončí textom poznámky bez
+  zmeny, je tiež zlúčenie. Nedokončené zlúčenie (značky ostali v texte) to povie na obrazovke kópie, nie len
+  v stavovom riadku; „Zlúčiť ručne“ v ňom pokračuje a „Použiť verziu z kópie“ ho zahodí – predtým sa odmietlo
+  nezrozumiteľnou hláškou o čakajúcej úprave. Iná čakajúca úprava poznámky (koncept bez značiek, neodoslaná zmena)
+  sa neprepíše a hláška povie, čo s ňou.
   **Otvorené:** overiť na telefóne a proti skutočnému OneDrive (presun podľa id priečinka, premenovanie), obnovu
   z koša na počítači.
 - 🟨 **M12-28 – ⚪ Tlačidlo úlohy v editore telefónu.** Vedľa obrázka: riadok s kurzorom sa stane úlohou

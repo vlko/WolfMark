@@ -325,7 +325,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     private var wanted: String? = null
     private var wantsNew = false
 
-    /** The conflict copy whose merge by hand is in the editor: shown again once the note is saved. */
+    /** The conflict copy whose merge by hand is in the editor: put away once the note is saved. */
     private var mergedCopy: MirrorNote? = null
 
     init {
@@ -801,7 +801,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
      * versions of a note that was changed in two places before they met, and named one of them after that
      * computer. Only shown – the phone removes no note; that is done on the computer.
      */
-    override fun explainConflictCopy(note: MirrorNote) {
+    override fun explainConflictCopy(note: MirrorNote) = showCopy(note, null)
+
+    private fun showCopy(note: MirrorNote, message: String?) {
         val name = note.path.name ?: return
         val marker = name.conflictMarker ?: return
         val originalName = name.copy(conflictMarker = null).fileName
@@ -815,11 +817,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                     if (copy == other) emptyList() else LineDiff.compact(LineDiff.diff(copy, other))
                 }.getOrNull()
             }
-            _state.update { it.copy(copyConflict = CopyConflictView(note, original, marker, originalName, lines)) }
+            _state.update { it.copy(copyConflict = CopyConflictView(note, original, marker, originalName, lines, message = message)) }
         }
     }
 
     override fun closeCopyConflict() = _state.update { it.copy(copyConflict = null) }
+
+    /**
+     * The merge by hand is finished – the note holds what was made of the two versions – so the copy it was merged
+     * from has done its part: it goes to the notes' trash, which is what "merge" was chosen for. Only once OneDrive
+     * has the merged note; while it waits on the phone, or when the copy cannot be moved, the copy is shown with
+     * the reason instead and stays where it is.
+     */
+    private suspend fun putAwayMerged(copy: MirrorNote, note: NotePath) {
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                if (app.edits.all().any { it.path.equals(note.relativePath, ignoreCase = true) }) null else app.conflictCopies.trash(copy.path)
+            }.getOrElse { ConflictCopies.Result.Failed(it.message ?: it.javaClass.simpleName) }
+        }
+        loadNotes()
+        if (result is ConflictCopies.Result.Moved) return
+        val why = when (result) {
+            null -> app.getString(R.string.conflict_copy_merge_waiting)
+            ConflictCopies.Result.Offline -> app.getString(R.string.conflict_copy_offline)
+            ConflictCopies.Result.Changed -> app.getString(R.string.conflict_copy_changed)
+            ConflictCopies.Result.Waiting -> app.getString(R.string.conflict_copy_waiting)
+            is ConflictCopies.Result.Failed -> app.getString(R.string.conflict_copy_failed, result.message)
+            else -> app.getString(R.string.conflict_copy_not_possible)
+        }
+        _state.value.notes.firstOrNull { it.path == copy.path }?.let { showCopy(it, why) }
+    }
 
     /**
      * One of the ways out of the conflict copy that is shown ([ConflictCopies]): its text into the note, both
@@ -840,7 +867,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                     }.getOrDefault(false)
                 }
                 if (!ready) {
-                    _state.update { s -> s.copy(copyConflict = shown.copy(busy = false, message = app.getString(R.string.conflict_copy_not_possible))) }
+                    _state.update { s -> s.copy(copyConflict = shown.copy(busy = false, message = app.getString(R.string.conflict_copy_waiting))) }
                     return@launch
                 }
                 // The editor opens on the note with both versions in it; once it is saved the copy is shown again,
@@ -865,6 +892,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 ConflictCopies.Result.Offline -> app.getString(R.string.conflict_copy_offline)
                 ConflictCopies.Result.Changed -> app.getString(R.string.conflict_copy_changed)
                 ConflictCopies.Result.NotPossible -> app.getString(R.string.conflict_copy_not_possible)
+                ConflictCopies.Result.Waiting -> app.getString(R.string.conflict_copy_waiting)
                 is ConflictCopies.Result.Failed -> app.getString(R.string.conflict_copy_failed, result.message)
             }
             if (message != null) {
@@ -1140,6 +1168,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         }
     }
 
+    /** True when [note] is the note the conflict copy [copy] belongs to – the one its merge was opened on. */
+    private fun mergedInto(copy: MirrorNote, note: NotePath): Boolean {
+        val name = copy.path.name ?: return false
+        val original = copy.path.relativePath.substringBeforeLast('/') + "/" + name.copy(conflictMarker = null).fileName
+        return note.relativePath.equals(original, ignoreCase = true)
+    }
+
     private fun keep(session: EditSession, text: String, state: EditState, baseTag: String? = session.baseTag) =
         if (session.isNew) app.edits.putNew(session.note.relativePath, text, state, session.itemId)
         else app.edits.put(session.note.relativePath, session.itemId, baseTag, text, session.crlf, state)
@@ -1192,10 +1227,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 val conflict = sendEdits()
                 val copy = mergedCopy
                 if (conflict) openConflict()
-                else if (copy != null) {
-                    // The merge by hand is saved: the copy it came from is shown again, to be put away.
+                else if (copy != null && mergedInto(copy, session.note)) {
                     mergedCopy = null
-                    _state.value.notes.firstOrNull { it.path == copy.path }?.let(::explainConflictCopy)
+                    putAwayMerged(copy, session.note)
                 }
             } else {
                 // A new note left empty was never a note: whatever was open last is shown again.
@@ -1203,6 +1237,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 if (unfinished) _state.update { it.copy(error = app.getString(R.string.conflict_markers_left)) }
                 loadNotes()
                 _state.value.open?.takeIf { it.note.path == session.note }?.let { load(it.note) }
+                // A merge that ended with the note as it was is a merge all the same: the note's version was chosen.
+                val copy = mergedCopy
+                if (copy != null && mergedInto(copy, session.note)) {
+                    mergedCopy = null
+                    // Left with the marks still in: said on the copy's screen, where the merge can be gone on with
+                    // or another way taken – the line at the bottom is easy to miss.
+                    if (unfinished) _state.value.notes.firstOrNull { it.path == copy.path }?.let { showCopy(it, app.getString(R.string.conflict_copy_merge_unfinished)) }
+                    else putAwayMerged(copy, session.note)
+                }
             }
         }
     }

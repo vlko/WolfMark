@@ -177,6 +177,9 @@
     <string name="conflict_copy_marker_copy">copy</string>
     <string name="conflict_copy_offline">Not done: there is no connection to OneDrive.</string>
     <string name="conflict_copy_changed">Not done: the note or the copy was changed somewhere else in the meantime. Refresh and look again.</string>
-    <string name="conflict_copy_not_possible">Not done: the note or the copy has an edit waiting on the phone, or is not on the phone yet.</string>
     <string name="conflict_copy_failed">Not done: %1$s</string>
+    <string name="conflict_copy_merge_waiting">The merged note is saved on the phone and waits to be sent. The copy stays until OneDrive has the note – then move it to the trash here.</string>
+    <string name="conflict_copy_waiting">Not done: the note has an edit of its own waiting on the phone – a draft, or a change not sent yet. Open the note and finish or send it first.</string>
+    <string name="conflict_copy_not_possible">Not done: the copy has an edit waiting on the phone, or is not on the phone yet.</string>
+    <string name="conflict_copy_merge_unfinished">The merge is not finished: the note’s text still has the marks of the two versions (&lt;&lt;&lt;&lt;&lt;&lt;&lt; and &gt;&gt;&gt;&gt;&gt;&gt;&gt;), so it was kept as a draft and not sent. “Merge by hand” goes on with it; “Use the copy’s version” gives it up.</string>
 </resources>

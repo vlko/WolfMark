@@ -70,7 +70,9 @@ Telefón ju teraz ukáže vedľa poznámky, ktorej je kópiou (rozdiel cez `Line
 (`ConflictCopies`). Pravidlá „telefón nič nemaže“ a „premenúva len zmenou tagu“ tým dostávajú jednu spoločnú
 výnimku: **len pre konfliktnú kópiu, len na výslovný pokyn, len s pripojením a len vo verzii, akú telefón ukazuje.**
 - **Zlúčiť ručne:** koncept poznámky s oboma verziami a značkami (`<<<<<<<` … `>>>>>>>`) sa otvorí v editore; text
-  so značkami sa neodošle (ako pri konflikte úpravy). Po uložení sa kópia ukáže znova, aby sa dala odložiť.
+  so značkami sa neodošle (ako pri konflikte úpravy). Keď OneDrive zlúčenú poznámku má, kópia ide sama do koša –
+  zlúčením splnila účel a „zlúčiť“ je ten výslovný pokyn; kým poznámka čaká na odoslanie alebo sa presun nepodarí,
+  kópia ostáva a obrazovka povie prečo.
 - **Použiť verziu z kópie:** text kópie sa zapíše do poznámky ako bežná úprava (cez verziu, ktorú telefón ukazuje;
   pri zmene inde sa nezapíše nič) a kópia ide do koša. Pýta sa dvakrát – nahrádza text poznámky.
 - **Ponechať obe:** kópia sa premenuje na bežnú poznámku – meno stratí značku počítača a dostane to, čím sa líšia
