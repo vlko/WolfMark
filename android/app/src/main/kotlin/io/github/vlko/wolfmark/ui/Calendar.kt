@@ -331,6 +331,20 @@ fun MonthGrid(state: UiState, a: Actions, modifier: Modifier = Modifier) {
                     }
                 }
             }
+            // What the week was about, said by a note of a tag picked for it on the desktop ("■ V1.1 RELEASE ───").
+            state.calendar.weekLabel(monday, state.month, state.colors.labelTags)?.let { note ->
+                Row(
+                    Modifier.fillMaxWidth().padding(start = gutter, bottom = 5.dp).clickable { a.open(note) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(8.dp).background(p.tag(state.colors.of(note.path.tag))))
+                    Text(
+                        note.title.uppercase(locale), Modifier.weight(1f, fill = false).padding(start = 6.dp, end = 8.dp),
+                        style = Typo.caps(11f, p.inkSecondary), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    Box(Modifier.weight(1f).height(1.dp).background(p.divider))
+                }
+            }
         }
     }
 }

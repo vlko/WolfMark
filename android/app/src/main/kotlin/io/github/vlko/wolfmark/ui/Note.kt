@@ -140,11 +140,13 @@ fun NoteBar(open: OpenNote, state: UiState, a: Actions, modifier: Modifier = Mod
             ModeSwitch(formatted, a::setEditPreview, Modifier.padding(end = 8.dp))
             val (line, total) = LineInfo.of(edit.field.text, edit.field.selection.start)
             Caps(stringResource(R.string.line_indicator, line, total), 11.5f, p.inkSecondary, Modifier.padding(end = 4.dp))
+            PictureMenu(a, enabled = !formatted)
             IconBtn(Icons.Undo, stringResource(R.string.edit_undo), { edit.field.undoState.undo() }, Modifier.size(32.dp), size = 17.dp, enabled = !formatted && edit.field.undoState.canUndo)
             IconBtn(Icons.Check, stringResource(R.string.edit_done), a::finishEdit, Modifier.size(32.dp), tint = p.accent)
             return@Row
         }
         Caps(stringResource(R.string.edited, "%02d:%02d".format(edited.hour, edited.minute)), 10.5f, p.inkTertiary, Modifier.padding(end = 2.dp))
+        if (open.markdown != null) ShareMenu(a)
         when {
             // Another version is in OneDrive: that is decided before anything more is typed.
             open.pending == EditState.CONFLICT ->
@@ -309,17 +311,23 @@ fun keyboardCover(): KeyboardCover {
  * Two fingers change the text size; one scrolls.
  */
 @Composable
-fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, modifier: Modifier = Modifier, onImage: (String) -> Unit = {}) =
-    NoteMarkdown(open.markdown, open.note.path.relativePath, scale, onScale, modifier, onImage)
+fun NoteView(
+    open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, modifier: Modifier = Modifier,
+    onImage: (String) -> Unit = {}, onTask: ((String, Int) -> Unit)? = null,
+) = NoteMarkdown(open.markdown, open.note.path.relativePath, scale, onScale, modifier, onImage, onTask)
 
 /**
  * Markdown as a note reads – of a note, or of a file from outside the notes (M12-21).
  *
  * @param markdown null while it is being read; empty when there is nothing to show
  * @param key what the text belongs to: another key starts from the top, with every quote folded
+ * @param onTask a tap on the box of a task – how its line reads and which such line it is; null: boxes only show
  */
 @Composable
-fun NoteMarkdown(markdown: String?, key: String, scale: Float, onScale: (Float, Boolean) -> Unit, modifier: Modifier = Modifier, onImage: (String) -> Unit = {}) {
+fun NoteMarkdown(
+    markdown: String?, key: String, scale: Float, onScale: (Float, Boolean) -> Unit, modifier: Modifier = Modifier,
+    onImage: (String) -> Unit = {}, onTask: ((String, Int) -> Unit)? = null,
+) {
     val p = LocalPalette.current
     val current = rememberUpdatedState(scale)
     val change = rememberUpdatedState(onScale)
@@ -431,7 +439,7 @@ fun NoteMarkdown(markdown: String?, key: String, scale: Float, onScale: (Float, 
                         imageTransformer = Coil3ImageTransformerImpl,
                         // Tables as grids, pictures as previews that open whole – as the desktop shows them. (The
                         // renderer draws every picture as a block of its own, so the block is what is replaced.)
-                        components = remember(text, base, onImage, quoted) {
+                        components = remember(text, base, onImage, quoted, onTask) {
                             val picture: @Composable (MarkdownComponentModel) -> Unit = { model ->
                                 NotePicture(model.content.substring(model.node.startOffset, model.node.endOffset), (base * 1.45f * 5).sp.let { with(LocalDensity.current) { it.toDp() } }, onImage)
                             }
@@ -439,6 +447,11 @@ fun NoteMarkdown(markdown: String?, key: String, scale: Float, onScale: (Float, 
                                 table = { model -> NoteTable(model.content.substring(model.node.startOffset, model.node.endOffset), text) },
                                 image = picture,
                                 blockQuote = { model -> NoteQuote(model.content.substring(model.node.startOffset, model.node.endOffset), quoted) },
+                                // The box of a task is a box, and ticks the task (M12-22). The page is laid out
+                                // again with the new text: it is to stay where it stands.
+                                checkbox = { model ->
+                                    ReaderTask(model.content, model.node.startOffset, with(LocalDensity.current) { (base * 1.0f).sp.toDp() }, onTask) { restore = scroll.value }
+                                },
                             )
                         },
                     )

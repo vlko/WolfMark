@@ -45,12 +45,75 @@ class EditDelivery(
                 store.remove(current)
                 return Outcome.SAVED
             }
-            return attempt { client -> createAnew(client, current) }
+            return attempt { client -> createAnew(client, withPictures(client, current)) }
         }
         attempt { client ->
-            val base = current.baseTag ?: return@attempt compare(client, current)
-            write(client, current, base)
+            val sent = withPictures(client, current)
+            val base = sent.baseTag ?: return@attempt compare(client, sent)
+            write(client, sent, base)
         }
+    }
+
+    /**
+     * Ticks a task of [note] off, or back on, without the editor (M12-22): the change is an edit like any other –
+     * kept on the phone, sent over the version it was made on. Done under the same lock as sending, so a tap during
+     * a delivery waits for it and builds on what was sent: two quick taps never meet each other as a conflict.
+     *
+     * @param key how the task's line reads ([TaskLines.key]); [occurrence] which of the tasks reading so
+     * @return false when nothing was changed: no such task, a note that is not edited by hand, a conflict or a
+     * draft waiting for the user
+     */
+    fun toggleTask(note: NotePath, key: String, occurrence: Int): Boolean = synchronized(lock) {
+        val version = mirror.version(note)
+        if (version == null) {
+            // Written on the phone and not sent yet: its text is the one in the store.
+            val unsent = store.all().firstOrNull { it.isNew && it.path.equals(note.relativePath, ignoreCase = true) } ?: return false
+            if (unsent.state == EditState.CONFLICT) return false
+            val changed = TaskLines.toggle(unsent.text, key, occurrence) ?: return false
+            store.update(unsent, text = changed, changedMs = now())
+            return true
+        }
+        val file = mirror.read(note) ?: return false
+        if (NoteContent.isReadOnly(note, file)) return false
+        val pending = store.find(version.itemId)
+        // A draft is what the editor left unfinished and a conflict waits for a decision: neither is built upon.
+        if (pending != null && pending.state != EditState.READY) return false
+        val editable = NoteContent.forEditing(file)
+        val changed = TaskLines.toggle(pending?.text ?: editable.text, key, occurrence) ?: return false
+        if (pending != null) store.update(pending, text = changed, changedMs = now())
+        else store.put(note.relativePath, version.itemId, version.contentTag, changed, editable.crlf, EditState.READY, now())
+        true
+    }
+
+    /**
+     * Uploads the pictures put into the note while editing – before the note, like a share's, so the note never
+     * links to a picture that is not there. Each goes to `assets` beside the note under the name the text links
+     * to; a name taken there (`conflictBehavior=fail`) gets the next number and the link in the text follows.
+     * A picture the text no longer links to is dropped.
+     */
+    private fun withPictures(client: GraphClient, pending: PendingEdit): PendingEdit {
+        var edit = pending
+        val directory = edit.path.substringBeforeLast('/', "")
+        val assets = listOf(vault().trim('/'), directory, NotePath.ASSETS).filter { it.isNotEmpty() }.joinToString("/")
+        // The highest number first: a picture that has to move up never takes the name another one of this note
+        // is still linked by.
+        for (file in store.pictures(edit).asReversed()) {
+            val link = "${NotePath.ASSETS}/${file.name}"
+            if (link !in edit.text) {
+                file.delete()
+                continue
+            }
+            val extension = file.name.substringAfterLast('.', "")
+            val stem = file.name.substringBeforeLast('.').substringBeforeLast('-')
+            val first = file.name.substringBeforeLast('.').substringAfterLast('-').toIntOrNull() ?: 1
+            val data = file.readBytes()
+            val name = (first..999).asSequence().map { "%s-%02d.%s".format(stem, it, extension) }
+                .firstOrNull { client.upload("$assets/$it", data, ShareDelivery.mimeType(extension)) }
+                ?: throw IOException("No free image name.")
+            if (name != file.name) edit = store.update(edit, text = edit.text.replace(link, "${NotePath.ASSETS}/$name"))
+            file.delete()
+        }
+        return edit
     }
 
     private val lock = Any()
@@ -60,8 +123,9 @@ class EditDelivery(
         if (edit.state != EditState.CONFLICT) return deliver(edit)
         attempt { client ->
             val seen = edit.remoteTag
-            if (edit.remoteMissing || seen == null) return@attempt createAnew(client, edit)
-            write(client, edit, seen)
+            val sent = withPictures(client, edit)
+            if (sent.remoteMissing || seen == null) return@attempt createAnew(client, sent)
+            write(client, sent, seen)
         }
     }
 
@@ -71,7 +135,7 @@ class EditDelivery(
     }
 
     /** Conflict: the phone's text becomes a note of its own beside the original (same day and tag, the next free name). */
-    fun keepBoth(edit: PendingEdit): Outcome = synchronized(lock) { attempt { client -> createAnew(client, edit) } }
+    fun keepBoth(edit: PendingEdit): Outcome = synchronized(lock) { attempt { client -> createAnew(client, withPictures(client, edit)) } }
 
     private fun attempt(work: (GraphClient) -> Outcome): Outcome {
         val client = try {

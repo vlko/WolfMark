@@ -142,4 +142,15 @@
     <string name="external_too_large">This file is too large to open on the phone.</string>
     <string name="external_unreadable">The file could not be read.</string>
     <string name="external_copy_failed">The copy could not be made.</string>
+    <string name="open_tasks">Open tasks</string>
+    <string name="no_open_tasks">Nothing left to do here.</string>
+    <string name="task_tick">Tick off</string>
+    <string name="task_untick">Mark as not done</string>
+    <string name="share_note">Share the note</string>
+    <string name="share_as_text">As text</string>
+    <string name="share_as_file">As a .md file</string>
+    <string name="add_picture">Add a picture</string>
+    <string name="picture_camera">Take a photo</string>
+    <string name="picture_gallery">Choose a picture</string>
+    <string name="picture_failed">The picture could not be added.</string>
 </resources>

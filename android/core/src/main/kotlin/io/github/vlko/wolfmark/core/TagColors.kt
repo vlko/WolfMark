@@ -8,7 +8,11 @@ import kotlin.math.pow
  * `.wolfmark/tags.json`, otherwise one of 14 picked by a stable hash of the tag – so the phone and every computer
  * agree without being told. Colours are `0xRRGGBB`. Checked against `testdata/tag-colors.json`.
  */
-class TagColors(private val chosen: Map<String, Int> = emptyMap()) {
+class TagColors(
+    private val chosen: Map<String, Int> = emptyMap(),
+    /** Keys of the tags whose notes name their week in the month view (`showInCalendarLabels`, set on the desktop). */
+    val labelTags: Set<String> = emptySet(),
+) {
 
     /** [tag] null or empty = a note without a tag. */
     fun of(tag: String?): Int = if (tag.isNullOrEmpty()) UNTAGGED else chosen[TagName.key(tag)] ?: forTag(tag)
@@ -71,13 +75,15 @@ class TagColors(private val chosen: Map<String, Int> = emptyMap()) {
             return try {
                 val tags = JSONObject(tagsJson).optJSONArray("tags") ?: return TagColors()
                 val chosen = HashMap<String, Int>()
+                val labels = HashSet<String>()
                 for (i in 0 until tags.length()) {
                     val t = tags.optJSONObject(i) ?: continue
                     val name = t.optString("name")
                     val color = parseHex(if (t.isNull("color")) null else t.optString("color"))
                     if (name.isNotEmpty() && color != null) chosen[TagName.key(name)] = color
+                    if (name.isNotEmpty() && t.optBoolean("showInCalendarLabels")) labels += TagName.key(name)
                 }
-                TagColors(chosen)
+                TagColors(chosen, labels)
             } catch (_: Exception) {
                 TagColors()
             }

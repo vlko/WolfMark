@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +58,7 @@ import io.github.vlko.wolfmark.Screen
 import io.github.vlko.wolfmark.UiState
 import io.github.vlko.wolfmark.ui.theme.Caps
 import io.github.vlko.wolfmark.ui.theme.Icons
+import io.github.vlko.wolfmark.core.EditState
 import io.github.vlko.wolfmark.ui.theme.LocalPalette
 import io.github.vlko.wolfmark.ui.theme.Palette
 import io.github.vlko.wolfmark.ui.theme.Typo
@@ -219,7 +221,16 @@ private fun NoteBody(open: OpenNote, state: UiState, a: Actions, modifier: Modif
     when {
         edit != null && preview != null -> NoteView(open.copy(markdown = preview), state.textScale, a::setTextScale, modifier, a::openImage)
         edit != null -> NoteEditor(edit, state.textScale, modifier)
-        else -> NoteView(open, state.textScale, a::setTextScale, modifier, a::openImage)
+        else -> {
+            // A task is ticked where it is read – in a note that can be edited and has nothing waiting to be decided.
+            // (Remembered: a new function on every pass would make the reader lay the note out again each time.)
+            val tickable = open.editable && open.pending != EditState.CONFLICT && open.pending != EditState.DRAFT
+            val note = open.note
+            val onTask = remember(note, tickable, a) {
+                if (tickable) ({ key: String, n: Int -> a.toggleTask(note, key, n) }) else null
+            }
+            NoteView(open, state.textScale, a::setTextScale, modifier, a::openImage, onTask)
+        }
     }
 }
 

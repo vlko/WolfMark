@@ -149,4 +149,15 @@
     <string name="external_too_large">Súbor je príliš veľký na otvorenie v telefóne.</string>
     <string name="external_unreadable">Súbor sa nepodarilo prečítať.</string>
     <string name="external_copy_failed">Kópiu sa nepodarilo vytvoriť.</string>
+    <string name="open_tasks">Otvorené úlohy</string>
+    <string name="no_open_tasks">Tu už netreba nič spraviť.</string>
+    <string name="task_tick">Odškrtnúť</string>
+    <string name="task_untick">Označiť ako nesplnené</string>
+    <string name="share_note">Zdieľať poznámku</string>
+    <string name="share_as_text">Ako text</string>
+    <string name="share_as_file">Ako súbor .md</string>
+    <string name="add_picture">Pridať obrázok</string>
+    <string name="picture_camera">Odfotiť</string>
+    <string name="picture_gallery">Vybrať obrázok</string>
+    <string name="picture_failed">Obrázok sa nepodarilo pridať.</string>
 </resources>

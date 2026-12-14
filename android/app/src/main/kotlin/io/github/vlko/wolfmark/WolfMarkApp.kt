@@ -3,6 +3,9 @@ package io.github.vlko.wolfmark
 import android.app.Application
 import android.content.Context
 import androidx.core.content.edit
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import io.github.vlko.wolfmark.core.EditDelivery
 import io.github.vlko.wolfmark.core.EditStore
 import io.github.vlko.wolfmark.core.GraphClient
@@ -15,6 +18,20 @@ import java.io.File
 
 /** The app's few long-lived objects, wired by hand (as on the desktop: no container). */
 class WolfMarkApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // "New note" on a long press of the app's icon. Set here, not in a resource: a resource names the package,
+        // and the debug build has another one.
+        runCatching {
+            val shortcut = ShortcutInfoCompat.Builder(this, MainActivity.SHORTCUT_NEW_NOTE)
+                .setShortLabel(getString(R.string.new_note))
+                .setIcon(IconCompat.createWithResource(this, R.drawable.ic_shortcut_note))
+                .setIntent(MainActivity.newNote(this))
+                .build()
+            ShortcutManagerCompat.setDynamicShortcuts(this, listOf(shortcut))
+        }
+    }
+
     val auth by lazy { Auth(this) }
     val queue by lazy { ShareQueue(File(filesDir, "queue")) }
     val devices by lazy { ShareDevices(File(filesDir, "devices.json")) }

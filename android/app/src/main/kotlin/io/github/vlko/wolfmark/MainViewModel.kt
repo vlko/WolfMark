@@ -23,7 +23,10 @@ import io.github.vlko.wolfmark.core.NoteRetag
 import io.github.vlko.wolfmark.core.NoteText
 import io.github.vlko.wolfmark.core.PendingEdit
 import io.github.vlko.wolfmark.core.TagColors
+import io.github.vlko.wolfmark.core.ShareDelivery
 import io.github.vlko.wolfmark.core.TagName
+import io.github.vlko.wolfmark.core.TaskLine
+import io.github.vlko.wolfmark.core.TaskLines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -106,6 +109,13 @@ enum class ConflictChoice {
     BY_HAND,
 }
 
+/**
+ * A note with tasks still to do, for the list of open tasks (M12-09).
+ *
+ * @param editable its tasks can be ticked here: not an import, no draft or conflict waiting
+ */
+data class TaskNote(val note: MirrorNote, val tasks: List<TaskLine>, val editable: Boolean)
+
 data class FolderPicker(val path: String, val folders: List<String>?, val loading: Boolean)
 
 /** A computer that receives shares, for Settings. */
@@ -131,6 +141,10 @@ data class UiState(
     /** Monday of the week in the band. */
     val week: LocalDate = CalendarModel.monday(LocalDate.now()),
     val month: YearMonth = YearMonth.now(),
+    /** The history shows what is to be done instead of the notes: the desktop's "Open tasks" (M9-01). */
+    val tasksOnly: Boolean = false,
+    /** Every note with open tasks, read when [tasksOnly] is on. */
+    val taskNotes: List<TaskNote> = emptyList(),
     /** Only the note: calendar, history and rail are hidden. */
     val fullNote: Boolean = false,
     val open: OpenNote? = null,
@@ -175,6 +189,14 @@ data class UiState(
             .filter { tagFilter == null || it.path.tag?.let(TagName::key) == tagFilter }
             .filter { !dayFilter || it.day() == selectedDay }
             .sortedByDescending { it.modifiedMs }
+            .toList()
+
+    /** The open tasks, by the day their note was written (ticking one does not move it), narrowed like the history. */
+    val taskList: List<TaskNote>
+        get() = taskNotes.asSequence()
+            .filter { tagFilter == null || it.note.path.tag?.let(TagName::key) == tagFilter }
+            .filter { !dayFilter || it.note.day() == selectedDay }
+            .sortedWith(compareByDescending<TaskNote> { it.note.day() }.thenByDescending { it.note.time() })
             .toList()
 }
 
@@ -228,6 +250,13 @@ interface Actions {
     fun startEdit() {}
     fun finishEdit() {}
     fun setEditPreview(formatted: Boolean) {}
+    fun toggleTask(note: MirrorNote, key: String, occurrence: Int) {}
+    fun setTasksOnly(on: Boolean) {}
+    fun insertPicture(uri: android.net.Uri) {}
+
+    /** Where the camera is to put a photo for the note being edited; null when there is nowhere. */
+    fun cameraTarget(): android.net.Uri? = null
+    fun shareNote(asFile: Boolean) {}
     fun openImage(link: String) {}
     fun closeImage() {}
     fun openTagPicker() {}
@@ -258,6 +287,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     private var syncJob: Job? = null
     private var draftJob: Job? = null
     private var wanted: String? = null
+    private var wantsNew = false
 
     init {
         start()
@@ -298,6 +328,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     private suspend fun showNotes() {
         loadNotes()
         _state.update { it.copy(screen = Screen.NOTES) }
+        if (wantsNew) {
+            wantsNew = false
+            newNote()
+        }
         refresh()
     }
 
@@ -306,23 +340,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     private suspend fun loadNotes() {
         class Loaded(
             val notes: List<MirrorNote>, val colors: TagColors, val pending: Int, val devices: List<DeviceLine>,
-            val edits: Map<String, EditState>, val unsent: Set<String>,
+            val edits: Map<String, EditState>, val unsent: Set<String>, val tasks: List<TaskNote>,
         )
+
+        val wantTasks = _state.value.tasksOnly
 
         val loaded = withContext(Dispatchers.IO) {
             val edits = app.edits.all()
-            val copied = app.mirror.notes()
+            // An edit finished on the phone is how the note reads here, also in the lists and the counts.
+            val ready = edits.filter { !it.isNew && it.state == EditState.READY }.associateBy { it.path.lowercase() }
+            val copied = app.mirror.notes().map { note ->
+                val edit = ready[note.path.relativePath.lowercase()] ?: return@map note
+                val summary = NoteText.summarize(edit.text)
+                note.copy(title = summary.title.ifEmpty { note.title }, preview = summary.preview, openTasks = summary.openTasks, doneTasks = summary.doneTasks)
+            }
             // Notes written on the phone that OneDrive does not have yet are notes all the same: they are in the
             // history and the calendar from the moment they are written.
             val known = copied.mapTo(HashSet()) { it.path.relativePath.lowercase() }
             val written = edits.filter { it.isNew && it.path.lowercase() !in known }.mapNotNull(::unsent)
+            val all = copied + written
+            val waiting = edits.associateBy { it.path.lowercase() }
+            val tasks = if (!wantTasks) emptyList() else all.filter { it.openTasks > 0 }.mapNotNull { note ->
+                val edit = waiting[note.path.relativePath.lowercase()]
+                val file = if (edit?.isNew == true) null else app.mirror.read(note.path)
+                val text = when {
+                    edit != null && (edit.isNew || edit.state == EditState.READY) -> edit.text
+                    else -> file?.let { NoteContent.forEditing(it).text }
+                } ?: return@mapNotNull null
+                val open = TaskLines.open(text).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val editable = (edit == null || edit.state == EditState.READY) && (file == null || !NoteContent.isReadOnly(note.path, file))
+                TaskNote(note, open, editable)
+            }
             Loaded(
-                (copied + written).sortedWith(compareByDescending<MirrorNote> { it.day() }.thenByDescending { it.time() }.thenBy { it.path.relativePath }),
+                all.sortedWith(compareByDescending<MirrorNote> { it.day() }.thenByDescending { it.time() }.thenBy { it.path.relativePath }),
                 TagColors.parse(app.mirror.tagsJson()),
                 app.queue.pending().size,
                 app.devices.load().map { DeviceLine(it.name, it.addresses.joinToString(", ") + ":" + it.port) },
                 edits.associate { it.path.lowercase() to it.state },
                 written.mapTo(HashSet()) { it.path.relativePath.lowercase() },
+                tasks,
             )
         }
         val calendar = withContext(Dispatchers.Default) { CalendarModel(loaded.notes) }
@@ -339,6 +395,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 tagFilter = s.tagFilter?.takeIf { key -> tags.any { TagName.key(it) == key } },
                 pendingShares = loaded.pending,
                 unsent = loaded.unsent,
+                taskNotes = loaded.tasks,
                 pendingEdits = loaded.edits.values.count { it == EditState.READY },
                 editConflicts = loaded.edits.values.count { it == EditState.CONFLICT },
                 devices = loaded.devices,
@@ -379,6 +436,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     fun show(relativePath: String) {
         wanted = relativePath
         if (_state.value.screen == Screen.NOTES) viewModelScope.launch { loadNotes() }
+    }
+
+    /** A new note as soon as the notes are shown – asked for by the launcher's shortcut and the quick-settings tile. */
+    fun newNoteWhenShown() {
+        if (_state.value.screen == Screen.NOTES) newNote() else wantsNew = true
     }
 
     /** A note that so far exists only on the phone, as the lists show it. */
@@ -695,6 +757,94 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
 
     // A picture of the note, whole (M12-19).
 
+    // Tasks (M12-22, M12-09).
+
+    /**
+     * A task ticked, or unticked, by a tap – in the reader or in the list of open tasks. The note reads so at once;
+     * OneDrive gets it like any edit, now or when there is a connection.
+     */
+    override fun toggleTask(note: MirrorNote, key: String, occurrence: Int) {
+        if (_state.value.edit != null) return
+        viewModelScope.launch {
+            val changed = withContext(Dispatchers.IO) { runCatching { app.editDelivery.toggleTask(note.path, key, occurrence) }.getOrDefault(false) }
+            if (!changed) return@launch
+            loadNotes()
+            _state.value.open?.takeIf { it.note.path == note.path }?.let { load(it.note) }
+            sendEdits()
+        }
+    }
+
+    override fun setTasksOnly(on: Boolean) {
+        _state.update { it.copy(tasksOnly = on) }
+        if (on) viewModelScope.launch { loadNotes() }
+    }
+
+    // Pictures while editing (M12-23).
+
+    override fun cameraTarget(): android.net.Uri? = runCatching {
+        val file = java.io.File(app.cacheDir, "camera/photo.jpg")
+        file.parentFile?.mkdirs()
+        file.delete()
+        androidx.core.content.FileProvider.getUriForFile(app, app.packageName + FILES_AUTHORITY, file)
+    }.getOrNull()
+
+    /**
+     * Puts a picture – from the gallery or just taken – into the note being edited: the file waits beside the edit
+     * until OneDrive has it (`EditDelivery`), the text gets its link on a line of its own where the caret is.
+     */
+    override fun insertPicture(uri: android.net.Uri) {
+        val session = _state.value.edit ?: return
+        viewModelScope.launch {
+            val name = withContext(Dispatchers.IO) {
+                runCatching {
+                    val known = ShareDelivery.extensionFor(app.contentResolver.getType(uri))
+                    val now = java.time.LocalTime.now()
+                    val target = app.edits.newPicture(session.itemId, now.hour, now.minute, known ?: "jpg")
+                    if (Pictures.copy(app.contentResolver, uri, known != null, target)) target.name else null.also { target.delete() }
+                }.getOrNull()
+            }
+            if (name == null) {
+                _state.update { it.copy(error = app.getString(R.string.picture_failed)) }
+                return@launch
+            }
+            if (_state.value.edit !== session) return@launch
+            session.field.edit {
+                val at = selection.max
+                val before = if (at > 0 && asCharSequence()[at - 1] != '\n') "\n" else ""
+                val after = if (at < length && asCharSequence()[at] == '\n') "" else "\n"
+                replace(selection.min, at, "$before![](${NotePath.ASSETS}/$name)$after")
+            }
+        }
+    }
+
+    /** Hands the open note to another app: its text, or the `.md` file itself. Nothing of the notes changes. */
+    override fun shareNote(asFile: Boolean) {
+        val open = _state.value.open ?: return
+        viewModelScope.launch {
+            val send = withContext(Dispatchers.IO) {
+                runCatching {
+                    val path = open.note.path
+                    val pending = app.mirror.version(path)?.let { app.edits.find(it.itemId) }?.takeIf { it.state == EditState.READY }
+                    val text = unsentAt(path)?.text ?: pending?.text ?: app.mirror.read(path) ?: return@runCatching null
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_SUBJECT, open.note.title)
+                    if (asFile) {
+                        val file = java.io.File(app.cacheDir, "shared/${path.fileName}")
+                        file.parentFile?.mkdirs()
+                        file.writeText(text)
+                        val shared = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + FILES_AUTHORITY, file)
+                        intent.setType("text/markdown").putExtra(android.content.Intent.EXTRA_STREAM, shared)
+                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        intent.clipData = android.content.ClipData.newRawUri(null, shared)
+                    } else {
+                        intent.setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, NoteText.body(text))
+                    }
+                    intent
+                }.getOrNull()
+            } ?: return@launch
+            runCatching { app.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+
     override fun openImage(link: String) = _state.update { it.copy(image = link) }
 
     override fun closeImage() = _state.update { it.copy(image = null) }
@@ -921,7 +1071,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         val graph = runCatching { app.graphOrNull() }.getOrNull()
         return IMAGE.replace(markdown) { match ->
             val link = match.groupValues[2]
-            val file = runCatching { app.mirror.asset(graph, note, link) }.getOrNull()
+            // A picture put in on the phone and not sent yet is shown from where it waits.
+            val file = runCatching { app.edits.picture(note.relativePath, link) ?: app.mirror.asset(graph, note, link) }.getOrNull()
             if (file == null) match.value else "![${match.groupValues[1]}](${android.net.Uri.fromFile(file)})"
         }
     }
@@ -965,6 +1116,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     }
 
     companion object {
+        /** After the package name: the authority of the provider that lends out a camera target and a shared note. */
+        const val FILES_AUTHORITY = ".files"
         const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 2.5f
         private const val DRAFT_DELAY_MS = 1000L

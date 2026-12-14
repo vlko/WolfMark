@@ -42,6 +42,17 @@ class CalendarModel(notes: List<MirrorNote>, private val zone: ZoneId = ZoneId.s
     fun topics(monday: LocalDate): List<TagCount> =
         count((0L..6L).flatMap { byDay[monday.plusDays(it)].orEmpty() })
 
+    /**
+     * The note that names the week from [monday] in the month view of [month] (the desktop's labels between weeks):
+     * the first note of the week, among its days in that month, whose tag is one of [labelTags] (keys).
+     */
+    fun weekLabel(monday: LocalDate, month: YearMonth, labelTags: Set<String>): MirrorNote? {
+        if (labelTags.isEmpty()) return null
+        return (0L..6L).asSequence().map { monday.plusDays(it) }.filter { YearMonth.from(it) == month }
+            .flatMap { day -> byDay[day].orEmpty().sortedBy { it.time(zone) }.asSequence() }
+            .firstOrNull { note -> note.path.tag?.let(TagName::key) in labelTags && note.title.isNotBlank() }
+    }
+
     private fun count(notes: List<MirrorNote>): List<TagCount> =
         notes.groupBy { it.path.tag?.let(TagName::key).orEmpty() }
             .map { (_, list) -> TagCount(list.minOf { it.path.tag.orEmpty() }, list.size) }

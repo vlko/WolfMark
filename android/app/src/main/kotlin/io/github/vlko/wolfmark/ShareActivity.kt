@@ -1,8 +1,6 @@
 package io.github.vlko.wolfmark
 
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -14,7 +12,6 @@ import io.github.vlko.wolfmark.core.ShareDelivery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.time.LocalDateTime
 
 /**
@@ -62,7 +59,7 @@ class ShareActivity : ComponentActivity() {
         val extensions = images.map { ShareDelivery.extensionFor(contentResolver.getType(it)) ?: "jpg" }
         val app = wolfMark
         val share = app.queue.enqueue(created, { ShareComposer.compose(subject, text, it) }, extensions) { i, target ->
-            copyImage(images[i], ShareDelivery.extensionFor(contentResolver.getType(images[i])) != null, target)
+            Pictures.copy(contentResolver, images[i], ShareDelivery.extensionFor(contentResolver.getType(images[i])) != null, target)
         }
         if (share.markdown.isBlank()) {
             app.queue.remove(share)
@@ -71,21 +68,6 @@ class ShareActivity : ComponentActivity() {
 
         DeliveryWorker.schedule(applicationContext)
         return if (app.auth.isSignedIn()) R.string.share_saved else R.string.share_saved_sign_in
-    }
-
-    /**
-     * Copies an image the desktop can show as it is; anything else (HEIC from the camera, AVIF) is decoded and
-     * stored as JPEG.
-     */
-    private fun copyImage(uri: Uri, asIs: Boolean, target: File): Boolean {
-        if (asIs) {
-            contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use(input::copyTo) } ?: return false
-            return true
-        }
-        val bitmap = contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream) ?: return false
-        target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        bitmap.recycle()
-        return true
     }
 
     /** The stream as UTF-8 text, at most [MAX_TEXT_BYTES] of it. */

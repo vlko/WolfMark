@@ -581,8 +581,12 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   vektory `testdata/tag-colors.json`), kalendárový model, počty úloh. *Stav:* `:core:test` 44 testov, xUnit test
   vektorov farieb, lint čistý; obrazovky vykreslené na JVM (Roborazzi, 9 snímok, svetlá, tmavá aj slovenčina)
   a porovnané so snímkami desktopu. Na telefóne (Android 16) autor potvrdil vzhľad, zoom dvoma prstami a ťahanie deliča
-  s pamätaním polohy (2026-11-18). **Otvorené:** prepínač „Otvorené úlohy“ a štítky medzi
-  týždňami v mesiaci nie sú (tabuľky s mriežkou: M12-19).
+  s pamätaním polohy (2026-11-18). *Doplnené (2026-12-14):* prepínač „Otvorené úlohy“ v hlavičke histórie
+  (počet všetkých otvorených úloh; poznámky s úlohami podľa dňa vzniku, políčko úlohu odškrtne – M12-22 –, text
+  otvorí poznámku, filter tagu a dňa platí; importy sa len ukazujú) a štítky medzi týždňami v mesiaci (prvá
+  poznámka týždňa s tagom, ktorý má na počítači zapnuté „štítky v kalendári“ – `showInCalendarLabels` v `tags.json`;
+  ťuknutie ju otvorí). Test `CalendarModel.weekLabel`, snímky `open-tasks` a `month-labels`. **Otvorené:** overiť
+  na telefóne (tabuľky s mriežkou: M12-19).
 - 🟨 **M12-11 – Úprava poznámok: bezpečný zápis a fronta úprav (jadro).** ADR 0018. `GraphClient.replace` – nová
   verzia existujúcej poznámky podľa id, len cez verziu, z ktorej úprava vyšla (porovnanie `cTag`, potom nahrávacia
   relácia s `If-Match`); `EditStore` (jedna úprava na poznámku: koncept / hotová / konflikt, prežije zabitie
@@ -710,12 +714,43 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   tabuľku ako jeden riadok – `NoteText.body` dáva čítačke vždy `\n` (aj pre poznámky z OneDrive). Otvorenie
   z Outlooku a kópia overené autorom na telefóne.
   **Otvorené:** Súbory a Stiahnuté, kópia bez pripojenia; kópia na Windows.
-- ⬜ **M12-22 – 🟡 Odškrtnutie úlohy v čítačke.** Ťuknutie na `- [ ]` / `- [x]` v čítanej poznámke úlohu prepne
-  bez otvorenia editora. Zmena je úprava ako každá iná: ide do `EditStore` a do OneDrive cez verziu, z ktorej
-  vyšla (`GraphClient.replace` s `cTag`), bez pripojenia počká, pri zmene inde rozhodne používateľ na
-  obrazovke rozdielu. Nie pre importy z Claude Code ani pre poznámku, ktorá čaká na rozhodnutie o konflikte.
-  *AK:* odškrtnutá úloha je na počítači odškrtnutá; počty úloh v histórii a kalendári sa zmenia hneď; dve rýchle
-  ťuknutia nevyrobia konflikt samy so sebou.
+- 🟨 **M12-22 – 🟡 Odškrtnutie úlohy v čítačke.** Ťuknutie na políčko úlohy (`- [ ]` / `- [x]`) v čítanej
+  poznámke úlohu prepne bez otvorenia editora. Zmena je úprava ako každá iná: ide do `EditStore` a do OneDrive
+  cez verziu, z ktorej vyšla (`GraphClient.replace` s `cTag`), bez pripojenia počká, pri zmene inde rozhodne
+  používateľ na obrazovke rozdielu. Nie pre importy z Claude Code, ani kým poznámka má rozpísaný koncept alebo
+  čaká na rozhodnutie o konflikte.
+  *AK:* odškrtnutá úloha je na počítači odškrtnutá; poznámka a počty úloh v histórii a kalendári sa zmenia hneď,
+  aj bez pripojenia; dve rýchle ťuknutia nevyrobia konflikt samy so sebou; stránka pri ťuknutí neodskočí.
+  *Stav (2026-12-14):* `TaskLines` (úloha sa pozná podľa znenia riadku a poradia medzi rovnakými – zobrazený text
+  nie je text súboru), `EditDelivery.toggleTask` pod tým istým zámkom ako odosielanie, políčka v čítačke
+  (`ReaderTask`, aj v citátoch). Testy jadra: prepnutie, druhé ťuknutie pred odoslaním aj po ňom, koncept,
+  konflikt, import, neodoslaná poznámka, konce riadkov `\r\n`. **Otvorené:** overiť na telefóne.
+- 🟨 **M12-23 – 🟡 Obrázok do poznámky pri úprave.** Ikona obrázka v lište editora: odfotiť alebo vybrať obrázok
+  (systémový výber fotiek, bez povolení). Súbor čaká pri úprave v telefóne, do textu sa na miesto kurzora vloží
+  `![](assets/HHmm-NN.jpg)`; pri odoslaní ide obrázok do `assets` dňa pred poznámkou (`conflictBehavior=fail`,
+  obsadené meno dostane ďalšie číslo a odkaz v texte sa prepíše). Obrázok, na ktorý text už neodkazuje, sa nepošle.
+  HEIC/AVIF sa uložia ako JPEG (ako pri zdieľaní). (Podnet autora 2026-12-14.)
+  *AK:* poznámka s fotkou z telefónu ukáže fotku na počítači; bez pripojenia počká poznámka aj fotka; obrázok
+  iného súboru sa neprepíše; fotku vidno v čítačke telefónu hneď.
+  *Stav (2026-12-14):* `EditStore.newPicture/pictures/picture`, `EditDelivery.withPictures`, `PictureMenu`,
+  `FileProvider` (cieľ pre fotoaparát). Testy jadra: poradie, obsadené meno, zahodený obrázok, nová poznámka
+  s obrázkom, bez pripojenia. **Otvorené:** overiť na telefóne (fotoaparát, výber, veľké fotky); nahratie, pri
+  ktorom sa stratí odpoveď, nechá v `assets` obrázok navyše (ako pri zdieľaní).
+- 🟨 **M12-24 – ⚪ Skratka a dlaždica „Nová poznámka“.** Dlhé stlačenie ikony aplikácie a dlaždica v rýchlych
+  nastaveniach otvoria aplikáciu rovno s prázdnou poznámkou (M12-18). *Stav (2026-12-14):* dynamická skratka
+  (`ShortcutManagerCompat` – statická by menovala balík a debug build má iný), `NewNoteTile`. **Otvorené:**
+  overiť na telefóne.
+- 🟨 **M12-25 – ⚪ Zdieľanie poznámky von.** Ikona nad poznámkou: ako text (bez front matter) alebo ako súbor
+  `.md` (cez `FileProvider`, len na čítanie, len cieľovej aplikácii). V poznámkach sa nič nemení.
+  *Stav (2026-12-14):* `MainViewModel.shareNote`, `ShareMenu`. **Otvorené:** overiť na telefóne; obrázky
+  poznámky sa neposielajú.
+- ⬜ **M12-26 – 🟡 Hľadanie v telefóne.** Fulltext nad kópiou poznámok v telefóne (názov a text), bez pripojenia:
+  pole hľadania nad históriou, výsledky ako riadky histórie so zvýraznenou zhodou, filter tagu a dňa platí aj tu,
+  `#tag` v dopyte ako na počítači. Bez diakritiky a veľkosti písmen (ako `TextSearch` na počítači). Rozhodnúť:
+  prechádzať súbory pri každom hľadaní (stovky poznámok to znesú) alebo si držať index v cache – cache sa musí
+  dať zmazať. Neodoslané úpravy sa hľadajú v texte z `EditStore`.
+  *AK:* slovo z poznámky spred roka sa nájde bez pripojenia do sekundy; výsledok otvorí poznámku; hľadanie
+  neblokuje písanie do poľa.
 
 ## M13 – Claude Code: čo sa dialo po prompte 🟡
 

@@ -303,6 +303,25 @@ class ScreenshotTest {
     fun aFileThatIsNotMarkdown() = externalShot("external-refused", ExternalUi(name = "invoice.pdf", markdown = "", failure = R.string.external_not_markdown, copyBlock = CopyBlock.EMPTY, theme = "light"))
 
     @Test
+    fun openTasksInPlaceOfTheHistory() {
+        val tasks = listOf(
+            TaskNote(notes[0], io.github.vlko.wolfmark.core.TaskLines.open("- [ ] Labels between weeks in the month view\n- [ ] Screenshot of the month\n- [ ] Ask about the colours"), editable = true),
+            TaskNote(notes[1], io.github.vlko.wolfmark.core.TaskLines.open("- [ ] Follow up on the OneDrive conflict report\n- [ ] Measure start-up time"), editable = true),
+            TaskNote(notes[2], io.github.vlko.wolfmark.core.TaskLines.open("- [ ] From an import: only shown"), editable = false),
+        )
+        shot("open-tasks", state.copy(theme = "light", tasksOnly = true, taskNotes = tasks))
+    }
+
+    @Test
+    fun aWeekOfTheMonthIsNamedByANote() {
+        val labelled = TagColors.parse(
+            """{"version":1,"tags":[{"name":"work","color":"#2F6FEB"},{"name":"meeting","color":"#F2B705"},
+               {"name":"release","color":"#00A884","showInCalendarLabels":true},{"name":"family","color":"#E84A5F","showInCalendarLabels":true}]}""",
+        )
+        shot("month-labels", state.copy(theme = "light", view = CalendarView.MONTH, colors = labelled))
+    }
+
+    @Test
     fun signIn() = shot("sign-in", UiState(screen = Screen.SIGN_IN, theme = "light"))
 
     @Test

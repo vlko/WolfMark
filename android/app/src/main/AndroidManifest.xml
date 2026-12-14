@@ -80,6 +80,32 @@
             </intent-filter>
         </activity>
 
+        <!-- "New note" among the quick settings. -->
+        <service
+            android:name=".NewNoteTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_note"
+            android:label="@string/new_note"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!--
+            Lends two things out, each to the one app it is meant for: the file the camera is to write a photo to,
+            and a note shared as a file. Nothing else of the app's files is reachable through it.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- Where the Microsoft sign-in page returns to. -->
         <activity
             android:name="com.microsoft.identity.client.BrowserTabActivity"

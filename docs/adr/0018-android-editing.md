@@ -50,6 +50,19 @@ má len Graph – a jeho kópia môže byť hodiny stará.
 - **Nová poznámka z telefónu** (M12-18) je nový súbor `tag_HHmm.md` dnešného dňa – to isté, čo zdieľanie, len
   s vlastným textom a tagom. Čaká v `EditStore` s vlastným id (`new-…`), kým ju OneDrive nemá; v zoznamoch je hneď.
 
+### Doplnené 2026-12-14: úloha odškrtnutá v čítačke a obrázok pri úprave (M12-22, M12-23)
+- **Odškrtnutie úlohy je úprava.** Ťuknutie na políčko nezapisuje nič mimo pravidiel vyššie: zmení text
+  (`TaskLines.toggle`), uloží ho do `EditStore` ako hotovú úpravu nad verziou z kópie a pošle ju. Úloha sa hľadá
+  podľa znenia riadku a poradia medzi rovnakými riadkami, nie podľa čísla riadku – čítačka neukazuje text súboru
+  (front matter je preč, dlhé citáty sú zložené). Zmena sa robí pod tým istým zámkom ako odoslanie
+  (`EditDelivery.toggleTask`): ťuknutie počas odosielania počká a nadviaže na odoslanú verziu, takže dve rýchle
+  ťuknutia sa nestretnú ako konflikt. Koncept z editora a nerozhodnutý konflikt sa neprepisujú – tam sa netiká.
+- **Obrázok vložený pri úprave čaká pri úprave**, nie v kópii poznámok: `EditStore` ho drží v priečinku úpravy pod
+  menom `HHmm-NN.ext` a text naň odkazuje ako `assets/<meno>`. Pri odoslaní idú obrázky pred poznámkou (ako pri
+  zdieľaní, ADR 0017), každý s `conflictBehavior=fail`; obsadené meno dostane ďalšie číslo a odkaz v texte sa
+  prepíše – od najvyššieho čísla, aby sa dva obrázky tej istej poznámky nepomiešali. Telefón tak stále nič
+  neprepisuje ani nemaže; obrázok, na ktorý text už neodkazuje, sa jednoducho nepošle.
+
 ## Dôsledky
 - Kontrola a zápis nie sú jedna atomická operácia (ako pri ADR 0014): medzi otvorením relácie a nahratím bajtov je
   okno v milisekundách. Stratu vtedy kryje história verzií OneDrive.

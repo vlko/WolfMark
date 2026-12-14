@@ -94,6 +94,33 @@ class EditStore(private val root: File) {
         PendingEdit(path, edit.itemId, edit.baseTag, edit.text, edit.crlf, edit.state, edit.remoteTag, edit.remoteText, edit.changedMs, edit.directory, edit.isNew)
             .also(::write)
 
+    /**
+     * Where a picture put into the note with this id while editing is kept until OneDrive has it: a file named
+     * `HHmm-NN.ext` like the pictures of a share, with a number no other picture waiting for this note has. The
+     * note links to it as `assets/<name>`.
+     */
+    @Synchronized
+    fun newPicture(itemId: String, hour: Int, minute: Int, extension: String): File {
+        val dir = File(directory(itemId), PICTURES).apply { mkdirs() }
+        val name = (1..999).asSequence().map { "%02d%02d-%02d.%s".format(hour, minute, it, extension) }.first { !File(dir, it).exists() }
+        return File(dir, name)
+    }
+
+    /** The pictures waiting to be uploaded with this edit, oldest first. */
+    @Synchronized
+    fun pictures(edit: PendingEdit): List<File> =
+        File(edit.directory, PICTURES).listFiles { f -> f.isFile && !f.name.endsWith(".tmp") }.orEmpty().sortedBy { it.name }
+
+    /** The waiting picture a note at [notePath] links to as [link] (`assets/1403-01.jpg`), to show it before it is sent. */
+    @Synchronized
+    fun picture(notePath: String, link: String): File? {
+        val name = link.removePrefix(NotePath.ASSETS + "/")
+        if (name == link || name.isEmpty() || '/' in name || '\\' in name || name.startsWith(".")) return null
+        return root.listFiles { f -> f.isDirectory }.orEmpty().asSequence()
+            .map { File(File(it, PICTURES), name) }.filter { it.isFile }
+            .firstOrNull { read(it.parentFile!!.parentFile!!)?.path.equals(notePath, ignoreCase = true) }
+    }
+
     @Synchronized
     fun remove(edit: PendingEdit) {
         edit.directory.deleteRecursively()
@@ -154,5 +181,6 @@ class EditStore(private val root: File) {
         private const val DESCRIPTION = "edit.json"
         private const val TEXT = "text.md"
         private const val REMOTE = "remote.md"
+        private const val PICTURES = "pictures"
     }
 }

@@ -29,6 +29,11 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
   hand* – both versions in the editor with the differences between `<<<<<<<` and `>>>>>>>`, sent once the marks
   are gone. Deciding can
   wait; the edit stays on the phone. Imports from Claude Code are not edited.
+- **Tick a task** by tapping its box while reading – no editor needed – and see what is still to do with the
+  switch in the history's header: the notes with open tasks and their tasks, each with its box.
+- **Add a picture** while editing: take a photo or pick one; it is uploaded to the day's `assets` with the note.
+- **Share a note out** to another app as text or as the `.md` file, and start a **new note** from the app icon's
+  shortcut or from a quick-settings tile.
 - **Write a new note** with the + at the top: an empty editor for today, under the tag the list is narrowed to.
   It is in the history at once and reaches OneDrive when you are done – later if there is no connection now. A
   note nothing was typed into is never created.

@@ -222,6 +222,102 @@ class EditDeliveryTest {
     }
 
     @Test
+    fun aTaskTickedInTheReaderIsAnEditOverTheVersionShown() {
+        seed()
+        val path = NotePath.parse(note)!!
+
+        assertTrue(delivery.toggleTask(path, "- [ ] zavolať", 0))
+        val pending = store.all().single()
+        assertEquals(EditState.READY, pending.state)
+        assertEquals(mirror.version(path)!!.contentTag, pending.baseTag)
+        // A second tap before the first is sent builds on it: one edit, back where it was.
+        assertTrue(delivery.toggleTask(path, "- [x] zavolať", 0))
+        assertEquals("# Porada\n\n- [ ] zavolať\n", store.all().single().text)
+        assertTrue(delivery.toggleTask(path, "- [ ] zavolať", 0))
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(store.all().single()))
+        assertEquals("# Porada\n\n- [x] zavolať\n", drive.text(remote))
+        // And a tap after it was sent goes over the version just written.
+        assertTrue(delivery.toggleTask(path, "- [x] zavolať", 0))
+        assertEquals(drive.tag(remote), store.all().single().baseTag)
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(store.all().single()))
+        assertEquals("# Porada\n\n- [ ] zavolať\n", drive.text(remote))
+
+        assertFalse(delivery.toggleTask(path, "- [ ] nie je tu", 0))
+        assertTrue(store.all().isEmpty())
+    }
+
+    @Test
+    fun aTaskIsNotTickedOverAConflictADraftOrAnImport() {
+        seed()
+        val path = NotePath.parse(note)!!
+        edit(EditState.DRAFT) { it + "rozpísané" }
+        assertFalse(delivery.toggleTask(path, "- [ ] zavolať", 0))
+        assertEquals(EditState.DRAFT, store.all().single().state)
+        store.remove(store.all().single())
+
+        // Changed elsewhere after the tick: the usual conflict, and no more ticking until it is decided.
+        assertTrue(delivery.toggleTask(path, "- [ ] zavolať", 0))
+        drive.put(remote, "# Porada\n\n- [ ] zavolať\n- [ ] napísať\n")
+        assertEquals(EditDelivery.Outcome.CONFLICT, delivery.deliver(store.all().single()))
+        assertFalse(delivery.toggleTask(path, "- [ ] zavolať", 0))
+
+        val imported = "WolfMark/2026/11/17/ClaudeCode_1000.md"
+        drive.put(imported, "- [ ] z importu\n")
+        mirror.sync(drive.client(), "WolfMark")
+        assertFalse(delivery.toggleTask(NotePath.parse("2026/11/17/ClaudeCode_1000.md")!!, "- [ ] z importu", 0))
+    }
+
+    @Test
+    fun aTaskOfANoteNotSentYetIsTickedInItsOwnText() {
+        val written = store.putNew("2026/11/17/doma_1200.md", "- [ ] kúpiť\n", EditState.READY)
+        assertTrue(delivery.toggleTask(NotePath.parse(written.path)!!, "- [ ] kúpiť", 0))
+        assertEquals("- [x] kúpiť\n", store.all().single().text)
+        assertTrue(store.all().single().isNew)
+    }
+
+    @Test
+    fun picturesPutInWhileEditingGoFirstAndATakenNameMovesTheLink() {
+        seed()
+        drive.put("WolfMark/2026/11/17/assets/1200-01.jpg", "somebody else's")
+        val version = mirror.version(NotePath.parse(note)!!)!!
+        val first = store.newPicture(version.itemId, 12, 0, "jpg").apply { writeText("first") }
+        val second = store.newPicture(version.itemId, 12, 0, "jpg").apply { writeText("second") }
+        val dropped = store.newPicture(version.itemId, 12, 0, "png").apply { writeText("dropped") }
+        assertEquals(listOf("1200-01.jpg", "1200-02.jpg", "1200-01.png"), listOf(first.name, second.name, dropped.name))
+        val pending = edit { it + "![](assets/1200-01.jpg)\n![two](assets/1200-02.jpg)\n" }
+        assertEquals(first.path, store.picture(note, "assets/1200-01.jpg")?.path)
+        assertNull(store.picture(note, "assets/../edit.json"))
+        assertNull(store.picture("2026/11/17/other_0900.md", "assets/1200-01.jpg"))
+
+        online = false
+        assertEquals(EditDelivery.Outcome.RETRY_LATER, delivery.deliver(pending))
+        assertEquals(3, store.pictures(store.all().single()).size)
+        online = true
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(pending))
+
+        assertEquals("somebody else's", drive.text("WolfMark/2026/11/17/assets/1200-01.jpg"))
+        assertEquals("second", drive.text("WolfMark/2026/11/17/assets/1200-02.jpg"))
+        assertEquals("first", drive.text("WolfMark/2026/11/17/assets/1200-03.jpg"))
+        assertNull(drive.text("WolfMark/2026/11/17/assets/1200-01.png"))
+        assertEquals("# Porada\n\n- [ ] zavolať\n![](assets/1200-03.jpg)\n![two](assets/1200-02.jpg)\n", drive.text(remote))
+        assertTrue(store.all().isEmpty())
+    }
+
+    @Test
+    fun aNewNoteWithAPictureIsCreatedWithIt() {
+        seed()
+        val id = EditStore.newId()
+        store.newPicture(id, 9, 5, "png").writeText("picture")
+        val written = store.putNew("2026/11/18/0905.md", "foto\n\n![](assets/0905-01.png)\n", EditState.READY, id)
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(written))
+
+        assertEquals("picture", drive.text("WolfMark/2026/11/18/assets/0905-01.png"))
+        assertEquals("foto\n\n![](assets/0905-01.png)\n", drive.text("WolfMark/2026/11/18/0905.md"))
+    }
+
+    @Test
     fun aNewNoteNeverTakesTheNameOfAnotherAndAnEmptyOneIsNotCreated() {
         seed()
         drive.itemInCreateAnswer = false // an answer that does not say what was created: the file is asked for

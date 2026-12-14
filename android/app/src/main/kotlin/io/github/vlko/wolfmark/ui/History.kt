@@ -54,12 +54,18 @@ fun History(state: UiState, a: Actions, modifier: Modifier = Modifier) {
     val notes = state.history
     val locale = currentLocale()
     Column(modifier) {
-        SectionHeader(stringResource(R.string.history), Modifier.padding(top = 2.dp, bottom = 2.dp)) {
+        val openTasks = remember(state.notes) { state.notes.sumOf { it.openTasks } }
+        SectionHeader(stringResource(if (state.tasksOnly) R.string.open_tasks else R.string.history), Modifier.padding(top = 2.dp, bottom = 2.dp)) {
+            if (openTasks > 0 || state.tasksOnly) TasksSwitch(state.tasksOnly, openTasks, a::setTasksOnly)
             state.tagFilter?.let { key ->
                 val name = state.tags.firstOrNull { TagName.key(it) == key } ?: key
                 Chip("#$name") { a.selectTag(name) }
             }
             if (state.dayFilter) Chip(shortDate(state.selectedDay, state.today, locale), a::clearDayFilter)
+        }
+        if (state.tasksOnly) {
+            TaskList(state, a)
+            return
         }
         if (notes.isEmpty()) {
             Text(
