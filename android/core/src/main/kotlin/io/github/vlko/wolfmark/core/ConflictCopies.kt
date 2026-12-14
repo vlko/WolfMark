@@ -59,7 +59,12 @@ class ConflictCopies(
 
         return try {
             val current = client.item(version.itemId)
-            if (current == null || current.deleted || current.contentTag != version.contentTag) return Result.Changed
+            if (current == null || current.deleted) return Result.Changed
+            if (current.contentTag == null || current.contentTag != version.contentTag) {
+                // OneDrive's list of changes does not always give a version tag: then the text itself is compared.
+                val theirs = client.downloadItem(version.itemId)?.let(NoteContent::normalized)
+                if (theirs == null || theirs != mirror.read(note)?.replace("\r\n", "\n")) return Result.Changed
+            }
 
             val directory = note.relativePath.substringBeforeLast('/')
             val trash = "${vault().trim('/')}/$TRASH/$directory"

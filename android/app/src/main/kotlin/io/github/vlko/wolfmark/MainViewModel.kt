@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -144,7 +146,17 @@ data class TaskNote(val note: MirrorNote, val tasks: List<TaskLine>, val editabl
 data class CopyConflictView(
     val copy: MirrorNote, val original: MirrorNote?, val marker: String, val originalName: String, val lines: List<DiffLine>?,
     val busy: Boolean = false, val message: String? = null,
+    /** An edit of the note or of the copy that waits on the phone and stands in the way; null when there is none. */
+    val waiting: WaitingEdit? = null,
 )
+
+/**
+ * An edit kept on the phone that has to be dealt with before a conflict copy can be.
+ *
+ * @param onCopy it is the copy's edit, not the note's
+ * @param error why it was not sent, when sending it was tried and refused
+ */
+data class WaitingEdit(val onCopy: Boolean, val state: EditState, val error: String?)
 
 data class FolderPicker(val path: String, val folders: List<String>?, val loading: Boolean)
 
@@ -292,6 +304,7 @@ interface Actions {
     fun explainConflictCopy(note: MirrorNote) {}
     fun closeCopyConflict() {}
     fun resolveCopyConflict(choice: CopyChoice) {}
+    fun openWaitingEdit() {}
     fun insertTask() {}
     fun openImage(link: String) {}
     fun closeImage() {}
@@ -817,11 +830,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                     if (copy == other) emptyList() else LineDiff.compact(LineDiff.diff(copy, other))
                 }.getOrNull()
             }
-            _state.update { it.copy(copyConflict = CopyConflictView(note, original, marker, originalName, lines, message = message)) }
+            // An edit of either file waiting on the phone stands in the way of every way out: it is named here,
+            // with the way to it – an unfinished merge excepted, which the ways out deal with themselves.
+            val waiting = withContext(Dispatchers.IO) {
+                runCatching {
+                    fun edit(of: MirrorNote?) = of?.let { app.mirror.version(it.path) }?.let { app.edits.find(it.itemId) }
+                    val ofNote = edit(original)?.takeIf { !(it.state == EditState.DRAFT && LineDiff.hasMarkers(it.text)) }
+                    val found = ofNote ?: edit(note)
+                    found?.let { WaitingEdit(onCopy = ofNote == null, it.state, if (it.state == EditState.READY) app.editDelivery.lastError else null) }
+                }.getOrNull()
+            }
+            _state.update { it.copy(copyConflict = CopyConflictView(note, original, marker, originalName, lines, message = message, waiting = waiting)) }
         }
     }
 
     override fun closeCopyConflict() = _state.update { it.copy(copyConflict = null) }
+
+    /**
+     * Goes to the edit that stands in the way of the conflict copy shown: a conflict of that edit is laid out to be
+     * decided, a draft opens in the editor, and an edit that only was not sent yet is sent now – what refuses it is
+     * then said.
+     */
+    override fun openWaitingEdit() {
+        val shown = _state.value.copyConflict ?: return
+        val waiting = shown.waiting ?: return
+        val target = (if (waiting.onCopy) shown.copy else shown.original) ?: return
+        _state.update { it.opened(target).copy(copyConflict = null, fullNote = true) }
+        load(target)
+        when (waiting.state) {
+            EditState.CONFLICT -> openConflict()
+            EditState.DRAFT -> viewModelScope.launch {
+                // The note's text has to be there before the editor opens on it.
+                withTimeoutOrNull(3_000) { state.first { it.open?.note?.path == target.path && it.open.markdown != null } }
+                startEdit()
+            }
+            EditState.READY -> viewModelScope.launch { if (sendEdits()) openConflict() }
+        }
+    }
 
     /**
      * The merge by hand is finished – the note holds what was made of the two versions – so the copy it was merged

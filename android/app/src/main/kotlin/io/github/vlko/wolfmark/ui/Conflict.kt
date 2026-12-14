@@ -39,6 +39,7 @@ import io.github.vlko.wolfmark.CopyConflictView
 import io.github.vlko.wolfmark.R
 import io.github.vlko.wolfmark.UiState
 import io.github.vlko.wolfmark.core.DiffKind
+import io.github.vlko.wolfmark.core.EditState
 import io.github.vlko.wolfmark.core.DiffLine
 import io.github.vlko.wolfmark.ui.theme.Caps
 import io.github.vlko.wolfmark.ui.theme.Icons
@@ -145,6 +146,21 @@ fun CopyConflictScreen(view: CopyConflictView, a: Actions) {
         if (view.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = p.accent, trackColor = p.window)
         view.message?.let { Text(it, Modifier.padding(top = 6.dp), style = body.copy(color = p.error)) }
         val enabled = !view.busy
+        // An edit waiting on the phone stands in the way of every way out: what it is, why, and the way to it.
+        view.waiting?.let { waiting ->
+            val what = stringResource(
+                when (waiting.state) {
+                    EditState.CONFLICT -> R.string.conflict_copy_waiting_conflict
+                    EditState.DRAFT -> R.string.conflict_copy_waiting_draft
+                    EditState.READY -> R.string.conflict_copy_waiting_unsent
+                },
+            )
+            val who = stringResource(if (waiting.onCopy) R.string.conflict_copy_waiting_copy else R.string.conflict_copy_waiting_note)
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp).background(p.subtleFill).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.conflict_copy_waiting_first, who, what) + (waiting.error?.let { " ($it)" } ?: ""), style = body.copy(color = p.ink))
+                FlatBtn(stringResource(R.string.conflict_copy_waiting_open), a::openWaitingEdit, Modifier.fillMaxWidth(), fill = p.ink, ink = p.window, enabled = enabled, size = 12.5f)
+            }
+        }
         // What changes a note is asked twice: the first tap turns the button into the question (as the desktop's trash does).
         var asked by remember(view.copy.path) { mutableStateOf<CopyChoice?>(null) }
 

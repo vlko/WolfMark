@@ -781,6 +781,12 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   v stavovom riadku; „Zlúčiť ručne“ v ňom pokračuje a „Použiť verziu z kópie“ ho zahodí – predtým sa odmietlo
   nezrozumiteľnou hláškou o čakajúcej úprave. Iná čakajúca úprava poznámky (koncept bez značiek, neodoslaná zmena)
   sa neprepíše a hláška povie, čo s ňou.
+  *Oprava 2 (2026-12-14, z telefónu autora: „ani jedna akcia nevyriešila konflikt, vraj mám edit waiting“):*
+  poznámka mala v telefóne vlastnú čakajúcu úpravu (pôvodnú s fotkou, v konflikte s verziou z počítača) a tá
+  stála v ceste všetkému – obrazovka kópie to hlásila až po ťuknutí a nepovedala, kde úprava je. Teraz ju
+  pomenuje vopred (koho je, v akom stave, prípadne prečo sa neodoslala) a tlačidlo „Najprv vyriešiť túto úpravu“
+  zavedie k nej: konflikt úpravy otvorí na rozhodnutie, koncept v editore, neodoslanú skúsi odoslať. Kontrola
+  „kópia sa nezmenila“ porovná text, keď OneDrive nedá značku verzie.
   **Otvorené:** overiť na telefóne a proti skutočnému OneDrive (presun podľa id priečinka, premenovanie), obnovu
   z koša na počítači.
 - 🟨 **M12-28 – ⚪ Tlačidlo úlohy v editore telefónu.** Vedľa obrázka: riadok s kurzorom sa stane úlohou

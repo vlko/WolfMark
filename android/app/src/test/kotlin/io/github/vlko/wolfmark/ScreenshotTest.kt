@@ -326,6 +326,10 @@ class ScreenshotTest {
         val copy = note(5, "work_2208-DESKTOP-VLKO", "Calendar polish before 1.1", "The computer's version", 21)
         val lines = LineDiff.compact(LineDiff.diff("# Calendar polish\n\nGoal for this week.\n- [ ] Labels\nA line only the computer has\n", "# Calendar polish\n\nGoal for this week.\n- [x] Labels\n![](assets/2208-01.jpg)\n"))
         shot("conflict-copy", state.copy(theme = "light", notes = listOf(copy) + notes, copyConflict = CopyConflictView(copy, notes.first(), "DESKTOP-VLKO", "work_2208.md", lines)))
+        shot(
+            "conflict-copy-waiting",
+            state.copy(theme = "light", notes = listOf(copy) + notes, copyConflict = CopyConflictView(copy, notes.first(), "DESKTOP-VLKO", "work_2208.md", lines, waiting = WaitingEdit(false, EditState.CONFLICT, null))),
+        )
     }
 
     @Test

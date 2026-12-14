@@ -182,4 +182,11 @@
     <string name="conflict_copy_waiting">Not done: the note has an edit of its own waiting on the phone – a draft, or a change not sent yet. Open the note and finish or send it first.</string>
     <string name="conflict_copy_not_possible">Not done: the copy has an edit waiting on the phone, or is not on the phone yet.</string>
     <string name="conflict_copy_merge_unfinished">The merge is not finished: the note’s text still has the marks of the two versions (&lt;&lt;&lt;&lt;&lt;&lt;&lt; and &gt;&gt;&gt;&gt;&gt;&gt;&gt;), so it was kept as a draft and not sent. “Merge by hand” goes on with it; “Use the copy’s version” gives it up.</string>
+    <string name="conflict_copy_waiting_first">%1$s has an edit of its own waiting on this phone: %2$s. Until that is dealt with, nothing can be done about the copy.</string>
+    <string name="conflict_copy_waiting_note">The note</string>
+    <string name="conflict_copy_waiting_copy">This copy</string>
+    <string name="conflict_copy_waiting_conflict">it met another version in OneDrive and waits for your decision</string>
+    <string name="conflict_copy_waiting_draft">a draft that was not finished</string>
+    <string name="conflict_copy_waiting_unsent">finished, but OneDrive does not have it yet</string>
+    <string name="conflict_copy_waiting_open">Deal with that edit first</string>
 </resources>

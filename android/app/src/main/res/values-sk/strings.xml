@@ -191,4 +191,11 @@
     <string name="conflict_copy_waiting">Nevykonané: poznámka má v telefóne vlastnú čakajúcu úpravu – koncept alebo neodoslanú zmenu. Otvorte poznámku a najprv ju dokončite alebo odošlite.</string>
     <string name="conflict_copy_not_possible">Nevykonané: kópia má v telefóne čakajúcu úpravu, alebo ešte nie je v telefóne.</string>
     <string name="conflict_copy_merge_unfinished">Zlúčenie nie je dokončené: v texte poznámky ostali značky oboch verzií (&lt;&lt;&lt;&lt;&lt;&lt;&lt; a &gt;&gt;&gt;&gt;&gt;&gt;&gt;), preto ostala ako koncept a neodoslala sa. „Zlúčiť ručne“ v ňom pokračuje; „Použiť verziu z kópie“ ho zahodí.</string>
+    <string name="conflict_copy_waiting_first">%1$s má v tomto telefóne vlastnú čakajúcu úpravu: %2$s. Kým sa nevyrieši, s kópiou sa nedá nič spraviť.</string>
+    <string name="conflict_copy_waiting_note">Poznámka</string>
+    <string name="conflict_copy_waiting_copy">Táto kópia</string>
+    <string name="conflict_copy_waiting_conflict">stretla sa s inou verziou v OneDrive a čaká na vaše rozhodnutie</string>
+    <string name="conflict_copy_waiting_draft">nedokončený koncept</string>
+    <string name="conflict_copy_waiting_unsent">je hotová, ale OneDrive ju ešte nemá</string>
+    <string name="conflict_copy_waiting_open">Najprv vyriešiť túto úpravu</string>
 </resources>
