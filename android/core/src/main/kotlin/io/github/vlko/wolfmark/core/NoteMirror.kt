@@ -354,6 +354,13 @@ class NoteMirror(private val root: File) {
         save()
     }
 
+    /** The note with this id is no longer among the notes (a conflict copy moved to the trash): the copy forgets it. */
+    @Synchronized
+    fun removed(itemId: String) {
+        val entry = entries[itemId] ?: return
+        if (remove(entry)) save()
+    }
+
     private fun remove(entry: Entry): Boolean {
         resolve(entry.path)?.delete()
         return entries.remove(entry.id) != null

@@ -34,6 +34,9 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
 - **Add a picture** while editing: take a photo or pick one; it is uploaded to the day's `assets` with the note.
 - **Share a note out** to another app as text or as the `.md` file, and start a **new note** from the app icon's
   shortcut or from a quick-settings tile.
+- **A conflict copy** – the version OneDrive on a computer put aside under that computer's name – has a mark in
+  the history. Tap the mark: the app says what it is, shows what it differs in from the note, and can move the
+  copy to the notes' trash, where the desktop can put it back. Nothing else is ever removed from the phone.
 - **Write a new note** with the + at the top: an empty editor for today, under the tag the list is narrowed to.
   It is in the history at once and reaches OneDrive when you are done – later if there is no connection now. A
   note nothing was typed into is never created.

@@ -163,8 +163,14 @@
     <string name="conflict_copy_alone">The note it is a copy of is not on the phone, so the two cannot be compared here.</string>
     <string name="conflict_copy_only_copy">Only in this copy</string>
     <string name="conflict_copy_only_note">Only in the note</string>
-    <string name="conflict_copy_how">To be rid of the copy: put what you need from it into the note, then on the computer open the copy and choose “Move copy to Recycle Bin”. The phone does not delete notes.</string>
     <string name="conflict_copy_open_note">Open the note</string>
     <string name="conflict_copy_open_copy">Open the copy</string>
     <string name="add_task">Task</string>
+    <string name="conflict_copy_how">Put what you need from the copy into the note first. Then move the copy to the notes’ trash here – it can be put back on the computer in Settings → Trash.</string>
+    <string name="conflict_copy_trash">Move the copy to the trash</string>
+    <string name="conflict_copy_trash_confirm">Really move the copy to the trash?</string>
+    <string name="conflict_copy_trash_offline">Not moved: there is no connection to OneDrive.</string>
+    <string name="conflict_copy_trash_changed">Not moved: the copy was changed or removed somewhere else in the meantime. Refresh and look again.</string>
+    <string name="conflict_copy_trash_not_possible">Not moved: this copy has an edit waiting on the phone, or is not on the phone yet.</string>
+    <string name="conflict_copy_trash_failed">Not moved: %1$s</string>
 </resources>

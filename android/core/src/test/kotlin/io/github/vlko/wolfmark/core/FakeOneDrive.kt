@@ -153,8 +153,13 @@ class FakeOneDrive(private val autoCreateFolders: Boolean = true) : AutoCloseabl
             val patch = x.requestMethod == "PATCH" || (x.requestMethod == "POST" && x.requestHeaders.getFirst("X-HTTP-Method-Override") == "PATCH")
             if (action.isEmpty() && patch) {
                 // A rename in place: the only change of an item the app makes.
-                val name = JSONObject(x.requestBody.readBytes().toString(Charsets.UTF_8)).getString("name")
-                val target = node.path.substringBeforeLast('/') + "/" + name
+                // … and a move into another folder, by that folder's id: a conflict copy on its way to the trash.
+                val body = JSONObject(x.requestBody.readBytes().toString(Charsets.UTF_8))
+                val name = body.getString("name")
+                val folder = body.optJSONObject("parentReference")?.optString("id")?.takeIf { it.isNotEmpty() }
+                val parent = if (folder == null) node.path.substringBeforeLast('/')
+                else nodes.values.firstOrNull { it.id == folder && it.folder }?.path ?: return respond(x, 404, "")
+                val target = "$parent/$name"
                 if (nodes[target.lowercase()]?.let { it !== node } == true) return respond(x, 409, """{"error":{"code":"nameAlreadyExists"}}""")
                 nodes.remove(node.path.lowercase())
                 node.path = target

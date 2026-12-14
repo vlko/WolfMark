@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import io.github.vlko.wolfmark.core.CalendarModel
+import io.github.vlko.wolfmark.core.ConflictCopyTrash
 import io.github.vlko.wolfmark.core.DiffKind
 import io.github.vlko.wolfmark.core.DiffLine
 import io.github.vlko.wolfmark.core.EditDelivery
@@ -123,8 +124,12 @@ data class TaskNote(val note: MirrorNote, val tasks: List<TaskLine>, val editabl
  * @param original the note under the name without the mark; null when the phone does not have it
  * @param lines what only the copy has ([DiffKind.MINE]), what only the note has, and the unchanged lines around;
  * null without [original], empty when the two read the same
+ * @param busy the copy is on its way to the trash; [message] why it did not get there
  */
-data class CopyConflictView(val copy: MirrorNote, val original: MirrorNote?, val marker: String, val originalName: String, val lines: List<DiffLine>?)
+data class CopyConflictView(
+    val copy: MirrorNote, val original: MirrorNote?, val marker: String, val originalName: String, val lines: List<DiffLine>?,
+    val busy: Boolean = false, val message: String? = null,
+)
 
 data class FolderPicker(val path: String, val folders: List<String>?, val loading: Boolean)
 
@@ -271,6 +276,7 @@ interface Actions {
     fun shareNote(asFile: Boolean) {}
     fun explainConflictCopy(note: MirrorNote) {}
     fun closeCopyConflict() {}
+    fun trashConflictCopy() {}
     fun insertTask() {}
     fun openImage(link: String) {}
     fun closeImage() {}
@@ -796,6 +802,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     }
 
     override fun closeCopyConflict() = _state.update { it.copy(copyConflict = null) }
+
+    /**
+     * Moves the conflict copy that is shown to the notes' trash (`.wolfmark/trash`, where the desktop's Settings →
+     * Trash can put it back). The one thing the phone removes: only a conflict copy, only on this explicit word.
+     */
+    override fun trashConflictCopy() {
+        val shown = _state.value.copyConflict ?: return
+        if (shown.busy) return
+        _state.update { it.copy(copyConflict = shown.copy(busy = true, message = null)) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { app.copyTrash.move(shown.copy.path) }.getOrElse { ConflictCopyTrash.Result.Failed(it.message ?: it.javaClass.simpleName) }
+            }
+            val message = when (result) {
+                is ConflictCopyTrash.Result.Moved -> null
+                ConflictCopyTrash.Result.Offline -> app.getString(R.string.conflict_copy_trash_offline)
+                ConflictCopyTrash.Result.Changed -> app.getString(R.string.conflict_copy_trash_changed)
+                ConflictCopyTrash.Result.NotPossible -> app.getString(R.string.conflict_copy_trash_not_possible)
+                is ConflictCopyTrash.Result.Failed -> app.getString(R.string.conflict_copy_trash_failed, result.message)
+            }
+            if (message != null) {
+                _state.update { s -> if (s.copyConflict?.copy?.path == shown.copy.path) s.copy(copyConflict = shown.copy(busy = false, message = message)) else s }
+                return@launch
+            }
+            // The copy is gone from the lists; the note it was a copy of is what is shown.
+            _state.update { it.copy(copyConflict = null, open = it.open?.takeIf { o -> o.note.path != shown.copy.path }) }
+            loadNotes()
+            shown.original?.let { original -> _state.value.notes.firstOrNull { it.path == original.path }?.let(::open) }
+        }
+    }
 
     /** The task button of the editor: the caret's line becomes a task – or, being one, is ticked and unticked. */
     override fun insertTask() {

@@ -763,8 +763,12 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   predtým na počítači sa objavila kópia – tú vyrába klient OneDrive na počítači, keď sa jeho ešte neodoslaná
   zmena stretne s verziou z telefónu; telefón kópie nevyrába.)
   *Stav (2026-12-14):* `MainViewModel.explainConflictCopy`, `CopyConflictScreen`, snímka `conflict-copy`.
-  **Otvorené:** overiť na telefóne; rozhodnúť, či smie telefón konfliktnú kópiu presunúť do koša poznámok
-  (zmena pravidla „telefón nemaže“ – rozhodnutie autora).
+  *Doplnené (2026-12-14, rozhodnutie autora):* tlačidlo „Presunúť kópiu do koša“ (s potvrdením) presunie
+  konfliktnú kópiu do koša poznámok `.wolfmark/trash` pod menom, aké dáva počítač – tam sa dá vrátiť (Nastavenia →
+  Kôš). Jediná výnimka z „telefón nemaže“ (CLAUDE.md, ADR 0018): len konfliktná kópia, len s pripojením, len vo
+  verzii, akú telefón ukazuje, nič sa neprepíše. `ConflictCopyTrash`, `GraphClient.move`; testy jadra nad falošným
+  OneDrive (meno v koši, obsadené meno, iná než konfliktná kópia, zmenená inde, čakajúca úprava, bez pripojenia).
+  **Otvorené:** overiť na telefóne a proti skutočnému OneDrive (presun podľa id priečinka), obnovu na počítači.
 - 🟨 **M12-28 – ⚪ Tlačidlo úlohy v editore telefónu.** Vedľa obrázka: riadok s kurzorom sa stane úlohou
   (`- [ ] `), položka zoznamu úlohou, úloha sa odškrtne a zas otvorí – ako Ctrl+Shift+L na počítači
   (`MarkdownEditing.toggleTask`, spoločné vektory). *Stav (2026-12-14):* tlačidlo v lište editora.

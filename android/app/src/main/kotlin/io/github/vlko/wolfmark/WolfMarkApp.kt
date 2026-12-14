@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import io.github.vlko.wolfmark.core.ConflictCopyTrash
 import io.github.vlko.wolfmark.core.EditDelivery
 import io.github.vlko.wolfmark.core.EditStore
 import io.github.vlko.wolfmark.core.GraphClient
@@ -48,6 +49,9 @@ class WolfMarkApp : Application() {
 
     /** Changing a note's tag renames its file in OneDrive – only with a connection. */
     val retag by lazy { NoteRetag(mirror, edits, ::graphOrNull, { vault }) }
+
+    /** A conflict copy goes to the notes' trash on the user's word – the one thing the phone removes, and only moves. */
+    val copyTrash by lazy { ConflictCopyTrash(mirror, edits, ::graphOrNull, { vault }) }
 
     private val preferences by lazy { getSharedPreferences("settings", Context.MODE_PRIVATE) }
 

@@ -172,8 +172,14 @@
     <string name="conflict_copy_alone">Poznámka, ktorej je to kópia, nie je v telefóne, takže sa tu nedajú porovnať.</string>
     <string name="conflict_copy_only_copy">Len v tejto kópii</string>
     <string name="conflict_copy_only_note">Len v poznámke</string>
-    <string name="conflict_copy_how">Ako sa kópie zbaviť: čo z nej potrebujete, preneste do poznámky, potom na počítači kópiu otvorte a zvoľte „Presunúť kópiu do koša“. Telefón poznámky nemaže.</string>
     <string name="conflict_copy_open_note">Otvoriť poznámku</string>
     <string name="conflict_copy_open_copy">Otvoriť kópiu</string>
     <string name="add_task">Úloha</string>
+    <string name="conflict_copy_how">Čo z kópie potrebujete, preneste najprv do poznámky. Potom kópiu tu presuňte do koša poznámok – na počítači sa dá vrátiť v Nastavenia → Kôš.</string>
+    <string name="conflict_copy_trash">Presunúť kópiu do koša</string>
+    <string name="conflict_copy_trash_confirm">Naozaj presunúť kópiu do koša?</string>
+    <string name="conflict_copy_trash_offline">Nepresunuté: nie je pripojenie k OneDrive.</string>
+    <string name="conflict_copy_trash_changed">Nepresunuté: kópia sa medzitým inde zmenila alebo ju niekto odstránil. Obnovte a pozrite znova.</string>
+    <string name="conflict_copy_trash_not_possible">Nepresunuté: kópia má v telefóne čakajúcu úpravu alebo ešte nie je v telefóne.</string>
+    <string name="conflict_copy_trash_failed">Nepresunuté: %1$s</string>
 </resources>

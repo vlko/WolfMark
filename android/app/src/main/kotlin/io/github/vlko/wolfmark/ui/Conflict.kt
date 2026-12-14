@@ -19,6 +19,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -137,11 +141,21 @@ fun CopyConflictScreen(view: CopyConflictView, a: Actions) {
             itemsIndexed(lines.orEmpty()) { _, line -> DiffRow(line) }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(p.divider))
+        if (view.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = p.accent, trackColor = p.window)
         Text(stringResource(R.string.conflict_copy_how), Modifier.padding(top = 8.dp), style = body)
-        Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            view.original?.let { note -> FlatBtn(stringResource(R.string.conflict_copy_open_note), { a.open(note) }, Modifier.weight(1f), fill = p.ink, ink = p.window) }
-            FlatBtn(stringResource(R.string.conflict_copy_open_copy), { a.open(view.copy) }, Modifier.weight(1f))
+        view.message?.let { Text(it, Modifier.padding(top = 6.dp), style = body.copy(color = p.error)) }
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            view.original?.let { note -> FlatBtn(stringResource(R.string.conflict_copy_open_note), { a.open(note) }, Modifier.weight(1f), fill = p.ink, ink = p.window, enabled = !view.busy) }
+            FlatBtn(stringResource(R.string.conflict_copy_open_copy), { a.open(view.copy) }, Modifier.weight(1f), enabled = !view.busy)
         }
+        // Asked twice: the first tap turns the button into the question (as the desktop's trash does).
+        var asked by remember(view.copy.path) { mutableStateOf(false) }
+        FlatBtn(
+            stringResource(if (asked) R.string.conflict_copy_trash_confirm else R.string.conflict_copy_trash),
+            { if (asked) a.trashConflictCopy() else asked = true },
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
+            fill = if (asked) p.error else p.subtleFill, ink = if (asked) Color.White else p.ink, enabled = !view.busy,
+        )
     }
 }
 

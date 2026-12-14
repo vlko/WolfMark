@@ -63,6 +63,16 @@ má len Graph – a jeho kópia môže byť hodiny stará.
   prepíše – od najvyššieho čísla, aby sa dva obrázky tej istej poznámky nepomiešali. Telefón tak stále nič
   neprepisuje ani nemaže; obrázok, na ktorý text už neodkazuje, sa jednoducho nepošle.
 
+### Doplnené 2026-12-14: konfliktná kópia do koša poznámok (M12-27, rozhodnutie autora)
+Pravidlo „telefón nič nemaže“ má jednu výnimku. Konfliktnú kópiu OneDrive (`meno-POČÍTAČ.md`) – a nič iné – smie
+telefón na výslovný pokyn (tlačidlo s potvrdením) **presunúť do koša poznámok** `.wolfmark/trash` (ADR 0016):
+- je to presun toho istého súboru (Graph `PATCH` s novým rodičom a menom), nie zmazanie; počítač ho v Nastavenia →
+  Kôš vidí a vie vrátiť, meno má tvar, aký dáva `NoteTrash` (`meno.yyyyMMdd-HHmmss.md`, pri zhode `-2`…);
+- len s pripojením, len kópiu, ktorú telefón má vo verzii, akú ukazuje (zmenená inde sa nepresunie), a len bez
+  čakajúcej úpravy; obsadené meno v koši sa nikdy neprepíše;
+- dôvod: konfliktná kópia vzniká práve pri práci z telefónu a bez tejto možnosti sa nedala doriešiť tam, kde si ju
+  používateľ všimol. Bežné poznámky telefón naďalej nemaže ani nepresúva.
+
 ## Dôsledky
 - Kontrola a zápis nie sú jedna atomická operácia (ako pri ADR 0014): medzi otvorením relácie a nahratím bajtov je
   okno v milisekundách. Stratu vtedy kryje história verzií OneDrive.

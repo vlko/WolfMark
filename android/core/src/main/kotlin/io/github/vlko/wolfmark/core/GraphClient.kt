@@ -190,6 +190,35 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
         }
     }
 
+    /**
+     * Moves the file into another folder under a new name – only a conflict copy on its way to the notes' trash
+     * (`ConflictCopyTrash`). The content is not touched. A name taken there is refused, never replaced.
+     * @return the item where it is now; null when the name is taken or the file is gone – nothing was moved
+     */
+    fun move(itemId: String, folderId: String, newName: String): DriveItem? {
+        val body = JSONObject()
+            .put("parentReference", JSONObject().put("id", folderId))
+            .put("name", newName)
+            .put("@microsoft.graph.conflictBehavior", "fail")
+            .toString().toByteArray()
+        val c = open(byId(itemId), "PATCH")
+        try {
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body) }
+            return when (val status = c.responseCode) {
+                200 -> {
+                    val moved = runCatching { parseItem(JSONObject(c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8))) }.getOrNull()
+                    moved?.takeIf { it.name.isNotEmpty() } ?: item(itemId)
+                }
+                404, 409 -> null.also { drain(c) }
+                else -> throw GraphException(status, "Moving failed ($status).").also { drain(c) }
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
     /** The bytes of the file with this id; null when it is gone. */
     fun downloadItem(itemId: String): ByteArray? = fetch("${byId(itemId)}/content", "the file")
 
