@@ -43,7 +43,11 @@ import io.github.vlko.wolfmark.ui.theme.Icons
 fun NotePicture(source: String, maxHeight: Dp, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val link = LINK.find(source)?.groupValues?.get(1) ?: return
     val image = Coil3ImageTransformerImpl.transform(link) ?: return
-    val natural = Coil3ImageTransformerImpl.intrinsicSize(image.painter)
+    // Until a picture is loaded its size is not known and room is kept for a wide one – a tall photo then shrank to
+    // half that width, every time the note was laid out again (after an edit, a ticked task). A size seen once is
+    // remembered for as long as the app runs, so the room is right from the start the next time.
+    val loaded = Coil3ImageTransformerImpl.intrinsicSize(image.painter)
+    val natural = if (loaded.isSpecified && loaded.width > 0f && loaded.height > 0f) loaded.also { seenSizes[link] = it } else seenSizes[link] ?: loaded
     val density = LocalDensity.current
     val label = stringResource(R.string.image_open)
     BoxWithConstraints(modifier.padding(vertical = 4.dp)) {
@@ -66,6 +70,9 @@ fun NotePicture(source: String, maxHeight: Dp, onOpen: (String) -> Unit, modifie
         )
     }
 }
+
+/** The sizes of pictures that were shown, by their link. */
+private val seenSizes = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.geometry.Size>()
 
 /** The link of `![alt](link "title")`, also when it is written in angle brackets. */
 private val LINK = Regex("""!\[[^\]]*]\(\s*<?([^)\s>]+)""")

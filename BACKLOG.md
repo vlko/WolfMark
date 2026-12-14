@@ -317,7 +317,7 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   *Zmena (2026-12-14, ADR 0021):* kópia do dnešných poznámok si necháva meno súboru, očistené
   (`ExternalName`, `DirectoryEngine.CreateCopyAsync`; `Report.md`, potom `Report-2.md`); meno, ktoré nič
   použiteľné nedá alebo vyzerá ako meno poznámky, sa nahradí časom ako doteraz. Testy pravidla (spoločné
-  vektory) a enginu. **Zostáva:** ručne na Windows.
+  vektory) a enginu. Na Windows overené autorom (2026-12-14).
 - ✅ **M8-09 – Prenosný režim** (ADR 0009): značka `WolfMark.portable.json` vedľa exe, dáta v `WolfMarkData`
   (`local/`, `notes/` – relatívne cesty), zapnutie (Kopírovať/Presunúť) a vypnutie (kopírovať späť) v Nastaveniach
   s upozornením, integrácia so systémom v prenosnom režime vypnutá.
@@ -701,7 +701,7 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   Odkaz zoznamu zmien sa uloží až po všetkom – prerušený beh zopakuje len výpis, stiahnuté sa nesťahuje znova. Test
   poradia nad falošným OneDrive.
 
-- 🟨 **M12-21 – Telefón otvorí súbor `.md` a skopíruje ho do poznámok** (ADR 0021). Súbor zo správcu súborov,
+- ✅ **M12-21 – Telefón otvorí súbor `.md` a skopíruje ho do poznámok** (ADR 0021). Súbor zo správcu súborov,
   z prílohy alebo zo stiahnutých sa otvorí vo WolfMarku na čítanie; „Skopírovať do poznámok“ z neho urobí novú
   poznámku dneška pod jeho vlastným menom, očisteným od všetkého, čo by mohlo uškodiť (cesty, neviditeľné znaky,
   vyhradené mená, mená vyzerajúce ako `tag_HHmm`). Bez histórie otvorených súborov a bez úpravy originálu.
@@ -736,7 +736,7 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   láme riadok tam, kde ho autor ukončil (dve medzery na konci riadku len v texte pre vykresľovač – kód, tabuľky
   a podčiarknuté nadpisy sa nemenia). Políčko je zdvihnuté k písmenám, nie na stred výšky riadku.
   Odškrtávanie, výšku a zarovnanie políčka aj zalamovanie riadkov autor potvrdil na telefóne (2026-12-14).
-- 🟨 **M12-23 – 🟡 Obrázok do poznámky pri úprave.** Ikona obrázka v lište editora: odfotiť alebo vybrať obrázok
+- ✅ **M12-23 – 🟡 Obrázok do poznámky pri úprave.** Ikona obrázka v lište editora: odfotiť alebo vybrať obrázok
   (systémový výber fotiek, bez povolení). Súbor čaká pri úprave v telefóne, do textu sa na miesto kurzora vloží
   `![](assets/HHmm-NN.jpg)`; pri odoslaní ide obrázok do `assets` dňa pred poznámkou (`conflictBehavior=fail`,
   obsadené meno dostane ďalšie číslo a odkaz v texte sa prepíše). Obrázok, na ktorý text už neodkazuje, sa nepošle.
@@ -747,15 +747,15 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   `FileProvider` (cieľ pre fotoaparát). Testy jadra: poradie, obsadené meno, zahodený obrázok, nová poznámka
   s obrázkom, bez pripojenia. **Otvorené:** overiť na telefóne (fotoaparát, výber, veľké fotky); nahratie, pri
   ktorom sa stratí odpoveď, nechá v `assets` obrázok navyše (ako pri zdieľaní).
-- 🟨 **M12-24 – ⚪ Skratka a dlaždica „Nová poznámka“.** Dlhé stlačenie ikony aplikácie a dlaždica v rýchlych
+- ✅ **M12-24 – ⚪ Skratka a dlaždica „Nová poznámka“.** Dlhé stlačenie ikony aplikácie a dlaždica v rýchlych
   nastaveniach otvoria aplikáciu rovno s prázdnou poznámkou (M12-18). *Stav (2026-12-14):* dynamická skratka
   (`ShortcutManagerCompat` – statická by menovala balík a debug build má iný), `NewNoteTile`. **Otvorené:**
   overiť na telefóne.
-- 🟨 **M12-25 – ⚪ Zdieľanie poznámky von.** Ikona nad poznámkou: ako text (bez front matter) alebo ako súbor
+- ✅ **M12-25 – ⚪ Zdieľanie poznámky von.** Ikona nad poznámkou: ako text (bez front matter) alebo ako súbor
   `.md` (cez `FileProvider`, len na čítanie, len cieľovej aplikácii). V poznámkach sa nič nemení.
   *Stav (2026-12-14):* `MainViewModel.shareNote`, `ShareMenu`. **Otvorené:** overiť na telefóne; obrázky
   poznámky sa neposielajú.
-- 🟨 **M12-27 – 🟡 Konfliktná kópia v telefóne povie, čo je.** Výkričník pri poznámke v histórii znamenal
+- ✅ **M12-27 – 🟡 Konfliktná kópia v telefóne povie, čo je.** Výkričník pri poznámke v histórii znamenal
   konfliktnú kópiu OneDrive (`meno-POČÍTAČ.md`), ale nič to nehovorilo. Ťuknutie na výkričník alebo podržanie
   riadku otvorí obrazovku: čo konfliktná kópia je a ako vznikla, rozdiel oproti poznámke, ktorej je kópiou
   (`LineDiff`), tlačidlá na otvorenie jednej či druhej, a ako sa kópie zbaviť na počítači („Presunúť kópiu do
@@ -789,7 +789,7 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   „kópia sa nezmenila“ porovná text, keď OneDrive nedá značku verzie.
   **Otvorené:** overiť na telefóne a proti skutočnému OneDrive (presun podľa id priečinka, premenovanie), obnovu
   z koša na počítači.
-- 🟨 **M12-29 – 🟡 Nastavenia → Čaká.** Čo v telefóne čaká, bolo roztrúsené (stavový riadok, výkričník v histórii,
+- ✅ **M12-29 – 🟡 Nastavenia → Čaká.** Čo v telefóne čaká, bolo roztrúsené (stavový riadok, výkričník v histórii,
   farba ceruzky) a ľahko sa prehliadlo. Prvá časť Nastavení to vypíše na jednom mieste: úpravy v konflikte
   s verziou v OneDrive, konfliktné kópie, hotové neodoslané úpravy (s dôvodom, keď ich OneDrive odmietol)
   a nedokončené koncepty – každá položka s názvom a cestou, ťuknutie zavedie rovno k nej (obrazovka konfliktu,
@@ -797,10 +797,17 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   kópii je povedané, že sa dá vyriešiť aj na počítači. (Podnet autora 2026-12-14.)
   *Stav (2026-12-14):* `UiState.waiting`, `MainViewModel.openWaiting`, snímky `settings-waiting`, `week-waiting`.
   **Otvorené:** overiť na telefóne.
-- 🟨 **M12-28 – ⚪ Tlačidlo úlohy v editore telefónu.** Vedľa obrázka: riadok s kurzorom sa stane úlohou
+- ✅ **M12-28 – ⚪ Tlačidlo úlohy v editore telefónu.** Vedľa obrázka: riadok s kurzorom sa stane úlohou
   (`- [ ] `), položka zoznamu úlohou, úloha sa odškrtne a zas otvorí – ako Ctrl+Shift+L na počítači
   (`MarkdownEditing.toggleTask`, spoločné vektory). *Stav (2026-12-14):* tlačidlo v lište editora.
   **Otvorené:** overiť na telefóne.
+- *Overenie (2026-12-14):* M12-21 až M12-25 a M12-27 až M12-29 autor prešiel na telefóne (otvorenie `.md` zo
+  Súborov, Stiahnutých aj Outlooku, fotka, skratka a dlaždica, zdieľanie von, cesty z konfliktnej kópie proti
+  skutočnému OneDrive, Nastavenia → Čaká, tlačidlo úlohy) a kópiu so zachovaným menom na Windows (M8-08);
+  rovnaké zalomenie riadkov na počítači a v telefóne. Pri fotke si všimol, že sa najprv ukáže väčšia a potom
+  menšia: kým sa obrázok nenačíta, drží sa mu miesto na šírku a fotka na výšku sa potom zúži – veľkosť raz
+  videného obrázka si aplikácia pamätá, takže pri ďalšom vykreslení je miesto hneď správne (nezreprodukované,
+  **otvorené:** pozrieť, či to tak je).
 - ⬜ **M12-26 – ⚪ Hľadanie v telefóne.** *Odložené (2026-12-14): nízka priorita, až keď bude jasné, či to autor
   chce.* Fulltext nad kópiou poznámok v telefóne (názov a text), bez pripojenia: lupa v hlavičke histórie, pole
   hľadania a výsledky namiesto histórie – riadok ako v histórii s úryvkom a zvýraznenou zhodou; filter tagu a dňa
