@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import io.github.vlko.wolfmark.Actions
 import io.github.vlko.wolfmark.ConflictChoice
 import io.github.vlko.wolfmark.ConflictView
+import io.github.vlko.wolfmark.CopyChoice
 import io.github.vlko.wolfmark.CopyConflictView
 import io.github.vlko.wolfmark.R
 import io.github.vlko.wolfmark.UiState
@@ -142,20 +143,44 @@ fun CopyConflictScreen(view: CopyConflictView, a: Actions) {
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(p.divider))
         if (view.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = p.accent, trackColor = p.window)
-        Text(stringResource(R.string.conflict_copy_how), Modifier.padding(top = 8.dp), style = body)
         view.message?.let { Text(it, Modifier.padding(top = 6.dp), style = body.copy(color = p.error)) }
-        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            view.original?.let { note -> FlatBtn(stringResource(R.string.conflict_copy_open_note), { a.open(note) }, Modifier.weight(1f), fill = p.ink, ink = p.window, enabled = !view.busy) }
-            FlatBtn(stringResource(R.string.conflict_copy_open_copy), { a.open(view.copy) }, Modifier.weight(1f), enabled = !view.busy)
+        val enabled = !view.busy
+        // What changes a note is asked twice: the first tap turns the button into the question (as the desktop's trash does).
+        var asked by remember(view.copy.path) { mutableStateOf<CopyChoice?>(null) }
+
+        @Composable
+        fun Way(choice: CopyChoice, label: Int, question: Int?, modifier: Modifier, strong: Boolean = false) {
+            val asking = asked == choice
+            FlatBtn(
+                stringResource(if (asking && question != null) question else label),
+                { if (question == null || asking) a.resolveCopyConflict(choice) else asked = choice },
+                modifier,
+                fill = when {
+                    asking -> p.error
+                    strong -> p.ink
+                    else -> p.subtleFill
+                },
+                ink = if (asking) Color.White else if (strong) p.window else p.ink, enabled = enabled, size = 12.5f,
+            )
         }
-        // Asked twice: the first tap turns the button into the question (as the desktop's trash does).
-        var asked by remember(view.copy.path) { mutableStateOf(false) }
-        FlatBtn(
-            stringResource(if (asked) R.string.conflict_copy_trash_confirm else R.string.conflict_copy_trash),
-            { if (asked) a.trashConflictCopy() else asked = true },
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
-            fill = if (asked) p.error else p.subtleFill, ink = if (asked) Color.White else p.ink, enabled = !view.busy,
-        )
+        Column(Modifier.padding(top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                view.original?.let { note -> FlatBtn(stringResource(R.string.conflict_copy_open_note), { a.open(note) }, Modifier.weight(1f), enabled = enabled, size = 12.5f) }
+                FlatBtn(stringResource(R.string.conflict_copy_open_copy), { a.open(view.copy) }, Modifier.weight(1f), enabled = enabled, size = 12.5f)
+            }
+            Caps(stringResource(R.string.conflict_copy_ways), 11f, p.inkTertiary, Modifier.padding(top = 2.dp))
+            // Two versions that differ can be made one: by hand, or by taking the copy's.
+            if (view.original != null && !lines.isNullOrEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Way(CopyChoice.BY_HAND, R.string.conflict_copy_by_hand, null, Modifier.weight(1f), strong = true)
+                    Way(CopyChoice.USE_COPY, R.string.conflict_copy_use, R.string.conflict_copy_use_confirm, Modifier.weight(1f))
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Way(CopyChoice.KEEP_BOTH, R.string.conflict_copy_keep_both, null, Modifier.weight(1f))
+                Way(CopyChoice.TRASH, R.string.conflict_copy_trash, R.string.conflict_copy_trash_confirm, Modifier.weight(1f))
+            }
+        }
     }
 }
 

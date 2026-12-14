@@ -766,9 +766,16 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   *Doplnené (2026-12-14, rozhodnutie autora):* tlačidlo „Presunúť kópiu do koša“ (s potvrdením) presunie
   konfliktnú kópiu do koša poznámok `.wolfmark/trash` pod menom, aké dáva počítač – tam sa dá vrátiť (Nastavenia →
   Kôš). Jediná výnimka z „telefón nemaže“ (CLAUDE.md, ADR 0018): len konfliktná kópia, len s pripojením, len vo
-  verzii, akú telefón ukazuje, nič sa neprepíše. `ConflictCopyTrash`, `GraphClient.move`; testy jadra nad falošným
+  verzii, akú telefón ukazuje, nič sa neprepíše. `ConflictCopies.trash`, `GraphClient.move`; testy jadra nad falošným
   OneDrive (meno v koši, obsadené meno, iná než konfliktná kópia, zmenená inde, čakajúca úprava, bez pripojenia).
-  **Otvorené:** overiť na telefóne a proti skutočnému OneDrive (presun podľa id priečinka), obnovu na počítači.
+  *Doplnené (2026-12-14, podnet autora „vyriešiť aj inak ako zmazaním kópie“):* ďalšie tri cesty na tej istej
+  obrazovke – **Zlúčiť ručne** (koncept poznámky s oboma verziami a značkami v editore; po uložení sa kópia ukáže
+  znova), **Použiť verziu z kópie** (text kópie do poznámky ako bežná úprava, kópia do koša; pýta sa dvakrát)
+  a **Ponechať obe** (kópia sa premenuje na bežnú poznámku, napr. `praca_092727.md` – druhá výnimka, z „premenúva
+  len zmenou tagu“, tiež len pre konfliktné kópie). Testy jadra `ConflictCopiesTest` (11): každá cesta, poznámka
+  zmenená inde, bez pripojenia, obsadené meno, nič sa neodošle so značkami.
+  **Otvorené:** overiť na telefóne a proti skutočnému OneDrive (presun podľa id priečinka, premenovanie), obnovu
+  z koša na počítači.
 - 🟨 **M12-28 – ⚪ Tlačidlo úlohy v editore telefónu.** Vedľa obrázka: riadok s kurzorom sa stane úlohou
   (`- [ ] `), položka zoznamu úlohou, úloha sa odškrtne a zas otvorí – ako Ctrl+Shift+L na počítači
   (`MarkdownEditing.toggleTask`, spoločné vektory). *Stav (2026-12-14):* tlačidlo v lište editora.

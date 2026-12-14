@@ -57,7 +57,8 @@ typovo skontroluje aj WinUI projekty (PRI/manifest kroky sú mimo Windows vypnut
   inde nič nezapíše a rozhodne používateľ. Nové súbory len s `conflictBehavior=fail`. Nikdy nemaže. Premenúva
   **len zmenou tagu** (`NoteRetag`, meno podľa `NoteName.withTag`), len s pripojením.
   Jediná výnimka: **konfliktnú kópiu** (`meno-POČÍTAČ.md`) smie na výslovný pokyn používateľa **presunúť do koša
-  poznámok** (`ConflictCopyTrash` → `.wolfmark/trash`, ADR 0016, 0018) – presun, nie zmazanie; nič iné sa presunúť nedá.
+  poznámok** (`.wolfmark/trash`, ADR 0016) alebo **premenovať na bežnú poznámku** (`ConflictCopies`, ADR 0018) –
+  presun a premenovanie, nie zmazanie; nič iné sa presunúť nedá a žiadny súbor sa tým neprepíše.
 - Súbor `.md` z inej aplikácie (ADR 0021) len číta (`OpenFileActivity`, iba `content:`); medzi poznámky ho dostane
   len kópia cez `EditStore`. Jeho meno ani obsah nie sú dôveryhodné: meno ide vždy cez `ExternalName`, obrázky sa neotvárajú.
 - Rozpísaný text patrí do `EditStore`, nie do kópie poznámok (`NoteMirror` je obraz OneDrive a prepisuje sa).

@@ -63,15 +63,23 @@ má len Graph – a jeho kópia môže byť hodiny stará.
   prepíše – od najvyššieho čísla, aby sa dva obrázky tej istej poznámky nepomiešali. Telefón tak stále nič
   neprepisuje ani nemaže; obrázok, na ktorý text už neodkazuje, sa jednoducho nepošle.
 
-### Doplnené 2026-12-14: konfliktná kópia do koša poznámok (M12-27, rozhodnutie autora)
-Pravidlo „telefón nič nemaže“ má jednu výnimku. Konfliktnú kópiu OneDrive (`meno-POČÍTAČ.md`) – a nič iné – smie
-telefón na výslovný pokyn (tlačidlo s potvrdením) **presunúť do koša poznámok** `.wolfmark/trash` (ADR 0016):
-- je to presun toho istého súboru (Graph `PATCH` s novým rodičom a menom), nie zmazanie; počítač ho v Nastavenia →
-  Kôš vidí a vie vrátiť, meno má tvar, aký dáva `NoteTrash` (`meno.yyyyMMdd-HHmmss.md`, pri zhode `-2`…);
-- len s pripojením, len kópiu, ktorú telefón má vo verzii, akú ukazuje (zmenená inde sa nepresunie), a len bez
-  čakajúcej úpravy; obsadené meno v koši sa nikdy neprepíše;
-- dôvod: konfliktná kópia vzniká práve pri práci z telefónu a bez tejto možnosti sa nedala doriešiť tam, kde si ju
-  používateľ všimol. Bežné poznámky telefón naďalej nemaže ani nepresúva.
+### Doplnené 2026-12-14: cesty z konfliktnej kópie (M12-27, rozhodnutie autora)
+Konfliktná kópia OneDrive (`meno-POČÍTAČ.md`) vzniká práve pri práci z telefónu – klient OneDrive na počítači ju
+odloží, keď sa jeho neodoslaná zmena stretne s verziou z telefónu – a dovtedy sa dala doriešiť len na počítači.
+Telefón ju teraz ukáže vedľa poznámky, ktorej je kópiou (rozdiel cez `LineDiff`), a ponúkne štyri cesty
+(`ConflictCopies`). Pravidlá „telefón nič nemaže“ a „premenúva len zmenou tagu“ tým dostávajú jednu spoločnú
+výnimku: **len pre konfliktnú kópiu, len na výslovný pokyn, len s pripojením a len vo verzii, akú telefón ukazuje.**
+- **Zlúčiť ručne:** koncept poznámky s oboma verziami a značkami (`<<<<<<<` … `>>>>>>>`) sa otvorí v editore; text
+  so značkami sa neodošle (ako pri konflikte úpravy). Po uložení sa kópia ukáže znova, aby sa dala odložiť.
+- **Použiť verziu z kópie:** text kópie sa zapíše do poznámky ako bežná úprava (cez verziu, ktorú telefón ukazuje;
+  pri zmene inde sa nezapíše nič) a kópia ide do koša. Pýta sa dvakrát – nahrádza text poznámky.
+- **Ponechať obe:** kópia sa premenuje na bežnú poznámku – meno stratí značku počítača a dostane to, čím sa líšia
+  dve poznámky tej istej chvíle (`praca_0927-PC.md` → `praca_092727.md`, potom `-2`…). Obsadené meno sa nikdy
+  nepreberie.
+- **Kópiu do koša:** presun toho istého súboru do `.wolfmark/trash` (ADR 0016) pod menom, aké dáva `NoteTrash`
+  (`meno.yyyyMMdd-HHmmss.md`, pri zhode `-2`…); počítač ho v Nastavenia → Kôš vidí a vie vrátiť. Pýta sa dvakrát.
+
+Nič z toho nie je zmazanie a žiadny súbor sa neprepíše iným. Bežné poznámky telefón naďalej nemaže ani nepresúva.
 
 ## Dôsledky
 - Kontrola a zápis nie sú jedna atomická operácia (ako pri ADR 0014): medzi otvorením relácie a nahratím bajtov je

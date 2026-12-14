@@ -192,7 +192,7 @@ class GraphClient(private val token: () -> String, private val baseUrl: String =
 
     /**
      * Moves the file into another folder under a new name – only a conflict copy on its way to the notes' trash
-     * (`ConflictCopyTrash`). The content is not touched. A name taken there is refused, never replaced.
+     * (`ConflictCopies.trash`). The content is not touched. A name taken there is refused, never replaced.
      * @return the item where it is now; null when the name is taken or the file is gone – nothing was moved
      */
     fun move(itemId: String, folderId: String, newName: String): DriveItem? {

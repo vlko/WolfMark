@@ -175,11 +175,17 @@
     <string name="conflict_copy_open_note">Otvoriť poznámku</string>
     <string name="conflict_copy_open_copy">Otvoriť kópiu</string>
     <string name="add_task">Úloha</string>
-    <string name="conflict_copy_how">Čo z kópie potrebujete, preneste najprv do poznámky. Potom kópiu tu presuňte do koša poznámok – na počítači sa dá vrátiť v Nastavenia → Kôš.</string>
-    <string name="conflict_copy_trash">Presunúť kópiu do koša</string>
-    <string name="conflict_copy_trash_confirm">Naozaj presunúť kópiu do koša?</string>
-    <string name="conflict_copy_trash_offline">Nepresunuté: nie je pripojenie k OneDrive.</string>
-    <string name="conflict_copy_trash_changed">Nepresunuté: kópia sa medzitým inde zmenila alebo ju niekto odstránil. Obnovte a pozrite znova.</string>
-    <string name="conflict_copy_trash_not_possible">Nepresunuté: kópia má v telefóne čakajúcu úpravu alebo ešte nie je v telefóne.</string>
-    <string name="conflict_copy_trash_failed">Nepresunuté: %1$s</string>
+    <string name="conflict_copy_ways">Ako z toho von – nič sa nemaže</string>
+    <string name="conflict_copy_by_hand">Zlúčiť ručne</string>
+    <string name="conflict_copy_use">Použiť verziu z kópie</string>
+    <string name="conflict_copy_use_confirm">Nahradiť text poznámky?</string>
+    <string name="conflict_copy_keep_both">Ponechať obe</string>
+    <string name="conflict_copy_trash">Kópiu do koša</string>
+    <string name="conflict_copy_trash_confirm">Presunúť do koša?</string>
+    <string name="conflict_copy_marker_note">poznámka</string>
+    <string name="conflict_copy_marker_copy">kópia</string>
+    <string name="conflict_copy_offline">Nevykonané: nie je pripojenie k OneDrive.</string>
+    <string name="conflict_copy_changed">Nevykonané: poznámka alebo kópia sa medzitým inde zmenila. Obnovte a pozrite znova.</string>
+    <string name="conflict_copy_not_possible">Nevykonané: poznámka alebo kópia má v telefóne čakajúcu úpravu, alebo ešte nie je v telefóne.</string>
+    <string name="conflict_copy_failed">Nevykonané: %1$s</string>
 </resources>

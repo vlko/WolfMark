@@ -9,7 +9,7 @@ import androidx.work.WorkManager
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import io.github.vlko.wolfmark.core.CalendarModel
-import io.github.vlko.wolfmark.core.ConflictCopyTrash
+import io.github.vlko.wolfmark.core.ConflictCopies
 import io.github.vlko.wolfmark.core.DiffKind
 import io.github.vlko.wolfmark.core.DiffLine
 import io.github.vlko.wolfmark.core.EditDelivery
@@ -92,6 +92,21 @@ data class ConflictView(
     val busy: Boolean = false,
     val message: String? = null,
 )
+
+/** The ways out of a conflict copy. */
+enum class CopyChoice {
+    /** The copy's text becomes the note's; the copy goes to the trash. */
+    USE_COPY,
+
+    /** Both versions in the note's text with the differences marked, opened in the editor. */
+    BY_HAND,
+
+    /** The copy becomes a note of its own under an ordinary name. */
+    KEEP_BOTH,
+
+    /** The copy goes to the notes' trash; the note stays as it is. */
+    TRASH,
+}
 
 enum class ConflictChoice {
     /** The phone's text replaces the version in OneDrive that is shown. */
@@ -276,7 +291,7 @@ interface Actions {
     fun shareNote(asFile: Boolean) {}
     fun explainConflictCopy(note: MirrorNote) {}
     fun closeCopyConflict() {}
-    fun trashConflictCopy() {}
+    fun resolveCopyConflict(choice: CopyChoice) {}
     fun insertTask() {}
     fun openImage(link: String) {}
     fun closeImage() {}
@@ -309,6 +324,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     private var draftJob: Job? = null
     private var wanted: String? = null
     private var wantsNew = false
+
+    /** The conflict copy whose merge by hand is in the editor: shown again once the note is saved. */
+    private var mergedCopy: MirrorNote? = null
 
     init {
         start()
@@ -804,32 +822,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     override fun closeCopyConflict() = _state.update { it.copy(copyConflict = null) }
 
     /**
-     * Moves the conflict copy that is shown to the notes' trash (`.wolfmark/trash`, where the desktop's Settings →
-     * Trash can put it back). The one thing the phone removes: only a conflict copy, only on this explicit word.
+     * One of the ways out of the conflict copy that is shown ([ConflictCopies]): its text into the note, both
+     * versions into the editor, the copy as a note of its own, or the copy into the notes' trash. Each on this
+     * explicit word only; what could not be done is said on the screen and nothing is changed.
      */
-    override fun trashConflictCopy() {
+    override fun resolveCopyConflict(choice: CopyChoice) {
         val shown = _state.value.copyConflict ?: return
         if (shown.busy) return
+        val original = shown.original
+        if (original == null && (choice == CopyChoice.USE_COPY || choice == CopyChoice.BY_HAND)) return
         _state.update { it.copy(copyConflict = shown.copy(busy = true, message = null)) }
         viewModelScope.launch {
+            if (choice == CopyChoice.BY_HAND) {
+                val ready = withContext(Dispatchers.IO) {
+                    runCatching {
+                        app.conflictCopies.mergeDraft(shown.copy.path, original!!.path, app.getString(R.string.conflict_copy_marker_note), app.getString(R.string.conflict_copy_marker_copy))
+                    }.getOrDefault(false)
+                }
+                if (!ready) {
+                    _state.update { s -> s.copy(copyConflict = shown.copy(busy = false, message = app.getString(R.string.conflict_copy_not_possible))) }
+                    return@launch
+                }
+                // The editor opens on the note with both versions in it; once it is saved the copy is shown again,
+                // to be moved to the trash.
+                mergedCopy = shown.copy
+                _state.update { s -> s.opened(original!!).copy(open = OpenNote(original, null, editable = true, pending = EditState.DRAFT), copyConflict = null, error = null) }
+                loadNotes()
+                startEdit()
+                return@launch
+            }
             val result = withContext(Dispatchers.IO) {
-                runCatching { app.copyTrash.move(shown.copy.path) }.getOrElse { ConflictCopyTrash.Result.Failed(it.message ?: it.javaClass.simpleName) }
+                runCatching {
+                    when (choice) {
+                        CopyChoice.USE_COPY -> app.conflictCopies.useCopy(shown.copy.path, original!!.path, app.editDelivery)
+                        CopyChoice.KEEP_BOTH -> app.conflictCopies.keepAsNote(shown.copy.path)
+                        else -> app.conflictCopies.trash(shown.copy.path)
+                    }
+                }.getOrElse { ConflictCopies.Result.Failed(it.message ?: it.javaClass.simpleName) }
             }
             val message = when (result) {
-                is ConflictCopyTrash.Result.Moved -> null
-                ConflictCopyTrash.Result.Offline -> app.getString(R.string.conflict_copy_trash_offline)
-                ConflictCopyTrash.Result.Changed -> app.getString(R.string.conflict_copy_trash_changed)
-                ConflictCopyTrash.Result.NotPossible -> app.getString(R.string.conflict_copy_trash_not_possible)
-                is ConflictCopyTrash.Result.Failed -> app.getString(R.string.conflict_copy_trash_failed, result.message)
+                is ConflictCopies.Result.Moved, is ConflictCopies.Result.Kept -> null
+                ConflictCopies.Result.Offline -> app.getString(R.string.conflict_copy_offline)
+                ConflictCopies.Result.Changed -> app.getString(R.string.conflict_copy_changed)
+                ConflictCopies.Result.NotPossible -> app.getString(R.string.conflict_copy_not_possible)
+                is ConflictCopies.Result.Failed -> app.getString(R.string.conflict_copy_failed, result.message)
             }
             if (message != null) {
+                // A note written while the copy was not moved is still written: the lists show what is there now.
+                loadNotes()
                 _state.update { s -> if (s.copyConflict?.copy?.path == shown.copy.path) s.copy(copyConflict = shown.copy(busy = false, message = message)) else s }
                 return@launch
             }
-            // The copy is gone from the lists; the note it was a copy of is what is shown.
             _state.update { it.copy(copyConflict = null, open = it.open?.takeIf { o -> o.note.path != shown.copy.path }) }
             loadNotes()
-            shown.original?.let { original -> _state.value.notes.firstOrNull { it.path == original.path }?.let(::open) }
+            // What is shown next: the copy under its new name when it was kept, otherwise the note.
+            val next = (result as? ConflictCopies.Result.Kept)?.path ?: original?.path?.relativePath
+            _state.value.notes.firstOrNull { it.path.relativePath.equals(next, ignoreCase = true) }?.let { note ->
+                _state.update { it.opened(note) }
+                load(note)
+            }
         }
     }
 
@@ -1138,7 +1189,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 // The note reads as edited at once; then OneDrive gets it, and a conflict is shown right away.
                 if (session.isNew) loadNotes() // it joins the lists before it is sent
                 _state.value.open?.takeIf { it.note.path == session.note }?.let { load(it.note) }
-                if (sendEdits()) openConflict()
+                val conflict = sendEdits()
+                val copy = mergedCopy
+                if (conflict) openConflict()
+                else if (copy != null) {
+                    // The merge by hand is saved: the copy it came from is shown again, to be put away.
+                    mergedCopy = null
+                    _state.value.notes.firstOrNull { it.path == copy.path }?.let(::explainConflictCopy)
+                }
             } else {
                 // A new note left empty was never a note: whatever was open last is shown again.
                 if (session.isNew) _state.update { if (it.open?.note?.path == session.note) it.copy(open = null) else it }
