@@ -755,6 +755,20 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   `.md` (cez `FileProvider`, len na čítanie, len cieľovej aplikácii). V poznámkach sa nič nemení.
   *Stav (2026-12-14):* `MainViewModel.shareNote`, `ShareMenu`. **Otvorené:** overiť na telefóne; obrázky
   poznámky sa neposielajú.
+- 🟨 **M12-27 – 🟡 Konfliktná kópia v telefóne povie, čo je.** Výkričník pri poznámke v histórii znamenal
+  konfliktnú kópiu OneDrive (`meno-POČÍTAČ.md`), ale nič to nehovorilo. Ťuknutie na výkričník alebo podržanie
+  riadku otvorí obrazovku: čo konfliktná kópia je a ako vznikla, rozdiel oproti poznámke, ktorej je kópiou
+  (`LineDiff`), tlačidlá na otvorenie jednej či druhej, a ako sa kópie zbaviť na počítači („Presunúť kópiu do
+  koša“). Telefón sám nič nemaže (ADR 0018). (Podnet autora 2026-12-14: po vložení fotky do poznámky zmenenej
+  predtým na počítači sa objavila kópia – tú vyrába klient OneDrive na počítači, keď sa jeho ešte neodoslaná
+  zmena stretne s verziou z telefónu; telefón kópie nevyrába.)
+  *Stav (2026-12-14):* `MainViewModel.explainConflictCopy`, `CopyConflictScreen`, snímka `conflict-copy`.
+  **Otvorené:** overiť na telefóne; rozhodnúť, či smie telefón konfliktnú kópiu presunúť do koša poznámok
+  (zmena pravidla „telefón nemaže“ – rozhodnutie autora).
+- 🟨 **M12-28 – ⚪ Tlačidlo úlohy v editore telefónu.** Vedľa obrázka: riadok s kurzorom sa stane úlohou
+  (`- [ ] `), položka zoznamu úlohou, úloha sa odškrtne a zas otvorí – ako Ctrl+Shift+L na počítači
+  (`MarkdownEditing.toggleTask`, spoločné vektory). *Stav (2026-12-14):* tlačidlo v lište editora.
+  **Otvorené:** overiť na telefóne.
 - ⬜ **M12-26 – ⚪ Hľadanie v telefóne.** *Odložené (2026-12-14): nízka priorita, až keď bude jasné, či to autor
   chce.* Fulltext nad kópiou poznámok v telefóne (názov a text), bez pripojenia: lupa v hlavičke histórie, pole
   hľadania a výsledky namiesto histórie – riadok ako v histórii s úryvkom a zvýraznenou zhodou; filter tagu a dňa

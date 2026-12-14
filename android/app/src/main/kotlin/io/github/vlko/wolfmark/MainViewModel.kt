@@ -116,6 +116,16 @@ enum class ConflictChoice {
  */
 data class TaskNote(val note: MirrorNote, val tasks: List<TaskLine>, val editable: Boolean)
 
+/**
+ * A conflict copy – the version OneDrive on a computer put aside under that computer's name when a note was changed
+ * in two places at once – beside the note it is a copy of.
+ *
+ * @param original the note under the name without the mark; null when the phone does not have it
+ * @param lines what only the copy has ([DiffKind.MINE]), what only the note has, and the unchanged lines around;
+ * null without [original], empty when the two read the same
+ */
+data class CopyConflictView(val copy: MirrorNote, val original: MirrorNote?, val marker: String, val originalName: String, val lines: List<DiffLine>?)
+
 data class FolderPicker(val path: String, val folders: List<String>?, val loading: Boolean)
 
 /** A computer that receives shares, for Settings. */
@@ -169,6 +179,8 @@ data class UiState(
     val tagBusy: Boolean = false,
     /** Why the tag was not changed – said in the list of tags itself, where the tap was. */
     val tagMessage: String? = null,
+    /** A conflict copy laid beside the note it is a copy of; it has the screen while it is here. */
+    val copyConflict: CopyConflictView? = null,
     /** The conflict being decided; it has the screen while it is here. */
     val conflict: ConflictView? = null,
     val syncing: Boolean = false,
@@ -257,6 +269,9 @@ interface Actions {
     /** Where the camera is to put a photo for the note being edited; null when there is nowhere. */
     fun cameraTarget(): android.net.Uri? = null
     fun shareNote(asFile: Boolean) {}
+    fun explainConflictCopy(note: MirrorNote) {}
+    fun closeCopyConflict() {}
+    fun insertTask() {}
     fun openImage(link: String) {}
     fun closeImage() {}
     fun openTagPicker() {}
@@ -639,7 +654,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
 
     override fun open(note: MirrorNote) {
         if (_state.value.edit?.note != note.path) finishEdit()
-        _state.update { it.opened(note) }
+        _state.update { it.opened(note).copy(copyConflict = null) }
         load(note)
     }
 
@@ -756,6 +771,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     }
 
     // A picture of the note, whole (M12-19).
+
+    /**
+     * What the mark on a conflict copy means, and what the two versions differ in: OneDrive on a computer kept two
+     * versions of a note that was changed in two places before they met, and named one of them after that
+     * computer. Only shown – the phone removes no note; that is done on the computer.
+     */
+    override fun explainConflictCopy(note: MirrorNote) {
+        val name = note.path.name ?: return
+        val marker = name.conflictMarker ?: return
+        val originalName = name.copy(conflictMarker = null).fileName
+        val originalPath = note.path.relativePath.substringBeforeLast('/', "").let { if (it.isEmpty()) originalName else "$it/$originalName" }
+        val original = _state.value.notes.firstOrNull { it.path.relativePath.equals(originalPath, ignoreCase = true) }
+        viewModelScope.launch {
+            val lines = if (original == null) null else withContext(Dispatchers.IO) {
+                runCatching {
+                    val copy = app.mirror.read(note.path)?.let { NoteContent.forEditing(it).text } ?: return@runCatching null
+                    val other = app.mirror.read(original.path)?.let { NoteContent.forEditing(it).text } ?: return@runCatching null
+                    if (copy == other) emptyList() else LineDiff.compact(LineDiff.diff(copy, other))
+                }.getOrNull()
+            }
+            _state.update { it.copy(copyConflict = CopyConflictView(note, original, marker, originalName, lines)) }
+        }
+    }
+
+    override fun closeCopyConflict() = _state.update { it.copy(copyConflict = null) }
+
+    /** The task button of the editor: the caret's line becomes a task – or, being one, is ticked and unticked. */
+    override fun insertTask() {
+        val field = _state.value.edit?.field ?: return
+        val edit = io.github.vlko.wolfmark.core.MarkdownEditing.toggleTask(field.text.toString(), field.selection.min)
+        field.edit {
+            replace(edit.start, edit.start + edit.length, edit.insert)
+            selection = androidx.compose.ui.text.TextRange(edit.selectionStart, edit.selectionStart + edit.selectionLength)
+        }
+    }
 
     // Tasks (M12-22, M12-09).
 

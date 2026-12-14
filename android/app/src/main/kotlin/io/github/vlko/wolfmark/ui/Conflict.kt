@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import io.github.vlko.wolfmark.Actions
 import io.github.vlko.wolfmark.ConflictChoice
 import io.github.vlko.wolfmark.ConflictView
+import io.github.vlko.wolfmark.CopyConflictView
 import io.github.vlko.wolfmark.R
 import io.github.vlko.wolfmark.UiState
 import io.github.vlko.wolfmark.core.DiffKind
@@ -93,6 +94,53 @@ fun ConflictScreen(conflict: ConflictView, state: UiState, a: Actions) {
                     FlatBtn(stringResource(R.string.conflict_take_theirs), { a.resolveConflict(ConflictChoice.THEIRS) }, Modifier.weight(1f), enabled = enabled)
                 }
             }
+        }
+    }
+}
+
+/**
+ * A conflict copy explained: what it is, how it differs from the note it is a copy of, and the way to either of
+ * them. The phone removes no note – how to be rid of the copy on the computer is said, not done.
+ */
+@Composable
+fun CopyConflictScreen(view: CopyConflictView, a: Actions) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.conflict_copy).uppercase(), style = Typo.header(19f, p.inkSecondary))
+            Spacer(Modifier.weight(1f))
+            IconBtn(Icons.Close, stringResource(R.string.image_close), a::closeCopyConflict)
+        }
+        Text(view.copy.title.ifEmpty { view.copy.path.fileName }, style = TextStyle(fontSize = 17.sp, color = p.ink))
+        Caps(view.copy.path.relativePath, 10.5f, p.inkTertiary, Modifier.padding(top = 2.dp))
+        val body = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp, color = p.inkSecondary)
+        Text(stringResource(R.string.conflict_copy_explained, view.marker, view.originalName), Modifier.padding(top = 10.dp), style = body)
+        val lines = view.lines
+        Text(
+            stringResource(
+                when {
+                    view.original == null || lines == null -> R.string.conflict_copy_alone
+                    lines.isEmpty() -> R.string.conflict_copy_same
+                    else -> R.string.conflict_copy_differs
+                },
+            ),
+            Modifier.padding(top = 8.dp, bottom = 10.dp), style = body.copy(color = p.ink),
+        )
+        if (!lines.isNullOrEmpty()) {
+            Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Legend(mineColour(p), stringResource(R.string.conflict_copy_only_copy))
+                Legend(theirsColour(p), stringResource(R.string.conflict_copy_only_note))
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.divider))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            itemsIndexed(lines.orEmpty()) { _, line -> DiffRow(line) }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.divider))
+        Text(stringResource(R.string.conflict_copy_how), Modifier.padding(top = 8.dp), style = body)
+        Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            view.original?.let { note -> FlatBtn(stringResource(R.string.conflict_copy_open_note), { a.open(note) }, Modifier.weight(1f), fill = p.ink, ink = p.window) }
+            FlatBtn(stringResource(R.string.conflict_copy_open_copy), { a.open(view.copy) }, Modifier.weight(1f))
         }
     }
 }

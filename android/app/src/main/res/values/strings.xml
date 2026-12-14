@@ -157,4 +157,14 @@
         <item quantity="one">%1$d open task</item>
         <item quantity="other">%1$d open tasks</item>
     </plurals>
+    <string name="conflict_copy_explained">This is a conflict copy. The note was changed in two places before the changes met, and OneDrive on a computer kept both versions instead of choosing one: this copy, with “-%1$s” at the end of its name, and the note “%2$s”. Nothing was lost.</string>
+    <string name="conflict_copy_differs">This is what the two differ in:</string>
+    <string name="conflict_copy_same">The two read the same now – the copy is not needed.</string>
+    <string name="conflict_copy_alone">The note it is a copy of is not on the phone, so the two cannot be compared here.</string>
+    <string name="conflict_copy_only_copy">Only in this copy</string>
+    <string name="conflict_copy_only_note">Only in the note</string>
+    <string name="conflict_copy_how">To be rid of the copy: put what you need from it into the note, then on the computer open the copy and choose “Move copy to Recycle Bin”. The phone does not delete notes.</string>
+    <string name="conflict_copy_open_note">Open the note</string>
+    <string name="conflict_copy_open_copy">Open the copy</string>
+    <string name="add_task">Task</string>
 </resources>

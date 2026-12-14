@@ -1,7 +1,9 @@
 package io.github.vlko.wolfmark.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -85,7 +87,7 @@ fun History(state: UiState, a: Actions, modifier: Modifier = Modifier) {
             groups.forEach { (day, rows) ->
                 item(key = "day-$day") { Caps(dayHeader(day, state.today), 14f, p.inkTertiary, Modifier.padding(top = 8.dp, bottom = 3.dp)) }
                 items(rows, key = { it.path.relativePath }) { note ->
-                    HistoryRow(note, state, selected = state.open?.note?.path == note.path) { a.open(note) }
+                    HistoryRow(note, state, selected = state.open?.note?.path == note.path, onExplain = { a.explainConflictCopy(note) }) { a.open(note) }
                 }
             }
         }
@@ -115,8 +117,10 @@ private fun dayHeader(day: LocalDate, today: LocalDate): String = when (day) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class) // a long press
 @Composable
-private fun HistoryRow(note: MirrorNote, state: UiState, selected: Boolean, onClick: () -> Unit) {
+private fun HistoryRow(note: MirrorNote, state: UiState, selected: Boolean, onExplain: () -> Unit, onClick: () -> Unit) {
+    val conflictCopy = note.path.name?.isConflictCopy == true
     val p = LocalPalette.current
     val tag = note.path.tag
     val edited = note.modifiedTime()
@@ -125,7 +129,8 @@ private fun HistoryRow(note: MirrorNote, state: UiState, selected: Boolean, onCl
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min)
             .background(if (selected) p.subtleFill else p.window)
-            .clickable(onClick = onClick)
+            // Holding a conflict copy says what its mark means.
+            .combinedClickable(onLongClick = if (conflictCopy) onExplain else null, onClick = onClick)
             .padding(top = 4.dp, bottom = 4.dp, end = 6.dp),
     ) {
         Box(Modifier.padding(vertical = 3.dp).width(3.dp).fillMaxHeight().background(if (tag == null) p.window.copy(alpha = 0f) else p.tag(state.colors.of(tag))))
@@ -140,8 +145,15 @@ private fun HistoryRow(note: MirrorNote, state: UiState, selected: Boolean, onCl
             Text(note.title, style = Typo.body(14f, p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(note.preview, style = Typo.body(12.5f, p.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (note.path.name?.isConflictCopy == true) {
-            Icon(Icons.Warning, stringResource(R.string.conflict_copy), Modifier.padding(horizontal = 6.dp).size(12.dp).align(Alignment.CenterVertically), tint = p.inkTertiary)
+        if (conflictCopy) {
+            // The mark is a button of its own too: a tap on it says what it means.
+            Box(
+                Modifier.align(Alignment.CenterVertically).size(32.dp).clip(RoundedCornerShape(3.dp))
+                    .clickable(onClickLabel = stringResource(R.string.conflict_copy), onClick = onExplain),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Warning, stringResource(R.string.conflict_copy), Modifier.size(14.dp), tint = p.error)
+            }
         }
         Column(Modifier.padding(start = 6.dp), horizontalAlignment = Alignment.End) {
             if (tag != null) Caps(tag, 10.5f, p.inkTertiary)

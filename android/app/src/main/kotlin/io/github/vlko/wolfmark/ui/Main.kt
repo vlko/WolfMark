@@ -98,11 +98,12 @@ fun WolfMarkTheme(theme: String, content: @Composable () -> Unit) {
 fun WolfMarkScreen(state: UiState, a: Actions) {
     WolfMarkTheme(state.theme) {
         val p = LocalPalette.current
-        BackHandler(enabled = state.image != null || state.tagPicker || state.conflict != null || state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
+        BackHandler(enabled = state.image != null || state.tagPicker || state.conflict != null || state.copyConflict != null || state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
             when {
                 state.image != null -> a.closeImage()
                 state.tagPicker -> a.closeTagPicker()
                 state.conflict != null -> a.closeConflict()
+                state.copyConflict != null -> a.closeCopyConflict()
                 // Back out of the editor keeps what was typed, like "done".
                 state.edit != null -> a.finishEdit()
                 state.screen == Screen.SETTINGS -> a.closeSettings()
@@ -119,7 +120,9 @@ fun WolfMarkScreen(state: UiState, a: Actions) {
                 Screen.SIGN_IN -> SignIn(state, a)
                 Screen.FOLDER -> Folders(state.picker, state.error, a)
                 Screen.SETTINGS -> SettingsScreen(state, a)
-                Screen.NOTES -> state.conflict?.let { ConflictScreen(it, state, a) } ?: Notes(state, a)
+                Screen.NOTES -> state.conflict?.let { ConflictScreen(it, state, a) }
+                    ?: state.copyConflict?.let { CopyConflictScreen(it, a) }
+                    ?: Notes(state, a)
             }
             if (state.tagPicker && state.screen == Screen.NOTES) TagPicker(state, a)
             state.image?.let { ImageViewer(it, a::closeImage) }

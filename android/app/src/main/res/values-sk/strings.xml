@@ -166,4 +166,14 @@
         <item quantity="many">%1$d otvorenej úlohy</item>
         <item quantity="other">%1$d otvorených úloh</item>
     </plurals>
+    <string name="conflict_copy_explained">Toto je konfliktná kópia. Poznámka sa zmenila na dvoch miestach skôr, než sa zmeny stretli, a OneDrive na počítači si namiesto výberu nechal obe verzie: túto kópiu, s „-%1$s“ na konci mena, a poznámku „%2$s“. Nič sa nestratilo.</string>
+    <string name="conflict_copy_differs">V tomto sa líšia:</string>
+    <string name="conflict_copy_same">Obe teraz znejú rovnako – kópiu netreba.</string>
+    <string name="conflict_copy_alone">Poznámka, ktorej je to kópia, nie je v telefóne, takže sa tu nedajú porovnať.</string>
+    <string name="conflict_copy_only_copy">Len v tejto kópii</string>
+    <string name="conflict_copy_only_note">Len v poznámke</string>
+    <string name="conflict_copy_how">Ako sa kópie zbaviť: čo z nej potrebujete, preneste do poznámky, potom na počítači kópiu otvorte a zvoľte „Presunúť kópiu do koša“. Telefón poznámky nemaže.</string>
+    <string name="conflict_copy_open_note">Otvoriť poznámku</string>
+    <string name="conflict_copy_open_copy">Otvoriť kópiu</string>
+    <string name="add_task">Úloha</string>
 </resources>

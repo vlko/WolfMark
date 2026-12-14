@@ -141,6 +141,8 @@ fun NoteBar(open: OpenNote, state: UiState, a: Actions, modifier: Modifier = Mod
             ModeSwitch(formatted, a::setEditPreview, Modifier.padding(end = 8.dp))
             val (line, total) = LineInfo.of(edit.field.text, edit.field.selection.start)
             Caps(stringResource(R.string.line_indicator, line, total), 11.5f, p.inkSecondary, Modifier.padding(end = 4.dp))
+            // A task is this app's own kind of line, and "- [ ] " is a lot to type on a phone.
+            IconBtn(Icons.Task, stringResource(R.string.add_task), a::insertTask, Modifier.size(32.dp), size = 17.dp, enabled = !formatted)
             PictureMenu(a, enabled = !formatted)
             IconBtn(Icons.Undo, stringResource(R.string.edit_undo), { edit.field.undoState.undo() }, Modifier.size(32.dp), size = 17.dp, enabled = !formatted && edit.field.undoState.canUndo)
             IconBtn(Icons.Check, stringResource(R.string.edit_done), a::finishEdit, Modifier.size(32.dp), tint = p.accent)
