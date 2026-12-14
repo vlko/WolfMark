@@ -92,6 +92,21 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
 </tr>
 </table>
 
+<table>
+<tr>
+<td><img src="../docs/screenshots/android/open-tasks.png" alt="The open tasks in place of the history, each with its box" width="210"></td>
+<td><img src="../docs/screenshots/android/external-file.png" alt="A Markdown file from another app, with Copy to my notes" width="210"></td>
+<td><img src="../docs/screenshots/android/conflict-copy.png" alt="A conflict copy beside its note: the difference and the ways out" width="210"></td>
+<td><img src="../docs/screenshots/android/waiting.png" alt="Settings: what waits for a decision or a connection" width="210"></td>
+</tr>
+<tr>
+<td align="center">Open tasks</td>
+<td align="center">A file from another app</td>
+<td align="center">A conflict copy</td>
+<td align="center">Settings → Waiting</td>
+</tr>
+</table>
+
 The pictures are drawn by the tests on demo notes (`./gradlew :app:testDebugUnitTest -Pscreenshots`, no device
 needed) and kept in [`docs/screenshots/android`](../docs/screenshots/android).
 
@@ -163,7 +178,7 @@ cd android
 ./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintDebug        # warnings are errors
 ./gradlew :app:testDebugUnitTest -Pscreenshots   # draws the screens to app/build/outputs/roborazzi (no device)
-./gradlew :app:assembleRelease -Pwolfmark.version=0.11.0  # signed only with a key of your own (below)
+./gradlew :app:assembleRelease -Pwolfmark.version=0.12.0  # signed only with a key of your own (below)
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

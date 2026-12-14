@@ -949,6 +949,10 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   *Overené:* `LiveSyncTests`, `SyncSchedulerTests`; nad 57 skutočnými transkriptmi celý prechod 29 s, ďalší
   0,8 s (jeden zmenený), kontrola bez zmien 30 ms. Na Windows nespustené (čas zmeny priečinka pri novom súbore
   overí test v CI).
+  *Známe (2026-12-14):* test `SyncSchedulerTests.Between_two_whole_passes_the_live_sessions_are_looked_at_every_minute`
+  je nestabilný – pri príprave vydania 0.12.0 spadol 2× zo 4 behov na 10-sekundovom limite (čakanie na počet
+  časovačov falošných hodín sa zrejme minie s tým, kedy plánovač časovač vytvorí). Kód plánovača sa v 0.12.0
+  nemenil. **Otvorené:** spevniť test (alebo nájsť preteky v plánovači).
 - ⬜ **M13-10 – ⚪ Názov sedenia v titulku poznámky.** *Treba premyslieť – zatiaľ sa nerobí* (autor, 2026-12-10).
   Zámer: titulok ostáva meno projektu a len sa rozšíri o názov sedenia (`# WolfMark – Projekt a backlog 13`), aby
   sa sedenia jedného projektu dali v histórii rozlíšiť.

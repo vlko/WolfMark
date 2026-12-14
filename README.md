@@ -70,9 +70,9 @@ notebook unless I ask.
 | **Trash** | Deleted notes go to a trash folder next to the notes on every system; Settings → *Trash* lists them, restores them to where they were, and empties it |
 | **Quick note** | A small window for a new note of today without the main window: a global shortcut on Windows, `--quick-note` for a shortcut of the system elsewhere |
 | **Links** | `wolfmark://today`, `day/…`, `note/…`, `new`, `search?q=…` open the app where you point them; New note / Today / Search in the taskbar jump list, the Dock menu and Linux launcher actions |
-| **Android companion** | Share a link, a text or pictures from the phone into a note tagged `Share`, and read and edit your notes there, for notes kept in OneDrive ([below](#android-share-read-and-edit-your-notes)) |
+| **Android companion** | Share a link, a text or pictures from the phone into a note tagged `Share`, read and edit your notes there, tick tasks off, add photos and open `.md` files from other apps, for notes kept in OneDrive ([below](#android-share-read-and-edit-your-notes)) |
 | **Claude Code sync** | Your prompts from `~/.claude/projects` become notes, per session and day – with how long Claude worked, what it touched and what it answered; secrets redacted |
-| **Markdown files anywhere** | WolfMark can open every `.md` file: notes switch the main window, other files open in their own window with *Save*, a status bar and *Copy to my notes* |
+| **Markdown files anywhere** | WolfMark can open every `.md` file: notes switch the main window, other files open in their own window with *Save*, a status bar and *Copy to my notes*, which keeps the file's name |
 | **Full view** | `F11` (macOS `Ctrl+Cmd+F`): only the formatting buttons and the note |
 | **Portable mode** | Notes, settings and index in a `WolfMarkData` folder next to the app – carry it on a USB drive, nothing written to the computer |
 | **Desktop integration** | Light/dark theme, notification-area icon, single instance; start at sign-in (hidden in the notification area if you like); a choice of app icons |
@@ -418,7 +418,7 @@ the images itself, so it also works without a screen (under Xvfb, as the smoke t
 </tr>
 </table>
 
-There is a small Android app in the [`android/`](android/README.md) folder. It does three things:
+There is a small Android app in the [`android/`](android/README.md) folder. This is what it does:
 
 - **Sharing.** Share a link, a selection, a whole text or pictures from any app on the phone and it becomes a note
   with the tag `Share` (`YYYY/MM/DD/Share_HHmm.md`, pictures in the day's `assets`).
@@ -430,18 +430,33 @@ There is a small Android app in the [`android/`](android/README.md) folder. It d
     system notification when the window is hidden.
 - **Reading.** The app shows your notes in the look of the desktop: the day, the week band coloured by tags, the
   month, tag tabs and rendered Markdown, with a copy on the phone for reading without a connection. Tables are
-  grids and pictures small previews, as on the desktop; tap a picture to see it whole.
+  grids and pictures small previews, as on the desktop; tap a picture to see it whole. Every line reads as a line
+  of its own, as it was typed.
+- **Tasks.** Tap the box of a task while reading and it is ticked – no editor needed. The switch in the history's
+  header shows what is still to do: the notes with open tasks and their tasks. The calendar says how many each day
+  has left.
 - **Writing and editing.** The + starts a new note of today; the pencil above a note opens it as Markdown, coloured
   as the desktop colours it in raw mode, with the screen to itself. Select some text and the menu over it has the
   desktop's formatting – bold, italic, code, link, headings, list, task, quote. *Format* beside *Raw* shows how it
   will read. *done* sends the note to OneDrive at once, or later when the phone is offline now. Tapping a note's tag
-  changes it (a rename in OneDrive, so only with a connection).
+  changes it (a rename in OneDrive, so only with a connection). The editor's bar has a button that makes the line a
+  task, and one that adds a photo – taken now or picked – which goes to the day's `assets` with the note.
+- **Markdown files from other apps.** A `.md` file tapped in a file manager, in a mail attachment or among the
+  downloads opens in WolfMark to read. *Copy to my notes* makes it a note of today under the file's own name; the
+  file itself is never changed.
+- **Quick ways in and out.** *New note* from the app icon's shortcut or a quick-settings tile; an open note can be
+  handed to another app as text or as the `.md` file.
 
 <table>
 <tr>
 <td><img src="docs/screenshots/android/edit-light.png" alt="Android: a note being edited, Markdown highlighted" width="230"></td>
 <td><img src="docs/screenshots/android/format-menu.png" alt="Android: the formatting menu over a selection" width="230"></td>
 <td><img src="docs/screenshots/android/conflict-light.png" alt="Android: a note changed elsewhere, the difference and the choices" width="230"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/android/open-tasks.png" alt="Android: the open tasks in place of the history" width="230"></td>
+<td><img src="docs/screenshots/android/external-file.png" alt="Android: a Markdown file from another app, with Copy to my notes" width="230"></td>
+<td><img src="docs/screenshots/android/conflict-copy.png" alt="Android: a conflict copy beside its note, and the ways out" width="230"></td>
 </tr>
 </table>
 
@@ -451,6 +466,11 @@ Two things to know before you try it:
   in the meantime nothing is overwritten: the app shows the difference line by line and you choose – keep yours,
   take the other version, save yours as a new note beside it, or *edit by hand* with both versions in the editor
   between `<<<<<<<` and `>>>>>>>`. The app never deletes a note, and renames one only when you change its tag.
+- **A conflict copy can be dealt with on the phone.** When OneDrive on a computer keeps two versions of a note
+  (`work_1403-MYPC.md`), the copy has a mark in the history. Tap it: the app shows what the two differ in and offers
+  to merge them by hand, take the copy's version, keep both as notes, or move the copy to the notes' trash – from
+  where the computer can put it back. That is the only thing the phone ever removes, and it only moves it.
+  *Settings → Waiting* lists everything that waits for you or for a connection.
 - **It needs your notes in OneDrive.** The phone signs in to your Microsoft account and reads the notes folder
   there, so it works only when the desktop app keeps its notes in OneDrive (the default on Windows). Notes in
   another folder, in portable mode or in a different cloud are out of its reach.
