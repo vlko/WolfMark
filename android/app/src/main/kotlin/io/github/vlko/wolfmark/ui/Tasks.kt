@@ -41,11 +41,11 @@ import io.github.vlko.wolfmark.ui.theme.Typo
  * task off or back on (M12-22); without, it only shows.
  */
 @Composable
-fun TaskBox(done: Boolean, size: Dp, onToggle: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun TaskBox(done: Boolean, size: Dp, onToggle: (() -> Unit)?, modifier: Modifier = Modifier, width: Dp = size + 14.dp, height: Dp = size + 14.dp) {
     val p = LocalPalette.current
     val label = stringResource(if (done) R.string.task_untick else R.string.task_tick)
     Box(
-        modifier.size(size + 14.dp).clip(RoundedCornerShape(3.dp))
+        modifier.width(width).height(height).clip(RoundedCornerShape(3.dp))
             .then(if (onToggle != null) Modifier.clickable(onClickLabel = label, role = Role.Checkbox, onClick = onToggle) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -65,10 +65,11 @@ private val BOX = Regex("""\[([ xX])]""")
  * known from there by how its line reads and by which of the lines reading so it is ([TaskLines]).
  *
  * @param content the Markdown the renderer was given; [offset] where the box is in it
+ * @param size the side of the box; [line] the height of a line of the note's text
  * @param before called just before a tap is passed on – the page is about to be laid out again
  */
 @Composable
-fun ReaderTask(content: String, offset: Int, size: Dp, onTask: ((String, Int) -> Unit)?, before: () -> Unit) {
+fun ReaderTask(content: String, offset: Int, size: Dp, line: Dp, onTask: ((String, Int) -> Unit)?, before: () -> Unit) {
     class Found(val key: String?, val occurrence: Int, val done: Boolean)
 
     val task = remember(content, offset) {
@@ -90,6 +91,9 @@ fun ReaderTask(content: String, offset: Int, size: Dp, onTask: ((String, Int) ->
         } else {
             null
         },
+        // As high as a line of the note's text, whatever its size: the box stands beside its first line and a row
+        // of tasks is no higher than a row of text.
+        width = line + 4.dp, height = line,
     )
 }
 

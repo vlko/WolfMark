@@ -727,7 +727,12 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   *Stav (2026-12-14):* `TaskLines` (úloha sa pozná podľa znenia riadku a poradia medzi rovnakými – zobrazený text
   nie je text súboru), `EditDelivery.toggleTask` pod tým istým zámkom ako odosielanie, políčka v čítačke
   (`ReaderTask`, aj v citátoch). Testy jadra: prepnutie, druhé ťuknutie pred odoslaním aj po ňom, koncept,
-  konflikt, import, neodoslaná poznámka, konce riadkov `\r\n`. **Otvorené:** overiť na telefóne.
+  konflikt, import, neodoslaná poznámka, konce riadkov `\r\n`.
+  *Opravy (2026-12-14, z telefónu autora):* políčko je vysoké ako riadok textu poznámky (pri menšom písme bol
+  riadok s úlohou vyšší než ostatné a políčko sedelo pod textom); riadok napísaný hneď pod zoznamom je v čítačke
+  aj vo FORMÁTe samostatný riadok ako na počítači – Markdown ho číta ako pokračovanie poslednej položky, preto
+  čítačka pred neho vkladá prázdny riadok (`ReaderText.ownLines`; odsadený riadok ostáva súčasťou položky).
+  **Otvorené:** overiť na telefóne.
 - 🟨 **M12-23 – 🟡 Obrázok do poznámky pri úprave.** Ikona obrázka v lište editora: odfotiť alebo vybrať obrázok
   (systémový výber fotiek, bez povolení). Súbor čaká pri úprave v telefóne, do textu sa na miesto kurzora vloží
   `![](assets/HHmm-NN.jpg)`; pri odoslaní ide obrázok do `assets` dňa pred poznámkou (`conflictBehavior=fail`,
@@ -747,13 +752,20 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   `.md` (cez `FileProvider`, len na čítanie, len cieľovej aplikácii). V poznámkach sa nič nemení.
   *Stav (2026-12-14):* `MainViewModel.shareNote`, `ShareMenu`. **Otvorené:** overiť na telefóne; obrázky
   poznámky sa neposielajú.
-- ⬜ **M12-26 – 🟡 Hľadanie v telefóne.** Fulltext nad kópiou poznámok v telefóne (názov a text), bez pripojenia:
-  pole hľadania nad históriou, výsledky ako riadky histórie so zvýraznenou zhodou, filter tagu a dňa platí aj tu,
-  `#tag` v dopyte ako na počítači. Bez diakritiky a veľkosti písmen (ako `TextSearch` na počítači). Rozhodnúť:
-  prechádzať súbory pri každom hľadaní (stovky poznámok to znesú) alebo si držať index v cache – cache sa musí
-  dať zmazať. Neodoslané úpravy sa hľadajú v texte z `EditStore`.
-  *AK:* slovo z poznámky spred roka sa nájde bez pripojenia do sekundy; výsledok otvorí poznámku; hľadanie
-  neblokuje písanie do poľa.
+- ⬜ **M12-26 – ⚪ Hľadanie v telefóne.** *Odložené (2026-12-14): nízka priorita, až keď bude jasné, či to autor
+  chce.* Fulltext nad kópiou poznámok v telefóne (názov a text), bez pripojenia: lupa v hlavičke histórie, pole
+  hľadania a výsledky namiesto histórie – riadok ako v histórii s úryvkom a zvýraznenou zhodou; filter tagu a dňa
+  platí aj tu. Dopyt ako na počítači v zjednodušenej podobe: všetky slová (AND), `"presná fráza"`, `#tag`,
+  `@2026-10`; bez ohľadu na veľkosť písmen a diakritiku. Neodoslané úpravy sa hľadajú v texte z `EditStore`.
+  *Návrh (rozobraté 2026-12-14):* bez indexu – pri každom dopyte prejsť súbory kópie na pozadí (poznámky sú malé;
+  index by znamenal závislosť alebo ďalšiu cache, ktorú treba držať so synchronizáciou); keby to na telefóne bolo
+  pomalé, cache znormalizovaných textov v pamäti. Poradie: zhoda v názve, potom novšie. Jadro `NoteSearch`
+  (dopyt, zloženie textu bez diakritiky s mapou pozícií pre zvýraznenie, úryvok) s testami; parsovanie dopytu
+  držať pri `SearchQuery` počítača spoločnými vektormi. Len Android, bez zmeny počítača a bez novej závislosti.
+  Nebude: sémantické hľadanie a radenie podľa relevancie, hľadanie v poznámkach, ktoré ešte nie sú stiahnuté,
+  skok na zhodu v otvorenej poznámke (vykresľovač nemá pozície textu – samostatná úloha).
+  *AK:* slovo z poznámky spred roka sa nájde bez pripojenia do sekundy, aj napísané bez diakritiky; výsledok
+  otvorí poznámku; hľadanie neblokuje písanie do poľa.
 
 ## M13 – Claude Code: čo sa dialo po prompte 🟡
 

@@ -93,6 +93,7 @@ import io.github.vlko.wolfmark.core.MarkdownEditing
 import io.github.vlko.wolfmark.core.MarkdownHighlight
 import io.github.vlko.wolfmark.core.MarkdownTokenKind
 import io.github.vlko.wolfmark.core.QuoteFolds
+import io.github.vlko.wolfmark.core.ReaderText
 import io.github.vlko.wolfmark.ui.theme.Caps
 import io.github.vlko.wolfmark.ui.theme.Icons
 import io.github.vlko.wolfmark.ui.theme.LeadTime
@@ -377,7 +378,7 @@ fun NoteMarkdown(
                     var restore by remember { mutableStateOf<Int?>(null) } // where the page is to stand once the new text is laid out
                     val more = stringResource(R.string.fold_more)
                     val less = stringResource(R.string.fold_less)
-                    val shown = remember(markdown, openFolds, more, less) { QuoteFolds.collapse(markdown, openFolds, less) { hidden -> more.format(hidden) } }
+                    val shown = remember(markdown, openFolds, more, less) { QuoteFolds.collapse(ReaderText.ownLines(markdown), openFolds, less) { hidden -> more.format(hidden) } }
                     val links = LocalUriHandler.current
                     val foldLinks = remember(links, scroll) {
                         object : UriHandler {
@@ -450,7 +451,11 @@ fun NoteMarkdown(
                                 // The box of a task is a box, and ticks the task (M12-22). The page is laid out
                                 // again with the new text: it is to stay where it stands.
                                 checkbox = { model ->
-                                    ReaderTask(model.content, model.node.startOffset, with(LocalDensity.current) { (base * 1.0f).sp.toDp() }, onTask) { restore = scroll.value }
+                                    val density = LocalDensity.current
+                                    ReaderTask(
+                                        model.content, model.node.startOffset,
+                                        with(density) { (base * 0.95f).sp.toDp() }, with(density) { (base * 1.45f).sp.toDp() }, onTask,
+                                    ) { restore = scroll.value }
                                 },
                             )
                         },

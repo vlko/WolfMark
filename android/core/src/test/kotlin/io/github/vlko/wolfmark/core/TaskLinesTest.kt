@@ -85,4 +85,19 @@ class TaskLinesTest {
         assertEquals("Next", model.weekLabel(LocalDate.of(2026, 11, 30), november, labels)?.title)
         assertNull(model.weekLabel(LocalDate.of(2026, 11, 30), YearMonth.of(2026, 12), labels))
     }
+
+    @Test
+    fun aLineRightUnderAListIsALineOfItsOwn() {
+        assertEquals("- [ ] a\n- [ ] b\n\ntext\nmore", ReaderText.ownLines("- [ ] a\n- [ ] b\ntext\nmore"))
+        assertEquals("1. one\n\nafter\n\n* x\n\n| a |\n|---|", ReaderText.ownLines("1. one\nafter\n\n* x\n| a |\n|---|"))
+        // Indented under its item it is the item's own text; nested items are items.
+        assertEquals("- a\n  still a\n  - nested\n\nout", ReaderText.ownLines("- a\n  still a\n  - nested\nout"))
+        // In a quote the empty line is a quoted one.
+        assertEquals("> - [ ] a\n>\n> text\nplain", ReaderText.ownLines("> - [ ] a\n> text\nplain"))
+        // Nothing to do: already apart, no list, code, a rule and bold text are no items.
+        for (same in listOf("- a\n\ntext", "one\ntwo", "```\n- a\ntext\n```", "---\ntext", "**bold**\ntext", "- a", "")) {
+            assertEquals(same, ReaderText.ownLines(same))
+        }
+        assertEquals("- a\n\n```\ncode\n```", ReaderText.ownLines("- a\n\n```\ncode\n```"))
+    }
 }
