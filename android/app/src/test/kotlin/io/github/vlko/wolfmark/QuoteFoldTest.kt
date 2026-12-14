@@ -41,6 +41,8 @@ class QuoteFoldTest {
         // The link is a paragraph of its own: a tap at its start.
         compose.onNodeWithText("Show all (+11)").performTouchInput { click(Offset(24f, centerY)) }
         compose.waitForIdle()
+        // The renderer lays the page out anew, in its own time (on a busy machine not by the time the test is idle).
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("line 7 of the answer", substring = true).fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithText("line 7 of the answer", substring = true).assertExists()
         compose.onNodeWithText("Show all", substring = true).assertDoesNotExist()
@@ -48,6 +50,7 @@ class QuoteFoldTest {
         // And folded again by the link after it.
         compose.onNodeWithText("Show less").performTouchInput { click(Offset(24f, centerY)) }
         compose.waitForIdle()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Show all (+11)", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("line 7 of the answer", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Show all (+11)", substring = true).assertExists()
     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,7 +42,10 @@ import io.github.vlko.wolfmark.ui.theme.Typo
  * task off or back on (M12-22); without, it only shows.
  */
 @Composable
-fun TaskBox(done: Boolean, size: Dp, onToggle: (() -> Unit)?, modifier: Modifier = Modifier, width: Dp = size + 14.dp, height: Dp = size + 14.dp) {
+fun TaskBox(
+    done: Boolean, size: Dp, onToggle: (() -> Unit)?, modifier: Modifier = Modifier,
+    width: Dp = size + 14.dp, height: Dp = size + 14.dp, lift: Dp = 0.dp,
+) {
     val p = LocalPalette.current
     val label = stringResource(if (done) R.string.task_untick else R.string.task_tick)
     Box(
@@ -50,7 +54,7 @@ fun TaskBox(done: Boolean, size: Dp, onToggle: (() -> Unit)?, modifier: Modifier
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(size).border(1.5.dp, if (done || onToggle == null) p.inkTertiary else p.inkSecondary, RoundedCornerShape(2.dp)),
+            Modifier.offset(y = lift).size(size).border(1.5.dp, if (done || onToggle == null) p.inkTertiary else p.inkSecondary, RoundedCornerShape(2.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (done) Icon(Icons.Check, null, Modifier.size(size * 0.82f), tint = p.accent)
@@ -94,6 +98,9 @@ fun ReaderTask(content: String, offset: Int, size: Dp, line: Dp, onTask: ((Strin
         // As high as a line of the note's text, whatever its size: the box stands beside its first line and a row
         // of tasks is no higher than a row of text.
         width = line + 4.dp, height = line,
+        // Letters stand in the upper part of their line – the room under them is for the tails of g and y –, so the
+        // middle of the line is below the middle of the letters. The box is lifted to stand beside the letters.
+        lift = -(line * 0.09f),
     )
 }
 

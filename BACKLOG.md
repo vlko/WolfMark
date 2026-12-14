@@ -732,6 +732,9 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   riadok s úlohou vyšší než ostatné a políčko sedelo pod textom); riadok napísaný hneď pod zoznamom je v čítačke
   aj vo FORMÁTe samostatný riadok ako na počítači – Markdown ho číta ako pokračovanie poslednej položky, preto
   čítačka pred neho vkladá prázdny riadok (`ReaderText.ownLines`; odsadený riadok ostáva súčasťou položky).
+  Rovnako každý riadok textu: „Text⏎Druhý riadok“ sa vo FORMÁTe spájalo medzerou do jedného riadku; čítačka teraz
+  láme riadok tam, kde ho autor ukončil (dve medzery na konci riadku len v texte pre vykresľovač – kód, tabuľky
+  a podčiarknuté nadpisy sa nemenia). Políčko je zdvihnuté k písmenám, nie na stred výšky riadku.
   **Otvorené:** overiť na telefóne.
 - 🟨 **M12-23 – 🟡 Obrázok do poznámky pri úprave.** Ikona obrázka v lište editora: odfotiť alebo vybrať obrázok
   (systémový výber fotiek, bez povolení). Súbor čaká pri úprave v telefóne, do textu sa na miesto kurzora vloží

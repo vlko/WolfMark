@@ -87,17 +87,22 @@ class TaskLinesTest {
     }
 
     @Test
-    fun aLineRightUnderAListIsALineOfItsOwn() {
-        assertEquals("- [ ] a\n- [ ] b\n\ntext\nmore", ReaderText.ownLines("- [ ] a\n- [ ] b\ntext\nmore"))
-        assertEquals("1. one\n\nafter\n\n* x\n\n| a |\n|---|", ReaderText.ownLines("1. one\nafter\n\n* x\n| a |\n|---|"))
+    fun everyLineIsALineOfItsOwn() {
+        val b = "  " // the two spaces that break a line
+        // Lines of a paragraph: each one ends where it was ended.
+        assertEquals("Text$b\nDruhý riadok$b\ntretí", ReaderText.ownLines("Text\nDruhý riadok\ntretí"))
+        assertEquals("one\n\ntwo", ReaderText.ownLines("one\n\ntwo"))
+        // Right under a list: an empty line, so it is no part of the last item.
+        assertEquals("- [ ] a$b\n- [ ] b$b\n\ntext$b\nmore", ReaderText.ownLines("- [ ] a\n- [ ] b\ntext\nmore"))
+        assertEquals("1. one$b\n\nafter", ReaderText.ownLines("1. one\nafter"))
         // Indented under its item it is the item's own text; nested items are items.
-        assertEquals("- a\n  still a\n  - nested\n\nout", ReaderText.ownLines("- a\n  still a\n  - nested\nout"))
+        assertEquals("- a$b\n  still a$b\n  - nested$b\n\nout", ReaderText.ownLines("- a\n  still a\n  - nested\nout"))
         // In a quote the empty line is a quoted one.
-        assertEquals("> - [ ] a\n>\n> text\nplain", ReaderText.ownLines("> - [ ] a\n> text\nplain"))
-        // Nothing to do: already apart, no list, code, a rule and bold text are no items.
-        for (same in listOf("- a\n\ntext", "one\ntwo", "```\n- a\ntext\n```", "---\ntext", "**bold**\ntext", "- a", "")) {
+        assertEquals("> - [ ] a$b\n>\n> text$b\nplain", ReaderText.ownLines("> - [ ] a\n> text\nplain"))
+        // Left alone: code, tables, a heading with its underline, a line already broken, a single line.
+        for (same in listOf("```\n- a\ntext\n```", "| a | b |\n|---|---|\n| 1 | 2 |", "a | b\n--- | ---\n1 | 2", "Title\n=====", "a  \nb", "a\\\nb", "- a", "")) {
             assertEquals(same, ReaderText.ownLines(same))
         }
-        assertEquals("- a\n\n```\ncode\n```", ReaderText.ownLines("- a\n\n```\ncode\n```"))
+        assertEquals("text\n```\ncode\nmore\n```\nafter", ReaderText.ownLines("text\n```\ncode\nmore\n```\nafter"))
     }
 }

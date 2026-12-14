@@ -2,13 +2,19 @@ package io.github.vlko.wolfmark.core
 
 /** A note's Markdown made ready for the reader, where the renderer's reading of it differs from how notes are written. */
 object ReaderText {
+    /** The line under a table's header or a heading written with an underline: nothing is to come between. */
+    private val RULE = Regex("""^[\s|:=\-]*[-=][\s|:=\-]*$""")
     private val ITEM = Regex("""^(?:[-*+]|\d{1,9}[.)])(?:\s|$)""")
 
     /**
-     * A line written right under a list is a line of its own, as the desktop shows it. Markdown reads it as more
-     * of the last item ("lazy continuation") – two tasks and a remark under them came out as the remark glued to
-     * the second task. An empty line is put before such a line; a line indented under its item stays part of it.
-     * Fenced code is left alone, and inside a quote the empty line is a quoted one.
+     * Every line of a note is a line of its own, as the desktop shows it – the note is read the way it was typed.
+     * Markdown joins lines that follow each other: "one⏎two" reads "one two", and a line right under a list is
+     * taken for more of its last item ("lazy continuation"). Two things are done about it, in the text handed to
+     * the renderer only:
+     *  - a line followed by another gets the two spaces at its end that make Markdown break the line there;
+     *  - a line right under a list gets an empty line before it, so it is no part of the item (a line indented
+     *    under its item stays part of it).
+     * Fenced code and tables are left alone, and inside a quote the empty line is a quoted one.
      */
     fun ownLines(markdown: String): String {
         if ('\n' !in markdown) return markdown
@@ -40,7 +46,15 @@ object ReaderText {
                 }
             }
             out.append(line)
-            if (index < lines.lastIndex) out.append('\n')
+            if (index < lines.lastIndex) {
+                val next = TableColumns.withoutQuote(lines[index + 1]).trim()
+                val breaks = !inCode && trimmed.isNotEmpty() && next.isNotEmpty() &&
+                    !trimmed.startsWith("```") && !trimmed.startsWith("~~~") && !next.startsWith("```") && !next.startsWith("~~~") &&
+                    '|' !in trimmed && !RULE.matches(trimmed) && !RULE.matches(next) &&
+                    !line.endsWith("  ") && !line.endsWith("\\")
+                if (breaks) out.append("  ")
+                out.append('\n')
+            }
         }
         return out.toString()
     }
