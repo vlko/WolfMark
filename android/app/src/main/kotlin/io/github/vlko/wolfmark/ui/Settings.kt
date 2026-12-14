@@ -13,6 +13,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.vlko.wolfmark.WaitingKind
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +43,38 @@ fun SettingsScreen(state: UiState, a: Actions) {
             Text(stringResource(R.string.settings).uppercase(), Modifier.padding(start = 4.dp), style = Typo.header(19f, p.inkSecondary))
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp)) {
+            // What waits – for a decision, for a connection, to be finished – in one place, each a tap away.
+            Section(stringResource(R.string.settings_waiting))
+            if (state.waiting.isEmpty()) {
+                Hint(stringResource(R.string.waiting_none))
+            } else {
+                for (item in state.waiting) {
+                    val urgent = item.kind == WaitingKind.CONFLICT || item.kind == WaitingKind.COPY
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 6.dp).background(p.subtleFill).clickable { a.openWaiting(item) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(item.note.title.ifEmpty { item.note.path.fileName }, style = Typo.body(14.5f, p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                stringResource(
+                                    when (item.kind) {
+                                        WaitingKind.CONFLICT -> R.string.waiting_conflict
+                                        WaitingKind.COPY -> R.string.waiting_copy
+                                        WaitingKind.UNSENT -> R.string.waiting_unsent
+                                        WaitingKind.DRAFT -> R.string.waiting_draft
+                                    },
+                                ) + (item.error?.let { " ($it)" } ?: ""),
+                                style = Typo.body(12.5f, if (urgent) p.error else p.inkSecondary),
+                            )
+                            Caps(item.note.path.relativePath, 9.5f, p.inkTertiary, Modifier.padding(top = 2.dp))
+                        }
+                        Icon(Icons.ChevronRight, null, Modifier.padding(start = 6.dp).size(18.dp), tint = p.inkSecondary)
+                    }
+                }
+                Hint(stringResource(R.string.waiting_hint))
+            }
+
             Section(stringResource(R.string.settings_account))
             Text(state.account ?: "–", style = Typo.body(15f, p.ink))
             Spacer(Modifier.height(8.dp))

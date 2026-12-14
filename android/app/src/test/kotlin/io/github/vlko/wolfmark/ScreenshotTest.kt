@@ -333,6 +333,17 @@ class ScreenshotTest {
     }
 
     @Test
+    fun settingsListWhatWaits() {
+        val copy = note(5, "work_2208-DESKTOP-VLKO", "Calendar polish before 1.1", "The computer's version", 21)
+        val waiting = listOf(
+            WaitingItem(notes[1], WaitingKind.CONFLICT), WaitingItem(copy, WaitingKind.COPY),
+            WaitingItem(notes[5], WaitingKind.UNSENT, "no connection"), WaitingItem(notes[8], WaitingKind.DRAFT),
+        )
+        shot("settings-waiting", state.copy(theme = "light", screen = Screen.SETTINGS, waiting = waiting))
+        shot("week-waiting", state.copy(theme = "light", waiting = waiting))
+    }
+
+    @Test
     fun signIn() = shot("sign-in", UiState(screen = Screen.SIGN_IN, theme = "light"))
 
     @Test

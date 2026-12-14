@@ -198,4 +198,11 @@
     <string name="conflict_copy_waiting_draft">nedokončený koncept</string>
     <string name="conflict_copy_waiting_unsent">je hotová, ale OneDrive ju ešte nemá</string>
     <string name="conflict_copy_waiting_open">Najprv vyriešiť túto úpravu</string>
+    <string name="settings_waiting">Čaká</string>
+    <string name="waiting_none">Nič nečaká: každá úprava z tohto telefónu je v OneDrive a medzi poznámkami nie je konfliktná kópia.</string>
+    <string name="waiting_conflict">Zmenené inde – čaká na vaše rozhodnutie</string>
+    <string name="waiting_copy">Konfliktná kópia – OneDrive si nechal dve verzie</string>
+    <string name="waiting_unsent">Hotové, ešte neodoslané</string>
+    <string name="waiting_draft">Koncept, nedokončený</string>
+    <string name="waiting_hint">Ťuknutím to vyriešite tu. Konfliktná kópia sa dá vyriešiť aj na počítači: otvorte ju tam a oznam nad poznámkou ponúkne originál a kôš.</string>
 </resources>

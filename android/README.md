@@ -38,6 +38,8 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
   the history. Tap the mark: the app says what it is, shows what it differs in from the note, and offers the
   ways out – merge the two by hand, take the copy's version, keep both as notes, or move the copy to the notes'
   trash, where the desktop can put it back. Nothing is deleted, and nothing else is ever removed from the phone.
+- **Settings → Waiting** lists what waits on the phone – an edit that met another version, a conflict copy, an
+  edit not sent yet, an unfinished draft – and a tap goes to it. A dot on the gear says something waits for you.
 - **Write a new note** with the + at the top: an empty editor for today, under the tag the list is narrowed to.
   It is in the history at once and reaches OneDrive when you are done – later if there is no connection now. A
   note nothing was typed into is never created.

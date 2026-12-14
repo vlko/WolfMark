@@ -789,6 +789,14 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   „kópia sa nezmenila“ porovná text, keď OneDrive nedá značku verzie.
   **Otvorené:** overiť na telefóne a proti skutočnému OneDrive (presun podľa id priečinka, premenovanie), obnovu
   z koša na počítači.
+- 🟨 **M12-29 – 🟡 Nastavenia → Čaká.** Čo v telefóne čaká, bolo roztrúsené (stavový riadok, výkričník v histórii,
+  farba ceruzky) a ľahko sa prehliadlo. Prvá časť Nastavení to vypíše na jednom mieste: úpravy v konflikte
+  s verziou v OneDrive, konfliktné kópie, hotové neodoslané úpravy (s dôvodom, keď ich OneDrive odmietol)
+  a nedokončené koncepty – každá položka s názvom a cestou, ťuknutie zavedie rovno k nej (obrazovka konfliktu,
+  obrazovka kópie, editor, odoslanie). Keď čaká niečo na rozhodnutie, ozubené koliesko má bodku. Pri konfliktnej
+  kópii je povedané, že sa dá vyriešiť aj na počítači. (Podnet autora 2026-12-14.)
+  *Stav (2026-12-14):* `UiState.waiting`, `MainViewModel.openWaiting`, snímky `settings-waiting`, `week-waiting`.
+  **Otvorené:** overiť na telefóne.
 - 🟨 **M12-28 – ⚪ Tlačidlo úlohy v editore telefónu.** Vedľa obrázka: riadok s kurzorom sa stane úlohou
   (`- [ ] `), položka zoznamu úlohou, úloha sa odškrtne a zas otvorí – ako Ctrl+Shift+L na počítači
   (`MarkdownEditing.toggleTask`, spoločné vektory). *Stav (2026-12-14):* tlačidlo v lište editora.

@@ -189,4 +189,11 @@
     <string name="conflict_copy_waiting_draft">a draft that was not finished</string>
     <string name="conflict_copy_waiting_unsent">finished, but OneDrive does not have it yet</string>
     <string name="conflict_copy_waiting_open">Deal with that edit first</string>
+    <string name="settings_waiting">Waiting</string>
+    <string name="waiting_none">Nothing is waiting: every edit made on this phone is in OneDrive, and there is no conflict copy among the notes.</string>
+    <string name="waiting_conflict">Changed elsewhere – waits for your decision</string>
+    <string name="waiting_copy">Conflict copy – OneDrive kept two versions</string>
+    <string name="waiting_unsent">Finished, not sent yet</string>
+    <string name="waiting_draft">Draft, not finished</string>
+    <string name="waiting_hint">Tap one to deal with it here. A conflict copy can also be dealt with on the computer: open it there and the notice above the note offers the original and the trash.</string>
 </resources>

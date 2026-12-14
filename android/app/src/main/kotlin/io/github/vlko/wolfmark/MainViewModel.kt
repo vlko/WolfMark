@@ -158,6 +158,28 @@ data class CopyConflictView(
  */
 data class WaitingEdit(val onCopy: Boolean, val state: EditState, val error: String?)
 
+/** What a note waits for. */
+enum class WaitingKind {
+    /** An edit made here met another version in OneDrive: to be decided. */
+    CONFLICT,
+
+    /** A conflict copy: OneDrive on a computer kept two versions of a note. */
+    COPY,
+
+    /** An edit finished here that OneDrive does not have yet. */
+    UNSENT,
+
+    /** A draft left unfinished. */
+    DRAFT,
+}
+
+/**
+ * Something that waits for the user or for a connection, for the list in Settings.
+ *
+ * @param error why an unsent edit was refused the last time, when it was
+ */
+data class WaitingItem(val note: MirrorNote, val kind: WaitingKind, val error: String? = null)
+
 data class FolderPicker(val path: String, val folders: List<String>?, val loading: Boolean)
 
 /** A computer that receives shares, for Settings. */
@@ -211,6 +233,8 @@ data class UiState(
     val tagBusy: Boolean = false,
     /** Why the tag was not changed – said in the list of tags itself, where the tap was. */
     val tagMessage: String? = null,
+    /** Everything that waits – conflicts first, then conflict copies, unsent edits and drafts (Settings → Waiting). */
+    val waiting: List<WaitingItem> = emptyList(),
     /** A conflict copy laid beside the note it is a copy of; it has the screen while it is here. */
     val copyConflict: CopyConflictView? = null,
     /** The conflict being decided; it has the screen while it is here. */
@@ -305,6 +329,7 @@ interface Actions {
     fun closeCopyConflict() {}
     fun resolveCopyConflict(choice: CopyChoice) {}
     fun openWaitingEdit() {}
+    fun openWaiting(item: WaitingItem) {}
     fun insertTask() {}
     fun openImage(link: String) {}
     fun closeImage() {}
@@ -392,7 +417,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     private suspend fun loadNotes() {
         class Loaded(
             val notes: List<MirrorNote>, val colors: TagColors, val pending: Int, val devices: List<DeviceLine>,
-            val edits: Map<String, EditState>, val unsent: Set<String>, val tasks: List<TaskNote>,
+            val edits: Map<String, EditState>, val unsent: Set<String>, val tasks: List<TaskNote>, val waiting: List<WaitingItem>,
         )
 
         val wantTasks = _state.value.tasksOnly
@@ -423,6 +448,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 val editable = (edit == null || edit.state == EditState.READY) && (file == null || !NoteContent.isReadOnly(note.path, file))
                 TaskNote(note, open, editable)
             }
+            // Everything that waits, for one list: edits by their state, and the conflict copies among the notes.
+            val byPath = all.associateBy { it.path.relativePath.lowercase() }
+            val refused = runCatching { app.editDelivery.lastError }.getOrNull()
+            val waitingItems = edits.mapNotNull { edit ->
+                val note = byPath[edit.path.lowercase()] ?: return@mapNotNull null
+                when (edit.state) {
+                    EditState.CONFLICT -> WaitingItem(note, WaitingKind.CONFLICT)
+                    EditState.READY -> WaitingItem(note, WaitingKind.UNSENT, refused)
+                    EditState.DRAFT -> WaitingItem(note, WaitingKind.DRAFT)
+                }
+            } + all.filter { it.path.name?.isConflictCopy == true }.map { WaitingItem(it, WaitingKind.COPY) }
             Loaded(
                 all.sortedWith(compareByDescending<MirrorNote> { it.day() }.thenByDescending { it.time() }.thenBy { it.path.relativePath }),
                 TagColors.parse(app.mirror.tagsJson()),
@@ -431,6 +467,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 edits.associate { it.path.lowercase() to it.state },
                 written.mapTo(HashSet()) { it.path.relativePath.lowercase() },
                 tasks,
+                waitingItems.sortedWith(compareBy<WaitingItem> { it.kind.ordinal }.thenByDescending { it.note.modifiedMs }),
             )
         }
         val calendar = withContext(Dispatchers.Default) { CalendarModel(loaded.notes) }
@@ -448,6 +485,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 pendingShares = loaded.pending,
                 unsent = loaded.unsent,
                 taskNotes = loaded.tasks,
+                waiting = loaded.waiting,
                 pendingEdits = loaded.edits.values.count { it == EditState.READY },
                 editConflicts = loaded.edits.values.count { it == EditState.CONFLICT },
                 devices = loaded.devices,
@@ -855,9 +893,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         val shown = _state.value.copyConflict ?: return
         val waiting = shown.waiting ?: return
         val target = (if (waiting.onCopy) shown.copy else shown.original) ?: return
+        goToEdit(target, waiting.state)
+    }
+
+    /** From the list in Settings: goes to what waits – an edit as [goToEdit] does, a conflict copy to its screen. */
+    override fun openWaiting(item: WaitingItem) {
+        _state.update { if (it.screen == Screen.SETTINGS) it.copy(screen = Screen.NOTES) else it }
+        when (item.kind) {
+            WaitingKind.COPY -> explainConflictCopy(item.note)
+            WaitingKind.CONFLICT -> goToEdit(item.note, EditState.CONFLICT)
+            WaitingKind.UNSENT -> goToEdit(item.note, EditState.READY)
+            WaitingKind.DRAFT -> goToEdit(item.note, EditState.DRAFT)
+        }
+    }
+
+    private fun goToEdit(target: MirrorNote, edit: EditState) {
         _state.update { it.opened(target).copy(copyConflict = null, fullNote = true) }
         load(target)
-        when (waiting.state) {
+        when (edit) {
             EditState.CONFLICT -> openConflict()
             EditState.DRAFT -> viewModelScope.launch {
                 // The note's text has to be there before the editor opens on it.

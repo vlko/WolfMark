@@ -56,6 +56,7 @@ import io.github.vlko.wolfmark.OpenNote
 import io.github.vlko.wolfmark.R
 import io.github.vlko.wolfmark.Screen
 import io.github.vlko.wolfmark.UiState
+import io.github.vlko.wolfmark.WaitingKind
 import io.github.vlko.wolfmark.ui.theme.Caps
 import io.github.vlko.wolfmark.ui.theme.Icons
 import io.github.vlko.wolfmark.core.EditState
@@ -139,7 +140,13 @@ private fun TopBar(state: UiState, a: Actions) {
         Spacer(Modifier.weight(1f))
         IconBtn(Icons.Plus, stringResource(R.string.new_note), a::newNote, size = 20.dp, enabled = state.edit == null)
         IconBtn(Icons.Sync, stringResource(R.string.refresh), a::refresh, enabled = !state.syncing)
-        IconBtn(Icons.Settings, stringResource(R.string.settings), a::openSettings, size = 20.dp)
+        Box {
+            IconBtn(Icons.Settings, stringResource(R.string.settings), a::openSettings, size = 20.dp)
+            // Something waits for a decision (a conflict, a conflict copy): a dot, and Settings says what.
+            if (state.waiting.any { it.kind == WaitingKind.CONFLICT || it.kind == WaitingKind.COPY }) {
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 6.dp).size(7.dp).clip(RoundedCornerShape(4.dp)).background(p.error))
+            }
+        }
     }
 }
 
