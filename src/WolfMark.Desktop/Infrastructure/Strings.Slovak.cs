@@ -342,7 +342,7 @@ internal static partial class DesktopStrings
         [R.ExtFile_Save] = "Uložiť (Ctrl+S)",
         [R.ExtFile_SaveMac] = "Uložiť (⌘S)",
         [R.ExtFile_Badge] = "Externý súbor · neukladá sa sám",
-        [R.ExtFile_CopyMessage] = "Tento súbor je mimo priečinka poznámok. Kópia v dnešných poznámkach sa správa ako každá poznámka: ukladá sa sama, má tag a je v kalendári. Pôvodný súbor zostane tak, ako je.",
+        [R.ExtFile_CopyMessage] = "Tento súbor je mimo priečinka poznámok. Kópia v dnešných poznámkach si nechá meno súboru a správa sa ako každá poznámka: ukladá sa sama a je v kalendári. Pôvodný súbor zostane tak, ako je.",
         [R.ExtFile_CopyButton] = "Skopírovať do mojich poznámok",
         [R.ExtFile_CloseTitle] = "Uložiť zmeny v súbore {0}?",
         [R.ExtFile_DontSave] = "Neuložiť",

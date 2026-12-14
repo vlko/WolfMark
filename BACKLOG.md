@@ -314,6 +314,10 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   Registrácia na Windows (HKCU + Predvolené aplikácie) ručne overená 2026-11-16. Linux: `tools/smoke-linux.sh`
   (Xvfb, rovnaké kontroly) 10/10 nad buildom vo WSL (2026-11-16), v CI nad AOT binárkou. **Zostáva:** macOS
   a registrácia na Linuxe (xdg-mime) – ručne.
+  *Zmena (2026-12-14, ADR 0021):* kópia do dnešných poznámok si necháva meno súboru, očistené
+  (`ExternalName`, `DirectoryEngine.CreateCopyAsync`; `Report.md`, potom `Report-2.md`); meno, ktoré nič
+  použiteľné nedá alebo vyzerá ako meno poznámky, sa nahradí časom ako doteraz. Testy pravidla (spoločné
+  vektory) a enginu. **Zostáva:** ručne na Windows.
 - ✅ **M8-09 – Prenosný režim** (ADR 0009): značka `WolfMark.portable.json` vedľa exe, dáta v `WolfMarkData`
   (`local/`, `notes/` – relatívne cesty), zapnutie (Kopírovať/Presunúť) a vypnutie (kopírovať späť) v Nastaveniach
   s upozornením, integrácia so systémom v prenosnom režime vypnutá.
@@ -689,6 +693,29 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   hneď), potom sťahuje od najnovšej poznámky podľa dňa a času v ceste, po skupinách vedľa seba; farby tagov ako prvé.
   Odkaz zoznamu zmien sa uloží až po všetkom – prerušený beh zopakuje len výpis, stiahnuté sa nesťahuje znova. Test
   poradia nad falošným OneDrive.
+
+- 🟨 **M12-21 – Telefón otvorí súbor `.md` a skopíruje ho do poznámok** (ADR 0021). Súbor zo správcu súborov,
+  z prílohy alebo zo stiahnutých sa otvorí vo WolfMarku na čítanie; „Skopírovať do poznámok“ z neho urobí novú
+  poznámku dneška pod jeho vlastným menom, očisteným od všetkého, čo by mohlo uškodiť (cesty, neviditeľné znaky,
+  vyhradené mená, mená vyzerajúce ako `tag_HHmm`). Bez histórie otvorených súborov a bez úpravy originálu.
+  Rovnaké meno dáva kópii aj počítač (M8-08). (Podnet autora 2026-12-13.)
+  *AK:* `.md` otvorený z inej aplikácie sa dá prečítať; jeho kópia sa objaví na počítači raz, v dnešnom priečinku,
+  pod menom súboru (pri obsadenom mene s číslom), aj keď bola urobená bez pripojenia; iný než Markdown súbor sa
+  odmietne so správou; originál ostane nezmenený.
+  *Stav (2026-12-14):* `OpenFileActivity` (len `content:`), `ExternalFile` (typ, 4 MiB, UTF-8, obrázky len
+  menom), `ExternalName` + `NewNote.copyPath`, kópia cez `EditStore`/`EditDelivery`; po skopírovaní sa otvorí
+  hlavné okno na novej poznámke. Testy: spoločné vektory `external-names.json` (C# aj Kotlin), čítanie a typ,
+  mená kópií, doručenie mena so znakmi `# % ' & +` nad falošným OneDrive, snímky obrazovky.
+  *Oprava (2026-12-14, z telefónu autora):* príloha z Outlooku má konce riadkov `\r\n` a čítačka z nej ukázala
+  tabuľku ako jeden riadok – `NoteText.body` dáva čítačke vždy `\n` (aj pre poznámky z OneDrive). Otvorenie
+  z Outlooku a kópia overené autorom na telefóne.
+  **Otvorené:** Súbory a Stiahnuté, kópia bez pripojenia; kópia na Windows.
+- ⬜ **M12-22 – 🟡 Odškrtnutie úlohy v čítačke.** Ťuknutie na `- [ ]` / `- [x]` v čítanej poznámke úlohu prepne
+  bez otvorenia editora. Zmena je úprava ako každá iná: ide do `EditStore` a do OneDrive cez verziu, z ktorej
+  vyšla (`GraphClient.replace` s `cTag`), bez pripojenia počká, pri zmene inde rozhodne používateľ na
+  obrazovke rozdielu. Nie pre importy z Claude Code ani pre poznámku, ktorá čaká na rozhodnutie o konflikte.
+  *AK:* odškrtnutá úloha je na počítači odškrtnutá; počty úloh v histórii a kalendári sa zmenia hneď; dve rýchle
+  ťuknutia nevyrobia konflikt samy so sebou.
 
 ## M13 – Claude Code: čo sa dialo po prompte 🟡
 

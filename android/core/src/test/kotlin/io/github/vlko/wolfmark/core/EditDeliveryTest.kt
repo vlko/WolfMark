@@ -196,6 +196,32 @@ class EditDeliveryTest {
     }
 
     @Test
+    fun aCopyOfAFileFromOutsideArrivesOnceUnderItsOwnNameWhateverIsInIt() {
+        seed()
+        // Characters that mean something in an address: the name must reach OneDrive as it is (M12-21).
+        val name = "Report #3 100% 'final' & more+.md"
+        val path = NewNote.copyPath(java.time.LocalDateTime.of(2026, 11, 17, 12, 0, 27), name, emptySet()).relativePath
+        assertEquals("2026/11/17/$name", path)
+        val copy = store.putNew(path, "# Report\n", EditState.READY)
+
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(copy))
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(copy))
+
+        assertEquals("# Report\n", drive.text("WolfMark/$path"))
+        assertEquals(2, drive.files().size)
+        assertTrue(store.all().isEmpty())
+        val created = mirror.notes().single { !it.path.isStandard }
+        assertEquals(path, created.path.relativePath)
+        assertNull(created.path.tag)
+
+        // The same file copied again that day: the first copy is not written over.
+        val again = store.putNew(path, "# Report, changed\n", EditState.READY)
+        assertEquals(EditDelivery.Outcome.SAVED, delivery.deliver(again))
+        assertEquals("# Report\n", drive.text("WolfMark/$path"))
+        assertEquals("# Report, changed\n", drive.text("WolfMark/2026/11/17/Report #3 100% 'final' & more+-2.md"))
+    }
+
+    @Test
     fun aNewNoteNeverTakesTheNameOfAnotherAndAnEmptyOneIsNotCreated() {
         seed()
         drive.itemInCreateAnswer = false // an answer that does not say what was created: the file is asked for

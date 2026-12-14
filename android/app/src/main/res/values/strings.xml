@@ -134,4 +134,12 @@
     <string name="conflict_gone">This edit is no longer waiting.</string>
     <string name="image_open">Open the picture</string>
     <string name="image_close">Close</string>
+    <string name="external_badge">File outside your notes · read only</string>
+    <string name="external_copy">Copy to my notes</string>
+    <string name="external_sign_in">To copy this file to your notes, open WolfMark and sign in first.</string>
+    <string name="external_not_markdown">This is not a Markdown file (.md).</string>
+    <string name="external_not_text">This file is not text WolfMark can read (UTF-8).</string>
+    <string name="external_too_large">This file is too large to open on the phone.</string>
+    <string name="external_unreadable">The file could not be read.</string>
+    <string name="external_copy_failed">The copy could not be made.</string>
 </resources>

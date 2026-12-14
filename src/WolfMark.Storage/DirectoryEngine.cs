@@ -245,6 +245,67 @@ public sealed partial class DirectoryEngine
         }
     }
 
+    /// <summary>
+    /// Creates a note from a file outside the notes (ADR 0008, 0021): under the file's own name, cleaned by
+    /// <see cref="ExternalName"/> – <c>Report.md</c>, then <c>Report-2.md</c>, … – so it can be found by what it was
+    /// called. A file without a usable name gets a note named by the time, without a tag. Nothing is overwritten.
+    /// </summary>
+    public async Task<NotePath> CreateCopyAsync(DateTime createdAtLocal, string? sourceFileName, string content, CancellationToken cancellationToken)
+    {
+        if (ExternalName.Clean(sourceFileName) is not { } fileName)
+        {
+            return await CreateAsync(createdAtLocal, tag: null, content, cancellationToken).ConfigureAwait(false);
+        }
+
+        var day = DateOnly.FromDateTime(createdAtLocal);
+        var stem = fileName[..^NoteName.Extension.Length];
+        var bytes = Utf8NoBom.GetBytes(content);
+        var hash = ContentHash.Compute(bytes);
+
+        await _createLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var dir = GetDayDirectory(day);
+            Directory.CreateDirectory(dir);
+            var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in Directory.EnumerateFiles(dir))
+            {
+                existing.Add(Path.GetFileName(f));
+            }
+
+            for (var n = 1; n < 10_000; n++)
+            {
+                var candidate = n == 1 ? fileName : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{stem}-{n}{NoteName.Extension}");
+                if (existing.Contains(candidate))
+                {
+                    continue;
+                }
+
+                var path = NotePath.Parse(NotePath.FormatDirectory(day) + "/" + candidate);
+                try
+                {
+                    SelfWrites.RecordWrite(path.RelativePath, hash);
+                    await AtomicFile.WriteAllBytesAsync(GetFullPath(path), bytes, overwrite: false, lastWriteTimeUtc: null, cancellationToken).ConfigureAwait(false);
+                }
+                catch (IOException) when (File.Exists(GetFullPath(path)))
+                {
+                    // Created concurrently by someone else (e.g. OneDrive) – try the next name.
+                    continue;
+                }
+
+                _hub.Publish(new NoteCreated(path, ChangeOrigin.Local));
+                LogCreated(path.RelativePath);
+                return path;
+            }
+
+            throw new IOException($"Could not find a free file name for {fileName} in {dir}.");
+        }
+        finally
+        {
+            _createLock.Release();
+        }
+    }
+
     /// <summary>Atomic save of an existing (or new) note.</summary>
     public Task SaveAsync(NotePath path, string content, CancellationToken cancellationToken) =>
         SaveAsync(path, content, lastWriteTimeUtc: null, cancellationToken);

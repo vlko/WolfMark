@@ -11,12 +11,17 @@ object NoteText {
 
     data class Summary(val title: String, val preview: String, val openTasks: Int = 0, val doneTasks: Int = 0)
 
-    /** The note's text without a leading YAML front matter block. */
+    /**
+     * The note's text without a leading YAML front matter block, its lines ending in `\n` whatever the file has
+     * (`\r\n` from Windows, a lone `\r`): the reader's Markdown parser takes only `\n` for a line end – with
+     * anything else a table is one long line of text.
+     */
     fun body(content: String): String {
-        val lines = content.replace("\r\n", "\n").split('\n')
-        if (lines.firstOrNull()?.trimEnd() != "---") return content
+        val text = if ('\r' in content) content.replace("\r\n", "\n").replace('\r', '\n') else content
+        val lines = text.split('\n')
+        if (lines.firstOrNull()?.trimEnd() != "---") return text
         val end = (1 until lines.size).firstOrNull { lines[it].trimEnd() == "---" || lines[it].trimEnd() == "..." }
-            ?: return content
+            ?: return text
         return lines.drop(end + 1).joinToString("\n")
     }
 

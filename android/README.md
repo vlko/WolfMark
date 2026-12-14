@@ -6,6 +6,9 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
   `Share`) in your notes folder. On Wi-Fi the app first tries a computer where WolfMark runs with *Settings →
   Sharing from the phone* switched on; otherwise it writes the note through OneDrive. Without a connection the
   share waits on the phone and is sent later, once.
+- **Open a `.md` file** from a file manager, an attachment or your downloads: it is shown to read, and *Copy to
+  my notes* makes it a note of today under the file's own name (cleaned of anything a file name should not carry).
+  The file itself is never changed, its pictures are not loaded, and copying works without a connection.
 - **Read** your notes in a window that looks like the desktop's: the day and the week band coloured by tags, the
   tag tabs at the right edge, the open note with the history under it, the month on its own view. Pinch a note
   with two fingers to change its text size. Tables are grids and pictures are small previews, as on the desktop;
@@ -157,11 +160,11 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 | Module | What |
 |---|---|
-| `core` | Plain Kotlin/JVM, no Android: `NoteName`/`NotePath`/`TagName` (the desktop's rules), `ShareFrame`/`ShareMessage`/`ShareClient` (the LAN protocol), `ShareComposer` (shared content → Markdown), `GraphClient` (OneDrive over `HttpURLConnection`), `ShareQueue` + `ShareDelivery`, `NoteMirror` (the phone's copy, through the change feed). |
-| `app` | Android: `ShareActivity` (stores the share, shows a toast, goes away), `DeliveryWorker` (WorkManager), `Auth` (MSAL), `MainActivity` + Compose screens (`ui/`: the desktop's palette, Barlow fonts and icons in `ui/theme`). |
+| `core` | Plain Kotlin/JVM, no Android: `NoteName`/`NotePath`/`TagName` (the desktop's rules), `ShareFrame`/`ShareMessage`/`ShareClient` (the LAN protocol), `ShareComposer` (shared content → Markdown), `GraphClient` (OneDrive over `HttpURLConnection`), `ShareQueue` + `ShareDelivery`, `NoteMirror` (the phone's copy, through the change feed), `ExternalFile`/`ExternalName`/`NewNote` (a file from another app and the name of its copy, ADR 0021). |
+| `app` | Android: `ShareActivity` (stores the share, shows a toast, goes away), `OpenFileActivity` (a `.md` file from another app, to read and to copy), `DeliveryWorker` (WorkManager), `Auth` (MSAL), `MainActivity` + Compose screens (`ui/`: the desktop's palette, Barlow fonts and icons in `ui/theme`). |
 
 `core` is tested against the same vectors as the desktop – [`testdata/note-names.json`](../testdata/note-names.json),
-[`testdata/share-frames.json`](../testdata/share-frames.json) and [`testdata/tag-colors.json`](../testdata/tag-colors.json). A change to the file-name rules or to the
+[`testdata/share-frames.json`](../testdata/share-frames.json), [`testdata/tag-colors.json`](../testdata/tag-colors.json) and [`testdata/external-names.json`](../testdata/external-names.json). A change to the file-name rules or to the
 protocol changes both implementations and those files together.
 
 ## Things to know

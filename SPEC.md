@@ -117,6 +117,7 @@ Gramatika (`NotePath` parser v `WolfMark.Core`, pokrytý testami):
 - **Zmena tagu = premenovanie súboru** (`0927.md` → `praca_0927.md`). Čas vzniku sa nemení.
 - **Povolené znaky tagu:** písmená vrátane diakritiky, číslice, `-`. Zakázané znaky Windows súborového systému (`\/:*?"<>|`) a `_` (oddeľovač). Tag sa normalizuje na NFC; porovnanie bez ohľadu na veľkosť písmen, zobrazenie podľa prvého výskytu.
 - Súbory, ktoré nevyhovujú gramatike, sa **neignorujú**: indexujú sa ako poznámka bez tagu s časom = čas vytvorenia súboru a v UI majú indikátor „neštandardný názov“.
+- Kópia súboru spoza poznámok (ADR 0008, 0021) si necháva jeho meno, očistené (`ExternalName`), takže je neštandardná zámerne; meno, ktoré by gramatike vyhovelo, sa nepoužije a kópia sa pomenuje časom.
 
 ### 3.4 Jeden tag – v názve súboru
 
@@ -285,7 +286,8 @@ Android aplikácia (Kotlin, Compose) je cieľom systémového „Zdieľať“, p
 - **Oznámenie:** nové zdieľanie (cez sieť aj od OneDrive) ukáže v okne pruh s názvom a tlačidlom Otvoriť; na Windows aj systémové oznámenie, keď okno nie je v popredí.
 - **Desktop:** príjem sa zapína v Nastaveniach (predvolene vypnutý). Zapnutý počúva na porte a v `.wolfmark/share/<id>.json` oznamuje telefónu svoje adresy, port a kľúč. Poznámku vytvára `DirectoryEngine.CreateAsync`, takže index a okno sa obnovia bežnými udalosťami.
 - **Oznámenie na počítači:** nové zdieľanie, ktoré príde za behu (cez sieť alebo ako súbor z OneDrive), ukáže pruh v okne s tlačidlom Otvoriť; na Windows aj systémové oznámenie, keď okno nie je v popredí.
-- **Úprava v telefóne (ADR 0018):** ceruzka nad poznámkou otvorí text ako Markdown; rozpísaný text sa priebežne ukladá v telefóne, „hotovo“ ho odošle do OneDrive (bez siete neskôr). Zápis ide len cez verziu, z ktorej úprava vyšla – pri zmene inde sa nič neprepíše a rozhoduje používateľ. Telefón nič nemaže ani nepremenúva.
+- **Úprava v telefóne (ADR 0018):** ceruzka nad poznámkou otvorí text ako Markdown; rozpísaný text sa priebežne ukladá v telefóne, „hotovo“ ho odošle do OneDrive (bez siete neskôr). Zápis ide len cez verziu, z ktorej úprava vyšla – pri zmene inde sa nič neprepíše a rozhoduje používateľ. Telefón nič nemaže; premenúva len zmenou tagu.
+- **Súbor `.md` z inej aplikácie (ADR 0021):** telefón ho otvorí na čítanie (správca súborov, príloha, stiahnuté) a na požiadanie skopíruje medzi dnešné poznámky pod jeho vlastným, očisteným menom; originál nemení, obrázky z neho neukazuje.
 - **Prehliadač v telefóne:** vo vzhľade desktopu (paleta, písma, týždenný pás, záložky tagov vpravo, poznámka s históriou pod ňou, mesiac ako samostatné zobrazenie); farby tagov rovnaké ako na počítači; lokálna kópia pre prácu bez siete.
 - **Spoločné vektory** `testdata/*.json` držia názvy súborov a protokol rovnaké v C# aj v Kotline.
 

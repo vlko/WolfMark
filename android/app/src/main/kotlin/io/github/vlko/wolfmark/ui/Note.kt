@@ -309,7 +309,17 @@ fun keyboardCover(): KeyboardCover {
  * Two fingers change the text size; one scrolls.
  */
 @Composable
-fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, modifier: Modifier = Modifier, onImage: (String) -> Unit = {}) {
+fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, modifier: Modifier = Modifier, onImage: (String) -> Unit = {}) =
+    NoteMarkdown(open.markdown, open.note.path.relativePath, scale, onScale, modifier, onImage)
+
+/**
+ * Markdown as a note reads – of a note, or of a file from outside the notes (M12-21).
+ *
+ * @param markdown null while it is being read; empty when there is nothing to show
+ * @param key what the text belongs to: another key starts from the top, with every quote folded
+ */
+@Composable
+fun NoteMarkdown(markdown: String?, key: String, scale: Float, onScale: (Float, Boolean) -> Unit, modifier: Modifier = Modifier, onImage: (String) -> Unit = {}) {
     val p = LocalPalette.current
     val current = rememberUpdatedState(scale)
     val change = rememberUpdatedState(onScale)
@@ -333,10 +343,10 @@ fun NoteView(open: OpenNote, scale: Float, onScale: (Float, Boolean) -> Unit, mo
             }
         },
     ) {
-        when (val markdown = open.markdown) {
+        when (markdown) {
             null -> LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = p.accent, trackColor = p.window)
             "" -> Text(stringResource(R.string.note_missing), Modifier.padding(top = 12.dp), color = p.inkTertiary, fontSize = 14.sp)
-            else -> key(open.note.path.relativePath) {
+            else -> key(key) {
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 6.dp, bottom = 24.dp, end = 8.dp)) {
                     val base = 15f * scale

@@ -1,5 +1,7 @@
 package io.github.vlko.wolfmark
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,6 +25,16 @@ class MainActivity : ComponentActivity() {
             val state by model.state.collectAsStateWithLifecycle()
             WolfMarkScreen(state, actions)
         }
+        if (savedInstanceState == null) showAsked(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        showAsked(intent)
+    }
+
+    private fun showAsked(intent: Intent) {
+        intent.getStringExtra(EXTRA_NOTE)?.let(model::show)
     }
 
     override fun onPause() {
@@ -34,5 +46,15 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Coming back from another app (often right after sharing from it): see what is new.
         model.onForeground()
+    }
+
+    companion object {
+        private const val EXTRA_NOTE = "io.github.vlko.wolfmark.NOTE"
+
+        /** Brings the notes to the front with the note at [relativePath] shown. */
+        fun showing(context: Context, relativePath: String): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_NOTE, relativePath)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

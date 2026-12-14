@@ -281,6 +281,27 @@ class ScreenshotTest {
     @Config(qualifiers = "sk-w360dp-h780dp-xxhdpi")
     fun weekInSlovak() = shot("week-sk", state.copy(theme = "light"))
 
+    private val external = ExternalUi(
+        name = "Quarterly report – draft 3 (final).md",
+        markdown = "# Quarterly report\n\nRevenue grew in **Q3**; details below.\n\n- [x] numbers checked\n- [ ] send to the board\n\n`[chart]`\n\n| Quarter | Revenue |\n|---|---|\n| Q2 | 1.2 |\n| Q3 | 1.5 |\n",
+        theme = "light",
+    )
+
+    private fun externalShot(name: String, state: ExternalUi) =
+        captureRoboImage("build/outputs/roborazzi/$name.png") { io.github.vlko.wolfmark.ui.ExternalNoteScreen(state, {}, {}, { _, _ -> }) }
+
+    @Test
+    fun aFileFromOutsideTheNotes() = externalShot("external-light", external)
+
+    @Test
+    fun aFileFromOutsideTheNotesInTheDark() = externalShot("external-dark", external.copy(theme = "dark"))
+
+    @Test
+    fun aFileFromOutsideBeforeSigningIn() = externalShot("external-sign-in", external.copy(copyBlock = CopyBlock.SIGN_IN))
+
+    @Test
+    fun aFileThatIsNotMarkdown() = externalShot("external-refused", ExternalUi(name = "invoice.pdf", markdown = "", failure = R.string.external_not_markdown, copyBlock = CopyBlock.EMPTY, theme = "light"))
+
     @Test
     fun signIn() = shot("sign-in", UiState(screen = Screen.SIGN_IN, theme = "light"))
 

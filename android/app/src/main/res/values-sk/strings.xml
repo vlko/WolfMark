@@ -141,4 +141,12 @@
     <string name="conflict_gone">Táto úprava už nečaká.</string>
     <string name="image_open">Otvoriť obrázok</string>
     <string name="image_close">Zavrieť</string>
+    <string name="external_badge">Súbor mimo poznámok · len na čítanie</string>
+    <string name="external_copy">Skopírovať do poznámok</string>
+    <string name="external_sign_in">Ak chcete súbor skopírovať do poznámok, otvorte najprv WolfMark a prihláste sa.</string>
+    <string name="external_not_markdown">Toto nie je súbor Markdown (.md).</string>
+    <string name="external_not_text">Tento súbor nie je text, ktorý WolfMark vie prečítať (UTF-8).</string>
+    <string name="external_too_large">Súbor je príliš veľký na otvorenie v telefóne.</string>
+    <string name="external_unreadable">Súbor sa nepodarilo prečítať.</string>
+    <string name="external_copy_failed">Kópiu sa nepodarilo vytvoriť.</string>
 </resources>

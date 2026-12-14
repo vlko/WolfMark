@@ -179,11 +179,15 @@ internal sealed partial class ExternalDocumentViewModel : ObservableObject, IDis
         return SaveAsync();
     }
 
-    /// <summary>Creates a note in today's folder with the editor's text; it is then a note like any other.</summary>
+    /// <summary>
+    /// Creates a note in today's folder with the editor's text, under the file's own name (cleaned; ADR 0021) –
+    /// or named by the time when the file has no name a note can carry. It is then a note like any other.
+    /// </summary>
     public async Task<NotePath> CopyToNotesAsync()
     {
         var text = Text;
-        return await Task.Run(() => _host.Engine.CreateAsync(DateTime.Now, tag: null, text, CancellationToken.None));
+        var name = FileName;
+        return await Task.Run(() => _host.Engine.CreateCopyAsync(DateTime.Now, name, text, CancellationToken.None));
     }
 
     public void Dispose()

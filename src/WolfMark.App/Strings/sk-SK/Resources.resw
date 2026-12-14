@@ -1021,7 +1021,7 @@
     <value>Externý súbor · neukladá sa sám</value>
   </data>
   <data name="ExtFile_CopyMessage" xml:space="preserve">
-    <value>Tento súbor je mimo priečinka poznámok. Kópia v dnešných poznámkach sa správa ako každá poznámka: ukladá sa sama, má tag a je v kalendári. Pôvodný súbor zostane tak, ako je.</value>
+    <value>Tento súbor je mimo priečinka poznámok. Kópia v dnešných poznámkach si nechá meno súboru a správa sa ako každá poznámka: ukladá sa sama a je v kalendári. Pôvodný súbor zostane tak, ako je.</value>
   </data>
   <data name="ExtFile_CopyButton" xml:space="preserve">
     <value>Skopírovať do mojich poznámok</value>

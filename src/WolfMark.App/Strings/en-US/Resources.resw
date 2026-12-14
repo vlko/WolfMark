@@ -1021,7 +1021,7 @@
     <value>External file · not saved on its own</value>
   </data>
   <data name="ExtFile_CopyMessage" xml:space="preserve">
-    <value>This file is outside your notes folder. A copy in today's notes behaves like every note: it saves on its own, has a tag and shows in the calendar. The original file stays as it is.</value>
+    <value>This file is outside your notes folder. A copy in today's notes keeps the file's name and behaves like every note: it saves on its own and shows in the calendar. The original file stays as it is.</value>
   </data>
   <data name="ExtFile_CopyButton" xml:space="preserve">
     <value>Copy to my notes</value>

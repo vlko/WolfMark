@@ -340,7 +340,7 @@ internal static partial class Strings
         [R.ExtFile_Save] = "Save (Ctrl+S)",
         [R.ExtFile_SaveMac] = "Save (⌘S)",
         [R.ExtFile_Badge] = "External file · not saved on its own",
-        [R.ExtFile_CopyMessage] = "This file is outside your notes folder. A copy in today's notes behaves like every note: it saves on its own, has a tag and shows in the calendar. The original file stays as it is.",
+        [R.ExtFile_CopyMessage] = "This file is outside your notes folder. A copy in today's notes keeps the file's name and behaves like every note: it saves on its own and shows in the calendar. The original file stays as it is.",
         [R.ExtFile_CopyButton] = "Copy to my notes",
         [R.ExtFile_CloseTitle] = "Save changes to {0}?",
         [R.ExtFile_DontSave] = "Don't save",

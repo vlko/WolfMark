@@ -339,7 +339,7 @@ S = {
  "ExtFile_Save": ("Save (Ctrl+S)", "Uložiť (Ctrl+S)"),
  "ExtFile_SaveMac": ("Save (⌘S)", "Uložiť (⌘S)"),
  "ExtFile_Badge": ("External file · not saved on its own", "Externý súbor · neukladá sa sám"),
- "ExtFile_CopyMessage": ("This file is outside your notes folder. A copy in today's notes behaves like every note: it saves on its own, has a tag and shows in the calendar. The original file stays as it is.", "Tento súbor je mimo priečinka poznámok. Kópia v dnešných poznámkach sa správa ako každá poznámka: ukladá sa sama, má tag a je v kalendári. Pôvodný súbor zostane tak, ako je."),
+ "ExtFile_CopyMessage": ("This file is outside your notes folder. A copy in today's notes keeps the file's name and behaves like every note: it saves on its own and shows in the calendar. The original file stays as it is.", "Tento súbor je mimo priečinka poznámok. Kópia v dnešných poznámkach si nechá meno súboru a správa sa ako každá poznámka: ukladá sa sama a je v kalendári. Pôvodný súbor zostane tak, ako je."),
  "ExtFile_CopyButton": ("Copy to my notes", "Skopírovať do mojich poznámok"),
  "ExtFile_CloseTitle": ("Save changes to {0}?", "Uložiť zmeny v súbore {0}?"),
  "ExtFile_DontSave": ("Don't save", "Neuložiť"),

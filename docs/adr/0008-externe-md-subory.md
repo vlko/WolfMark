@@ -25,6 +25,7 @@ spustiť vývojový build.
   a názov namiesto dňa, formátovanie, Raw/Formát, Uložiť, odznak v rohu editora s kópiou do dnešných poznámok
   (ako pri importovanej Claude Code poznámke), stavový riadok
   (vytvorený, zmenený, slová, kódovanie a konce riadkov).
+  Kópia si od 2026-12-14 necháva meno súboru, očistené (ADR 0021); predtým dostala meno podľa času.
 - **Externý súbor sa neukladá sám.** Je cudzí – autosave by ho menil pri každom ťuknutí a iné nástroje
   (git, synchronizácia) by videli rozpracované stavy. Uložiť je povolené len pri zmene, zatvorenie sa pri
   zmenách pýta. Uloženie zachová BOM aj konce riadkov (nezmenený súbor = rovnaké bajty) a je atomické.

@@ -15,9 +15,9 @@ import io.github.vlko.wolfmark.core.EditDelivery
 import io.github.vlko.wolfmark.core.EditState
 import io.github.vlko.wolfmark.core.LineDiff
 import io.github.vlko.wolfmark.core.MirrorNote
+import io.github.vlko.wolfmark.core.NewNote
 import io.github.vlko.wolfmark.core.EditStore
 import io.github.vlko.wolfmark.core.NoteContent
-import io.github.vlko.wolfmark.core.NoteName
 import io.github.vlko.wolfmark.core.NotePath
 import io.github.vlko.wolfmark.core.NoteRetag
 import io.github.vlko.wolfmark.core.NoteText
@@ -257,6 +257,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     val state: StateFlow<UiState> = _state
     private var syncJob: Job? = null
     private var draftJob: Job? = null
+    private var wanted: String? = null
 
     init {
         start()
@@ -344,6 +345,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 today = LocalDate.now(),
             )
         }
+        // The note another screen asked for (a copy just made of a file from outside): shown as if picked.
+        wanted?.let { path ->
+            wanted = null
+            loaded.notes.firstOrNull { it.path.relativePath.equals(path, ignoreCase = true) }?.let { open(it) }
+        }
         // Something is always open, as on the desktop: the note changed last.
         val s = _state.value
         val open = s.open
@@ -364,6 +370,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 }
             }
         }
+    }
+
+    /**
+     * Shows the note at [relativePath] as soon as the notes are listed – now, when they already are. Asked for by
+     * the screen of a file from outside the notes after copying it among them (M12-21).
+     */
+    fun show(relativePath: String) {
+        wanted = relativePath
+        if (_state.value.screen == Screen.NOTES) viewModelScope.launch { loadNotes() }
     }
 
     /** A note that so far exists only on the phone, as the lists show it. */
@@ -611,12 +626,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         val now = java.time.LocalDateTime.now()
         val tag = s.tagFilter?.let { key -> s.tags.firstOrNull { TagName.key(it) == key } }
             ?.takeIf { TagName.key(it) != TagName.key(NoteContent.CLAUDE_CODE_TAG) }
-        var name = NoteName.create(tag, now.hour, now.minute)
-        val directory = NotePath.directory(now.toLocalDate())
         // A second note of the same minute is told apart at once, as the desktop does it.
-        val taken = s.notes.mapTo(HashSet()) { it.path.relativePath.lowercase() }
-        while ("$directory/${name.fileName}".lowercase() in taken) name = name.nextCollisionCandidate(now.second)
-        val path = NotePath.parse("$directory/${name.fileName}") ?: return
+        val path = NewNote.path(now, tag, s.notes.mapTo(HashSet()) { it.path.relativePath.lowercase() })
         val note = MirrorNote(path, "", "", System.currentTimeMillis())
         val session = EditSession(path, EditStore.newId(), null, false, "", "", TextFieldState(""), isNew = true)
         _state.update { it.opened(note).copy(open = OpenNote(note, "", editable = true, pending = EditState.DRAFT), edit = session, editPreview = null, error = null) }

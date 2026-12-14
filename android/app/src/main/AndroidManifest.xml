@@ -46,6 +46,40 @@
             </intent-filter>
         </activity>
 
+        <!--
+            A Markdown file opened from another app (M12-21, ADR 0021): shown to read, copied among the notes on
+            request. Only content: addresses – what another app hands over, never a path. Apps name the type of a
+            .md file differently (often as plain text or as "any file"), so those are taken by the file's name;
+            a path pattern stops at the first match of what follows a ".*", hence the variants for dots in the name.
+        -->
+        <activity
+            android:name=".OpenFileActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/x-markdown" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:host="*" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:pathPattern=".*\\.md" />
+                <data android:pathPattern=".*\\..*\\.md" />
+                <data android:pathPattern=".*\\..*\\..*\\.md" />
+                <data android:pathPattern=".*\\.MD" />
+                <data android:pathPattern=".*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\.markdown" />
+            </intent-filter>
+        </activity>
+
         <!-- Where the Microsoft sign-in page returns to. -->
         <activity
             android:name="com.microsoft.identity.client.BrowserTabActivity"

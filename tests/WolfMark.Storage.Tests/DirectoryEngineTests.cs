@@ -36,6 +36,50 @@ public sealed class DirectoryEngineTests
     }
 
     [Fact]
+    public async Task A_copy_of_an_outside_file_keeps_its_name_and_never_overwrites()
+    {
+        using var f = new EngineFixture();
+        var p1 = await f.Engine.CreateCopyAsync(At, "Report Q3.md", "1", Ct);
+        Assert.IsType<NoteCreated>(Assert.Single(f.DrainEvents()));
+        var p2 = await f.Engine.CreateCopyAsync(At, "report q3.MD", "2", Ct);
+        var p3 = await f.Engine.CreateCopyAsync(At, "Report Q3.md", "3", Ct);
+
+        Assert.Equal("2026/10/15/Report Q3.md", p1.RelativePath);
+        Assert.Equal("2026/10/15/report q3-2.md", p2.RelativePath);
+        Assert.Equal("2026/10/15/Report Q3-3.md", p3.RelativePath);
+        Assert.False(p1.IsStandard);
+        Assert.Null(p1.Tag);
+        Assert.Equal(new DateOnly(2026, 10, 15), p1.Date);
+        Assert.Equal("1", await File.ReadAllTextAsync(f.Engine.GetFullPath(p1), Ct));
+        Assert.Equal("3", await File.ReadAllTextAsync(f.Engine.GetFullPath(p3), Ct));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2024.md")] // would read as a note written at 20:24
+    [InlineData("praca_0930.md")] // would gain a tag and a time
+    [InlineData("CON.md")]
+    [InlineData("\u202E.md")]
+    public async Task A_copy_without_a_usable_name_is_named_by_the_time(string? name)
+    {
+        using var f = new EngineFixture();
+        var path = await f.Engine.CreateCopyAsync(At, name, "x", Ct);
+
+        Assert.Equal("2026/10/15/1403.md", path.RelativePath);
+        Assert.True(path.IsStandard);
+    }
+
+    [Fact]
+    public async Task A_copy_stays_in_the_days_folder_whatever_the_name_says()
+    {
+        using var f = new EngineFixture();
+        var path = await f.Engine.CreateCopyAsync(At, "../../../outside/evil.md", "x", Ct);
+
+        Assert.Equal("2026/10/15/evil.md", path.RelativePath);
+        Assert.Equal(["evil.md"], Directory.EnumerateFiles(f.Root, "*", SearchOption.AllDirectories).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task TrySave_writes_while_the_file_is_what_the_caller_last_saw()
     {
         using var f = new EngineFixture();
