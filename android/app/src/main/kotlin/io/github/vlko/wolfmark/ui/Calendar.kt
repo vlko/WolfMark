@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -187,7 +188,8 @@ fun DayCell(
         hatched -> p.pastInk(full.first())
         else -> p.foregroundOn(fills.first())
     }
-    val description = day.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) + ", " + day.noteCount
+    val description = day.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) + ", " + day.noteCount +
+        if (day.openTasks > 0) ", " + pluralStringResource(R.plurals.open_tasks_count, day.openTasks, day.openTasks) else ""
     Canvas(
         modifier.height(height).clipToBounds().alpha(if (dimmed) 0.2f else 1f)
             .semantics { contentDescription = description }
@@ -230,12 +232,32 @@ fun DayCell(
             }
         }
         if (day.openTasks > 0 && fills.isNotEmpty()) {
-            val ink = if (hatched) p.pastInk(full.last()) else p.foregroundOn(fills.last())
-            val count = measurer.measure(day.openTasks.toString(), Typo.header(10f, ink, 0f))
-            val box = 6.dp.toPx()
-            val right = w - 4.dp.toPx()
-            drawText(count, topLeft = Offset(right - count.size.width, 2.dp.toPx()))
-            drawRect(ink, Offset(right - count.size.width - box - 2.dp.toPx(), 2.dp.toPx() + (count.size.height - box) / 2), Size(box, box), style = Stroke(1.dp.toPx()))
+            // Open tasks of the day: a small box and their number in the corner (the desktop's DayCell, M9-01).
+            val size = if (band) 11.5f else 10.5f
+            val box = (if (band) 7 else 6).dp.toPx()
+            val gap = 2.dp.toPx()
+            // Clear of today's frame, which is drawn over the cell's edge.
+            val right = w - 6.dp.toPx()
+            val top = 4.dp.toPx()
+            val probe = measurer.measure(day.openTasks.toString(), Typo.header(size, numberColor, 0f))
+            // The count takes its contrast from the band it stands on. A phone's cell is narrow and the bands
+            // slant, so that is seldom the last one: it is the band under the middle of the count.
+            val x = right - (probe.size.width + gap + box) / 2
+            val y = top + probe.size.height / 2f
+            var under = 0
+            if (fills.size > 1) {
+                val total = tags.sumOf { it.count }.toFloat()
+                val slant = h * 0.45f
+                var edge = 0f
+                for (i in 1 until fills.size) {
+                    edge += tags[i - 1].count / total * w
+                    if (x >= edge + slant * (0.5f - y / h)) under = i
+                }
+            }
+            val ink = if (hatched) p.pastInk(full[under]) else p.foregroundOn(fills[under])
+            val count = measurer.measure(day.openTasks.toString(), Typo.header(size, ink, 0f))
+            drawText(count, topLeft = Offset(right - count.size.width, top))
+            drawRect(ink, Offset(right - count.size.width - box - gap, top + (count.size.height - box) / 2), Size(box, box), style = Stroke(1.dp.toPx()))
         }
 
         if (today) {

@@ -160,4 +160,10 @@
     <string name="picture_camera">Odfotiť</string>
     <string name="picture_gallery">Vybrať obrázok</string>
     <string name="picture_failed">Obrázok sa nepodarilo pridať.</string>
+    <plurals name="open_tasks_count">
+        <item quantity="one">%1$d otvorená úloha</item>
+        <item quantity="few">%1$d otvorené úlohy</item>
+        <item quantity="many">%1$d otvorenej úlohy</item>
+        <item quantity="other">%1$d otvorených úloh</item>
+    </plurals>
 </resources>

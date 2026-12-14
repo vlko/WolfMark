@@ -153,4 +153,8 @@
     <string name="picture_camera">Take a photo</string>
     <string name="picture_gallery">Choose a picture</string>
     <string name="picture_failed">The picture could not be added.</string>
+    <plurals name="open_tasks_count">
+        <item quantity="one">%1$d open task</item>
+        <item quantity="other">%1$d open tasks</item>
+    </plurals>
 </resources>

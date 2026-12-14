@@ -585,7 +585,10 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   (počet všetkých otvorených úloh; poznámky s úlohami podľa dňa vzniku, políčko úlohu odškrtne – M12-22 –, text
   otvorí poznámku, filter tagu a dňa platí; importy sa len ukazujú) a štítky medzi týždňami v mesiaci (prvá
   poznámka týždňa s tagom, ktorý má na počítači zapnuté „štítky v kalendári“ – `showInCalendarLabels` v `tags.json`;
-  ťuknutie ju otvorí). Test `CalendarModel.weekLabel`, snímky `open-tasks` a `month-labels`. **Otvorené:** overiť
+  ťuknutie ju otvorí). Test `CalendarModel.weekLabel`, snímky `open-tasks` a `month-labels`. Počet otvorených úloh
+  v rohu dňa (týždeň aj mesiac) berie farbu z pásu, na ktorom stojí – na úzkej bunke telefónu to býval iný než
+  posledný a číslo vyšlo biele na svetlom –, je mimo rámika dneška, v týždni o niečo väčší, a povie ho aj čítačka
+  obrazovky (podnet autora 2026-12-14). **Otvorené:** overiť
   na telefóne (tabuľky s mriežkou: M12-19).
 - 🟨 **M12-11 – Úprava poznámok: bezpečný zápis a fronta úprav (jadro).** ADR 0018. `GraphClient.replace` – nová
   verzia existujúcej poznámky podľa id, len cez verziu, z ktorej úprava vyšla (porovnanie `cTag`, potom nahrávacia
