@@ -64,6 +64,11 @@ internal sealed partial class ScreenshotScript(MainViewModel vm, IScreenshotStag
             await stage.ShotAsync("open-tasks.png");
             await vm.History.ToggleOpenTasksAsync();
 
+            // The day as one page: its notes and the prompts of its Claude Code sessions on one timeline (M9-02).
+            await vm.ToggleDayPageAsync();
+            await stage.ShotAsync("day-page.png", 1500);
+            await vm.ToggleDayPageAsync();
+
             if (claude is not null)
             {
                 // In full view: the prompts with what came of them (M13) need the room the history takes.

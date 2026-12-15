@@ -65,6 +65,7 @@ internal sealed class MarkdownTextEditor : UserControl
     private string? _menuNote; // wiki link under the last right click
     private readonly LineNumberMargin _lineNumbers;
     private readonly QuoteBarMargin _quoteBar; // the quotes' bar when the line numbers, which draw it otherwise, are off
+    private readonly TimelineMargin _timeline;
     private readonly MarkerChips _chips;
     private int _caretLine;
     private int _maxLineLength;
@@ -89,8 +90,12 @@ internal sealed class MarkdownTextEditor : UserControl
         _editor.Options.AllowScrollBelowDocument = false; // no empty page after the last line
         _lineNumbers = new LineNumberMargin(this);
         _editor.TextArea.LeftMargins.Insert(0, _lineNumbers);
+        _timeline = new TimelineMargin(this) { IsVisible = false };
+        _editor.TextArea.LeftMargins.Insert(1, _timeline);
         _quoteBar = new QuoteBarMargin(this) { IsVisible = false };
         _editor.TextArea.LeftMargins.Add(_quoteBar);
+        _editor.TextArea.TextView.BackgroundRenderers.Add(new TimelineRules(this));
+        _editor.TextArea.AddHandler(PointerMovedEvent, OnTimelinePointerMoved, RoutingStrategies.Tunnel);
         _chips = new MarkerChips(this, _editor.TextArea.TextView);
         _editor.TextArea.Caret.PositionChanged += (_, _) => OnCaretMoved();
         _editor.ContextMenu = BuildContextMenu();
@@ -295,10 +300,113 @@ internal sealed class MarkdownTextEditor : UserControl
         get => _lineNumbers.IsVisible;
         set
         {
-            _lineNumbers.IsVisible = value;
-            _quoteBar.IsVisible = !value;
+            // The day page has its timeline where the numbers would be.
+            _lineNumbers.IsVisible = value && _timelinePage is null;
+            _quoteBar.IsVisible = !_lineNumbers.IsVisible;
         }
     }
+
+    /// <summary>
+    /// The day page shown by this editor (M9-02), set before its text is loaded: the timeline's margin takes the
+    /// place of the line numbers, the header of each event is drawn as one and a rule parts the events. Null for a note.
+    /// </summary>
+    public WolfMark.Core.Notes.DayPage? Timeline
+    {
+        get => _timelinePage;
+        set
+        {
+            _timelinePage = value;
+            _visibleLines = (-1, -1); // another page: its lines in view are reported anew
+            _timeline.IsVisible = value is not null;
+            if (value is not null)
+            {
+                _lineNumbers.IsVisible = false;
+                _quoteBar.IsVisible = true;
+            }
+
+            _timeline.InvalidateMeasure();
+            _timeline.InvalidateVisual();
+        }
+    }
+
+    private WolfMark.Core.Notes.DayPage? _timelinePage;
+    private WolfMark.Core.Notes.DayPage? _pageFolds; // the page whose folds are in _quotes
+    private long _foldToggled; // when a fold was last opened or closed (a second click right after picks no line)
+
+    /// <summary>The words drawn at the right end of an event's header: a click on the header opens the note it came from.</summary>
+    public string TimelineOpenText { get; set; } = "Open";
+
+    /// <summary>A fold of a long note of the day page, not a quote's: its toggle is under the event's time.</summary>
+    internal bool IsPageFold(QuoteFold fold) => _pageFolds is { } page && ReferenceEquals(page.FoldStartingAt(fold.FirstLine), fold);
+
+    /// <summary>The fold of the long note whose text starts at a line (1-based), and whether it is opened.</summary>
+    internal (QuoteFold Fold, bool Open)? PageFoldStartingAt(int lineNumber) =>
+        _mode == EditorMode.Formatted && _pageFolds?.FoldStartingAt(lineNumber - 1) is { } fold ? (fold, _openQuotes.Contains(fold.FirstLine)) : null;
+
+    /// <summary>The toggle under an event's time: opens a folded note, or folds an opened one. The header stays where it is.</summary>
+    internal void TogglePageFold(QuoteFold fold)
+    {
+        if (!_openQuotes.Contains(fold.FirstLine))
+        {
+            OpenQuote(fold.FirstLine);
+            return;
+        }
+
+        _foldToggled = Environment.TickCount64;
+        _openQuotes.Remove(fold.FirstLine);
+        var doc = _editor.Document;
+        if (fold.LastLine < doc.LineCount)
+        {
+            var hiddenFrom = doc.GetLineByNumber(fold.FirstHidden + 1).Offset;
+            var hiddenTo = doc.GetLineByNumber(fold.LastLine + 1).EndOffset;
+            if ((_editor.CaretOffset >= hiddenFrom && _editor.CaretOffset <= hiddenTo)
+                || (_editor.SelectionLength > 0 && _editor.SelectionStart <= hiddenTo && _editor.SelectionStart + _editor.SelectionLength >= hiddenFrom))
+            {
+                // A caret left in the lines that go would open the fold at once.
+                _editor.SelectionLength = 0;
+                _editor.CaretOffset = doc.GetLineByNumber(fold.FirstHidden).EndOffset;
+            }
+        }
+
+        UpdateTableFolds();
+        UpdateQuoteFolds();
+        Redraw();
+    }
+
+    /// <summary>The colour of the lanes of the day page (the tag of Claude Code).</summary>
+    public Color TimelineLaneColor { get; set; } = Colors.Gray;
+
+    /// <summary>The colour by the header of a note without a tag.</summary>
+    public Color TimelineUntaggedColor { get; set; } = Colors.Gray;
+
+    /// <summary>What is behind the page: the ring that ends a lane is filled with it.</summary>
+    public Color TimelineBackground { get; set; } = Colors.White;
+
+    /// <summary>
+    /// A line of the day page was picked (0-based): a click on the header of an event, a double click anywhere in it.
+    /// </summary>
+    public event EventHandler<int>? LineActivated;
+
+    /// <summary>The hand over the header of an event: a click on it opens the note.</summary>
+    private void OnTimelinePointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_timelinePage is not { } page)
+        {
+            return;
+        }
+
+        var over = _editor.GetPositionFromPoint(e.GetPosition(_editor)) is { } at && page.HeaderAt(at.Line - 1) is not null;
+        if (over != _overTimelineHeader)
+        {
+            _overTimelineHeader = over;
+            _editor.TextArea.TextView.Cursor = new Cursor(over ? StandardCursorType.Hand : StandardCursorType.Ibeam);
+        }
+    }
+
+    private bool _overTimelineHeader;
+
+    /// <summary>The header of an event of the day page at a line (1-based), or null.</summary>
+    internal WolfMark.Core.Notes.DaySection? TimelineHeaderAt(int lineNumber) => _timelinePage?.HeaderAt(lineNumber - 1);
 
     /// <summary>1-based line of the caret (the line-number margin draws it darker, the chips sit on it).</summary>
     internal int CaretLine => _caretLine;
@@ -323,8 +431,46 @@ internal sealed class MarkdownTextEditor : UserControl
 
     public void ScrollToStart() => _editor.ScrollToHome();
 
+    /// <summary>
+    /// The lines in view changed (0-based, first and last): the strip above the day page shows where in the day
+    /// the reader is. Raised only for another range than the last one.
+    /// </summary>
+    public event EventHandler<(int First, int Last)>? VisibleLinesChanged;
+
+    private (int First, int Last) _visibleLines = (-1, -1);
+
+    private void ReportVisibleLines()
+    {
+        var view = _editor.TextArea.TextView;
+        if (VisibleLinesChanged is null || !view.VisualLinesValid || view.VisualLines.Count == 0)
+        {
+            return;
+        }
+
+        var range = (view.VisualLines[0].FirstDocumentLine.LineNumber - 1, view.VisualLines[^1].LastDocumentLine.LineNumber - 1);
+        if (range != _visibleLines)
+        {
+            _visibleLines = range;
+            VisibleLinesChanged(this, range);
+        }
+    }
+
+    /// <summary>Scrolls a line (0-based) to the top of the view – an event of the day page picked on the strip.</summary>
+    public void ScrollToLine(int line)
+    {
+        var doc = _editor.Document;
+        if (doc.LineCount == 0)
+        {
+            return;
+        }
+
+        var top = _editor.TextArea.TextView.GetVisualTopByDocumentLine(Math.Clamp(line + 1, 1, doc.LineCount));
+        _editor.ScrollToVerticalOffset(Math.Max(0, top - 6));
+    }
+
     private void UpdateOverflow()
     {
+        ReportVisibleLines();
         var view = _editor.TextArea.TextView;
         var more = view.VerticalOffset + view.Bounds.Height < view.DocumentHeight - 1;
         if (more != HasMoreBelow)
@@ -463,7 +609,13 @@ internal sealed class MarkdownTextEditor : UserControl
         }
 
         var cached = _lines[index];
-        return cached.Text.Length == line.Length && cached.Text == _editor.Document.GetText(line) ? cached.Tokens : null;
+        if (cached.Text.Length != line.Length || cached.Text != _editor.Document.GetText(line))
+        {
+            return null;
+        }
+
+        // The header of an event of the day page is a label, not Markdown: a project named "my_project_" is no emphasis.
+        return _timelinePage?.HeaderAt(index) is null ? cached.Tokens : [];
     }
 
     internal List<MarkupSegment> SegmentsOf(DocumentLine line)
@@ -606,6 +758,12 @@ internal sealed class MarkdownTextEditor : UserControl
             t.Kind is MarkdownTokenKind.CodeFence or MarkdownTokenKind.CodeBlock or MarkdownTokenKind.FrontMatter));
         _activeTable = ActiveTable();
         _quotes = QuoteFold.Find(lines.Length, i => QuoteFold.IsQuoteLine(lines[i].Tokens), i => lines[i].Text);
+        // The day page: its long notes fold too – while the text lexed is that page's.
+        _pageFolds = _timelinePage is { Folds.Count: > 0 } page && page.LineCount == lines.Length ? page : null;
+        if (_pageFolds is not null)
+        {
+            _quotes = QuoteFold.Merge(_pageFolds.Folds, _quotes);
+        }
         OpenQuoteAtCaret();
         UpdateTableFolds(); // after the quotes: a table a folded quote cuts is no grid
         UpdateQuoteFolds();
@@ -705,6 +863,7 @@ internal sealed class MarkdownTextEditor : UserControl
     internal QuoteFold? OpenQuoteEndingAt(int lineNumber) =>
         _mode == EditorMode.Formatted && _openQuotes.Count > 0 && QuoteFold.At(_quotes, lineNumber - 1) is { } fold
         && fold.LastLine == lineNumber - 1 && _openQuotes.Contains(fold.FirstLine) && fold.LastLine < _editor.Document.LineCount
+        && !IsPageFold(fold) // a note of the day page is folded again by the toggle under its time
         && TokensOf(_editor.Document.GetLineByNumber(lineNumber)) is not null ? fold : null;
 
     /// <summary>
@@ -715,6 +874,7 @@ internal sealed class MarkdownTextEditor : UserControl
     /// </summary>
     internal void CloseQuote(int firstLine, double pointerY)
     {
+        _foldToggled = Environment.TickCount64;
         if (!_openQuotes.Remove(firstLine) || QuoteFold.At(_quotes, firstLine) is not { } fold || fold.LastLine >= _editor.Document.LineCount)
         {
             return;
@@ -750,6 +910,7 @@ internal sealed class MarkdownTextEditor : UserControl
     /// <summary>A click on the row of a folded quote.</summary>
     internal void OpenQuote(int firstLine)
     {
+        _foldToggled = Environment.TickCount64;
         if (_openQuotes.Add(firstLine))
         {
             UpdateTableFolds(); // its tables can be grids now
@@ -1173,6 +1334,21 @@ internal sealed class MarkdownTextEditor : UserControl
                 ? MarkdownLinks.WebUrlAt(_editor.Document.GetText(atLine), atTokens, at.Column - 1)
                 : null;
             _menuNote = _menuLink is null ? WikiLinkAt(e.GetPosition(_editor)) : null;
+            return;
+        }
+
+        if (_timelinePage is { } page && e.KeyModifiers == KeyModifiers.None
+            && e.GetCurrentPoint(_editor).Properties.IsLeftButtonPressed
+            && _editor.GetPositionFromPoint(e.GetPosition(_editor)) is { } picked
+            && (e.ClickCount == 2 || (e.ClickCount == 1 && page.HeaderAt(picked.Line - 1) is not null)))
+        {
+            if (e.ClickCount == 2 && Environment.TickCount64 - _foldToggled < 600)
+            {
+                return; // the second click of two on a fold's row: no line was picked
+            }
+
+            e.Handled = true;
+            LineActivated?.Invoke(this, picked.Line - 1);
             return;
         }
 

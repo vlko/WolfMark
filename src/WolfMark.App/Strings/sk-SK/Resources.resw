@@ -678,6 +678,54 @@
   <data name="Editor_Modified" xml:space="preserve">
     <value>upravené {0}</value>
   </data>
+  <data name="Day_Open" xml:space="preserve">
+    <value>Stránka dňa: celý deň na jednej stránke (Ctrl+Shift+D)</value>
+  </data>
+  <data name="Day_Close" xml:space="preserve">
+    <value>Zavrieť stránku dňa (Ctrl+Shift+D, Esc)</value>
+  </data>
+  <data name="Day_Button" xml:space="preserve">
+    <value>Deň</value>
+  </data>
+  <data name="Day_Title" xml:space="preserve">
+    <value>Stránka dňa</value>
+  </data>
+  <data name="Day_Notes" xml:space="preserve">
+    <value>poznámky</value>
+  </data>
+  <data name="Day_OpenNote" xml:space="preserve">
+    <value>Otvoriť</value>
+  </data>
+  <data name="Settings_WorkHours" xml:space="preserve">
+    <value>Pracovný čas</value>
+  </data>
+  <data name="Settings_WorkHoursEnabled" xml:space="preserve">
+    <value>Vyznačiť čas mimo pracovných hodín na stránke dňa</value>
+  </data>
+  <data name="Settings_WorkFrom" xml:space="preserve">
+    <value>Od</value>
+  </data>
+  <data name="Settings_WorkTo" xml:space="preserve">
+    <value>Do</value>
+  </data>
+  <data name="Settings_WorkDays" xml:space="preserve">
+    <value>Pracovné dni</value>
+  </data>
+  <data name="Day_Finished" xml:space="preserve">
+    <value>dokončené</value>
+  </data>
+  <data name="Day_Edited" xml:space="preserve">
+    <value>upravené</value>
+  </data>
+  <data name="Day_Empty" xml:space="preserve">
+    <value>Na tento deň nie sú poznámky</value>
+  </data>
+  <data name="Day_Previous" xml:space="preserve">
+    <value>Predchádzajúci deň s poznámkami</value>
+  </data>
+  <data name="Day_Next" xml:space="preserve">
+    <value>Nasledujúci deň s poznámkami</value>
+  </data>
   <data name="FullView_Enter" xml:space="preserve">
     <value>Celé okno (F11)</value>
   </data>

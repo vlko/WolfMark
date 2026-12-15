@@ -45,6 +45,17 @@ internal sealed class SettingsEdit
 
     public EditorMode DefaultEditorMode { get; set; }
 
+    /// <summary>Shade the time outside the working hours on the day page.</summary>
+    public bool WorkHoursEnabled { get; set; }
+
+    /// <summary>Minutes of the day.</summary>
+    public int WorkFrom { get; set; }
+
+    public int WorkTo { get; set; }
+
+    /// <summary>The working days as <see cref="DayOfWeek"/> numbers.</summary>
+    public List<int> WorkDays { get; set; } = [];
+
     public bool ClaudeEnabled { get; set; }
 
     /// <summary>As typed; blank = the default <c>~/.claude</c>.</summary>
@@ -72,6 +83,14 @@ internal sealed class SettingsEdit
     /// <summary>Replace the key: phones that have the old one read the new one from the notes folder.</summary>
     public bool ShareNewKey { get; set; }
 
+    /// <summary>The times offered for the working hours: every half hour of the day, and what a settings file says besides.</summary>
+    public static int[] WorkTimeChoices(params int[] current) =>
+        [.. Enumerable.Range(0, 49).Select(i => i * 30).Concat(current.Where(m => m is >= 0 and <= 24 * 60)).Distinct().Order()];
+
+    /// <summary>"8:00", "17:30", "24:00".</summary>
+    public static string WorkTimeText(int minutes) =>
+        (minutes / 60).ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + (minutes % 60).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+
     public static SettingsEdit From(LocalSettings s) => new()
     {
         Theme = s.Theme,
@@ -88,6 +107,10 @@ internal sealed class SettingsEdit
         EditorFontSize = s.EditorFontSize,
         EditorMaxLineLength = s.EditorMaxLineLength,
         DefaultEditorMode = s.DefaultEditorMode,
+        WorkHoursEnabled = s.WorkHours.Enabled,
+        WorkFrom = s.WorkHours.From,
+        WorkTo = s.WorkHours.To,
+        WorkDays = [.. s.WorkHours.Days],
         ClaudeEnabled = s.ClaudeCode.Enabled,
         ClaudeDirectory = s.ClaudeCode.ClaudeDirectory,
         ClaudeExcludedProjects = string.Join(Environment.NewLine, s.ClaudeCode.ExcludedProjects),
@@ -155,6 +178,16 @@ internal sealed class SettingsEdit
             : s.EditorFontSize;
         s.EditorMaxLineLength = Math.Max(0, EditorMaxLineLength);
         s.DefaultEditorMode = DefaultEditorMode;
+        s.WorkHours.Enabled = WorkHoursEnabled;
+        // Hours that make no sense (the end not after the start) keep what was there.
+        var (from, to) = (Math.Clamp(WorkFrom, 0, 24 * 60), Math.Clamp(WorkTo, 0, 24 * 60));
+        if (from < to)
+        {
+            s.WorkHours.From = from;
+            s.WorkHours.To = to;
+        }
+
+        s.WorkHours.Days = [.. WorkDays.Where(d => d is >= 0 and <= 6).Distinct().Order()];
         cc.Enabled = ClaudeEnabled;
         cc.ClaudeDirectory = directory;
         cc.ExcludedProjects = excluded;

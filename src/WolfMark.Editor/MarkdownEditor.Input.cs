@@ -651,6 +651,19 @@ public sealed partial class MarkdownEditor
             return;
         }
 
+        if (TimelineToggleAt(point.Position) is { } toggled)
+        {
+            ToggleTimelineFold(toggled);
+            e.Handled = true;
+            return;
+        }
+
+        if (!IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift) && TimelineHeaderClicked(point.Position))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift) && WikiLinkAt(OffsetAt(point.Position)) is { } note)
         {
             // Ctrl+click follows a wiki link; a plain click places the caret in it, so it can be edited.
@@ -728,6 +741,12 @@ public sealed partial class MarkdownEditor
         if (TryOpenPictureAt(e.GetPosition(_canvas)) || TaskBoxAt(e.GetPosition(_canvas)) is not null)
         {
             return; // a double-click on a task box toggles it twice (each press), no word selection
+        }
+
+        if (TimelineDoubleClicked(e.GetPosition(_canvas)))
+        {
+            e.Handled = true;
+            return;
         }
 
         var offset = OffsetAt(e.GetPosition(_canvas));

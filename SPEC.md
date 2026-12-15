@@ -240,6 +240,7 @@ Správanie:
 - **Po spustení** sa otvorí posledná upravovaná poznámka s kurzorom na konci.
 - **Kalendárová lišta:** dni aktuálneho týždňa, pri každom dni počet záznamov a farebné prúžky tagov. Klik na deň → filtruje históriu na daný deň a otvorí jeho poslednú poznámku. Šípky/scroll posúvajú týždne.
 - **Plný kalendár (mesiac):** prepnutie z hlavičky (ikona kalendára alebo `Ctrl+Shift+C`) – samostatné zobrazenie: mesiac a pod ním história cez zvyšok okna, **bez poznámky** (M6-08, rovnako ako na Androide). Klik na deň ho vyberie a zúži históriu, poznámka sa neotvára. Výber poznámky z histórie (aj z vyhľadávania, odkazu, `Ctrl+N`) prepne späť do týždňa s tou poznámkou, pás ukáže jej týždeň. Aplikácia štartuje vždy v týždennom zobrazení.
+- **Stránka dňa** (tlačidlo v hlavičke alebo `Ctrl+Shift+D`, ADR 0022, M9-02): vybraný deň ako jedna stránka na čítanie cez celé okno pod dátumom – bez týždenného pásu, poznámky, histórie a tagov. Časová os: vlastné poznámky v plnom znení na čase vzniku, zvlášť miesto ich poslednej zmeny (titulok), a prompty Claude Code každý na svojom čase s koncom ťahu (trvanie, stopa, odpoveď) ako samostatnou udalosťou; súbežné sedenia majú vlastné dráhy. Nad osou je pevný pás 0–24 h stálej výšky: úseky poznámok (vznik → posledná zmena) a ťahov Claude Code vo farbe tagu (pásmo len pre to, čo deň obsahuje), podfarbený čas mimo pracovných hodín (§4.6), „teraz“, rámik časti dňa, ktorá je práve v okne; klik posunie stránku na udalosť. ‹ › skáču po dňoch, ktoré majú poznámky. Dlhá poznámka alebo prompt (od 8 riadkov) je zložená na 5 riadkov, prepínač „▸ +N“ / „▾“ je pod časom udalosti. Klik na hlavičku udalosti („Otvoriť ↗“) alebo dvojklik do textu otvorí poznámku na tom riadku – pri Claude Code sedenie na danom prompte. `Esc` alebo to isté tlačidlo stránku zavrie.
 - **Dnes:** vráti aplikáciu do stavu po spustení – dnešok, jeho týždeň a mesiac, žiadny filter (tag, deň, otvorené úlohy), dnešná posledná poznámka; týždenný/mesačný režim nemení.
 - **História:** virtualizovaný `ItemsRepeater`/`ListView`, nekonečný scroll (stránkovanie z indexu), farebný pruh tagu, dátum, čas, titulok, náhľad. Filtrovanie podľa tagu (klik na tag) a dňa. Klik → otvorí v editore.
 - **Celé okno** (`F11`, na macOS `Ctrl+Cmd+F`, alebo tlačidlo pred `+`): dátum aj ovládanie kalendára sa skryjú, navrchu ostane riadok s časom vytvorenia a úpravy a `×`, z hlavičky len formátovanie a editor; tagy, kalendár, história a časy vľavo zmiznú. `F11`/`Esc`/`×` vráti rozloženie, režim sa nepamätá.
@@ -254,6 +255,7 @@ Správanie:
 - Farby tagov, premenovanie tagu (hromadné premenovanie súborov), zlúčenie tagov.
 - Claude Code sync: zapnúť/vypnúť, cesta k `~/.claude`, filter projektov, interval, import záverečnej odpovede, import zhrnutia po `/compact`.
 - Spúšťanie pri štarte Windows, globálna skratka rýchleho zápisu.
+- Pracovný čas: hodiny od–do a pracovné dni v týždni (predvolene Po–Pi 8:00–17:00); stránka dňa podfarbí čas mimo nich. Miestne nastavenie.
 - Index: stav, „Znovu postaviť“, voľba embedding modelu.
 
 ### 4.7 Synchronizácia z Claude Code (`WolfMark.Sync.ClaudeCode`)
@@ -362,7 +364,7 @@ Rozdelené podľa priority; zaradené do backlogu ako samostatné míľniky aleb
 - **Úlohy:** `- [ ]` v poznámkach sa počítajú, kalendár ukazuje otvorené úlohy, pohľad „Nedokončené“ (ako „Outstanding“ v referencii) naprieč dňami.
 - **Wiki odkazy** `[[2026-10-15]]` a `[[praca_1403]]`, spätné odkazy pod poznámkou.
 - **Šablóny** pre nový deň/tag (napr. tag `meeting` → predvyplnená štruktúra).
-- **Denný prehľad:** pohľad na celý deň – všetky poznámky dňa za sebou ako jedna stránka (Journal štýl).
+- **Denný prehľad:** pohľad na celý deň – všetky poznámky dňa za sebou ako jedna stránka (Journal štýl). *Hotové ako „stránka dňa“ – §4.5, ADR 0022.*
 - **Export** dňa/týždňa/tagu do jedného `.md` alebo PDF (napr. pre týždenný report).
 - **Podobné poznámky** pod editorom – využitie vektorového indexu („k tejto téme si písal 3. 9.“).
 - Jump list v taskbare (Nová poznámka, Dnes, Vyhľadať) a protokol `wolfmark://` (otvorenie konkrétneho dňa/poznámky z iných aplikácií).

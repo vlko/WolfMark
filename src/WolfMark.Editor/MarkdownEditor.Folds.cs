@@ -25,7 +25,14 @@ public sealed partial class MarkdownEditor
     /// <summary>The text of the row under an opened fold that closes it again.</summary>
     public string FoldLessText { get; set; } = "Show less";
 
-    private List<QuoteFold> Folds => _folds ??= QuoteFold.Find(_doc.LineCount, line => QuoteFold.IsQuoteLine(_doc.GetTokenArray(line)), _doc.GetLineText);
+    private List<QuoteFold> Folds => _folds ??= FindFolds();
+
+    /// <summary>The long quotes and, on the day page, its long notes (<see cref="PageFolds"/>).</summary>
+    private List<QuoteFold> FindFolds()
+    {
+        var quotes = QuoteFold.Find(_doc.LineCount, line => QuoteFold.IsQuoteLine(_doc.GetTokenArray(line)), _doc.GetLineText);
+        return PageFolds is { Count: > 0 } page ? QuoteFold.Merge(page, quotes) : quotes;
+    }
 
     /// <summary>The text changed: folds are found again when next asked for.</summary>
     private void InvalidateFolds() => _folds = null;
@@ -58,7 +65,9 @@ public sealed partial class MarkdownEditor
     /// <summary>The opened fold that ends with this line: the row that closes it stands under the line.</summary>
     private QuoteFold? OpenFoldEndingAt(int line) =>
         _mode == MarkdownEditorMode.Formatted && _openFolds.Count > 0 && _lines.Count > 0
-        && QuoteFold.At(Folds, line) is { } fold && fold.LastLine == line && _openFolds.Contains(fold.FirstLine) ? fold : null;
+        && QuoteFold.At(Folds, line) is { } fold && fold.LastLine == line && _openFolds.Contains(fold.FirstLine)
+        && !IsPageFold(fold) // a note of the day page is folded again by the toggle under its time
+            ? fold : null;
 
     /// <summary>The room under a line for the row that closes its fold.</summary>
     private double FoldCloseHeight(int line) => OpenFoldEndingAt(line) is null ? 0 : _emptyLineHeight + FoldRowGap;
@@ -89,6 +98,7 @@ public sealed partial class MarkdownEditor
     /// </summary>
     private void CloseFold(QuoteFold fold, double pointerY)
     {
+        _foldToggled = Environment.TickCount64;
         var inView = pointerY - _scroll.VerticalOffset;
         _openFolds.Remove(fold.FirstLine);
         _topsDirty = true;
@@ -164,6 +174,7 @@ public sealed partial class MarkdownEditor
 
     private void OpenFold(QuoteFold fold)
     {
+        _foldToggled = Environment.TickCount64;
         var anchor = ViewAnchor();
         _openFolds.Add(fold.FirstLine);
         _topsDirty = true;
@@ -197,7 +208,10 @@ public sealed partial class MarkdownEditor
 
     private void DrawFoldRow(CanvasDrawingSession ds, QuoteFold fold, double top)
     {
-        var text = "▸ " + FoldMoreText.Replace("{0}", fold.HiddenCount.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        // A folded note of the day page: only a mark that the text goes on – the toggle is under the event's time.
+        var text = IsPageFold(fold)
+            ? "⋯"
+            : "▸ " + FoldMoreText.Replace("{0}", fold.HiddenCount.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
         using var layout = new CanvasTextLayout(ds, text, _format, _layoutWidth, 0) { WordWrapping = CanvasWordWrapping.NoWrap };
         layout.SetFontSize(0, text.Length, (float)_theme.FontSize * 0.9f);
         ds.DrawTextLayout(layout, (float)PadLeft, (float)(top + FoldRowGap), _theme.Link);

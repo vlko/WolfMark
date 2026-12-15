@@ -339,9 +339,16 @@ public sealed partial class MarkdownEditor
             RecreateFormat();
         }
 
-        var presentation = LinePresentation.Create(_doc.GetLineText(line), _doc.GetTokens(line), _mode == MarkdownEditorMode.Formatted);
+        // The header of an event of the day page is a label, not Markdown: a project named "my_project_" is no emphasis.
+        var header = TimelineHeader(line);
+        var presentation = LinePresentation.Create(_doc.GetLineText(line), header is null ? _doc.GetTokens(line) : Array.Empty<MarkdownToken>(), _mode == MarkdownEditorMode.Formatted);
         var layout = new CanvasTextLayout(CanvasDevice.GetSharedDevice(), presentation.Text, _format, _layoutWidth, 0);
         ApplyStyles(layout, presentation, _theme);
+        if (header is not null)
+        {
+            StyleTimelineHeader(layout, presentation.Text.Length, header);
+        }
+
         DimTableSyntax(line, layout, presentation);
         view.Presentation = presentation;
         view.Layout = layout;

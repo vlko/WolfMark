@@ -86,15 +86,65 @@ public sealed class HistoryService(IndexDatabase db)
             cmd => cmd.With("$d", SqliteExtensions.FormatDay(day)),
             ct);
 
-    public Task<IReadOnlyList<NoteSummary>> GetDayAsync(DateOnly day, CancellationToken ct) =>
+    /// <summary>The notes of a day in the order they were created – the day page (M9-02); narrowed by the tag when one is given.</summary>
+    public Task<IReadOnlyList<NoteSummary>> GetDayAsync(DateOnly day, CancellationToken ct, string? tag = null) =>
         db.ReadAsync<IReadOnlyList<NoteSummary>>(
             c =>
             {
-                using var cmd = c.Command($"SELECT {NoteSummaryReader.Columns} FROM notes n WHERE n.day = $d ORDER BY n.created_at;")
+                using var cmd = c.Command($"SELECT {NoteSummaryReader.Columns} FROM notes n WHERE n.day = $d{TagFilter(tag)} ORDER BY n.created_at, n.id;")
                     .With("$d", SqliteExtensions.FormatDay(day));
+                WithTag(cmd, tag);
                 return NoteSummaryReader.ReadAll(cmd);
             },
             ct);
+
+    /// <summary>
+    /// Notes of other days whose file was last changed within [<paramref name="fromUtcTicks"/>, <paramref name="toUtcTicks"/>)
+    /// – the day page shows where the reader came back to an older note. The newest <paramref name="limit"/> of them.
+    /// </summary>
+    public Task<IReadOnlyList<NoteSummary>> GetChangedOnDayAsync(DateOnly day, long fromUtcTicks, long toUtcTicks, string? tag, int limit, CancellationToken ct) =>
+        db.ReadAsync<IReadOnlyList<NoteSummary>>(
+            c =>
+            {
+                using var cmd = c.Command($"""
+                    SELECT {NoteSummaryReader.Columns} FROM notes n
+                    WHERE n.file_mtime >= $from AND n.file_mtime < $to AND n.day <> $d AND n.source <> $cc{TagFilter(tag)}
+                    ORDER BY n.file_mtime DESC, n.id DESC LIMIT $limit;
+                    """)
+                    .With("$from", fromUtcTicks).With("$to", toUtcTicks).With("$d", SqliteExtensions.FormatDay(day))
+                    .With("$cc", NoteSources.ClaudeCode).With("$limit", limit);
+                WithTag(cmd, tag);
+                return NoteSummaryReader.ReadAll(cmd);
+            },
+            ct);
+
+    /// <summary>
+    /// The nearest day before or after <paramref name="day"/> that has a note (of the tag, when one is given); null
+    /// when there is none that way. What ‹ › of the day page move by.
+    /// </summary>
+    public Task<DateOnly?> GetAdjacentDayAsync(DateOnly day, bool forward, string? tag, CancellationToken ct) =>
+        db.ReadAsync<DateOnly?>(
+            c =>
+            {
+                using var cmd = c.Command(forward
+                    ? $"SELECT min(n.day) FROM notes n WHERE n.day > $d{TagFilter(tag)};"
+                    : $"SELECT max(n.day) FROM notes n WHERE n.day < $d{TagFilter(tag)};")
+                    .With("$d", SqliteExtensions.FormatDay(day));
+                WithTag(cmd, tag);
+                return cmd.ExecuteScalar() is string found ? SqliteExtensions.ParseDay(found) : null;
+            },
+            ct);
+
+    private static string TagFilter(string? tag) =>
+        tag is null ? string.Empty : " AND EXISTS (SELECT 1 FROM note_tags t WHERE t.note_id = n.id AND t.tag_key = $tag)";
+
+    private static void WithTag(Microsoft.Data.Sqlite.SqliteCommand cmd, string? tag)
+    {
+        if (tag is not null)
+        {
+            cmd.With("$tag", TagName.ToKey(tag));
+        }
+    }
 
     /// <summary>What Settings → OneDrive shows: how much of the folder the index knows, and when it was last checked.</summary>
     public Task<IndexStats> GetStatsAsync(CancellationToken ct) =>

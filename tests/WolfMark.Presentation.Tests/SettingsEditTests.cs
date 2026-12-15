@@ -21,6 +21,37 @@ public sealed class SettingsEditTests
     }
 
     [Fact]
+    public void Working_hours_are_written_without_a_restart_and_nonsense_keeps_what_was_there()
+    {
+        var s = new LocalSettings();
+        var edit = SettingsEdit.From(s);
+        Assert.Equal((true, 480, 1020), (edit.WorkHoursEnabled, edit.WorkFrom, edit.WorkTo));
+        Assert.Equal([1, 2, 3, 4, 5], edit.WorkDays);
+
+        edit.WorkFrom = 420;
+        edit.WorkTo = 930;
+        edit.WorkDays = [6, 1, 1, 9, 3];
+        edit.WorkHoursEnabled = false;
+        Assert.False(edit.ApplyTo(s));
+        Assert.Equal((false, 420, 930), (s.WorkHours.Enabled, s.WorkHours.From, s.WorkHours.To));
+        Assert.Equal([1, 3, 6], s.WorkHours.Days);
+
+        // The end not after the start: the hours stay, the rest is written.
+        edit = SettingsEdit.From(s);
+        edit.WorkFrom = 1000;
+        edit.WorkTo = 600;
+        edit.WorkHoursEnabled = true;
+        edit.ApplyTo(s);
+        Assert.Equal((true, 420, 930), (s.WorkHours.Enabled, s.WorkHours.From, s.WorkHours.To));
+
+        // The choices: every half hour, and a time a settings file says besides.
+        var choices = SettingsEdit.WorkTimeChoices(495, 1020);
+        Assert.Equal(50, choices.Length);
+        Assert.Contains(495, choices);
+        Assert.Equal(["0:00", "8:15", "24:00"], new[] { 0, 495, 1440 }.Select(SettingsEdit.WorkTimeText));
+    }
+
+    [Fact]
     public void Appearance_and_editor_changes_apply_without_a_restart()
     {
         var s = new LocalSettings();

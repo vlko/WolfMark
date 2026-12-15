@@ -33,6 +33,7 @@ internal sealed partial class MainWindow : Window
     private readonly Grid _titleBar;
     private readonly List<FrameworkElement> _titleBarInteractive = [];
     private readonly MarkdownEditor _editor = new();
+    private DayPageView? _dayPage;
     private readonly Grid _editorCell;
     private FindBar? _findBar; // built on the first Ctrl+F – not part of the start
     private readonly bool _startupEditorBuilt = StartupTimeline.MarkInline("window: editor control (Win2D)");
@@ -608,6 +609,7 @@ internal sealed partial class MainWindow : Window
     private void UpdateEditorTheme()
     {
         EditorSetup.ApplyTheme(_editor, _host);
+        _dayPage?.ApplyTheme();
         foreach (var window in _externalWindows.Values)
         {
             window.ApplyEditorTheme();
@@ -770,28 +772,48 @@ internal sealed partial class MainWindow : Window
         var editorMinHeight = editorRow.MinHeight;
         var historyHeight = _historyRow.Height;
         var padding = main.Padding;
-        var (wasFull, wasMonth) = (false, false);
+        var (wasFull, wasMonth, wasDay) = (false, false, false);
         _vm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is not (nameof(MainViewModel.IsFullView) or nameof(MainViewModel.IsCalendarExpanded)))
+            if (e.PropertyName is not (nameof(MainViewModel.IsFullView) or nameof(MainViewModel.IsCalendarExpanded) or nameof(MainViewModel.IsDayPage)))
             {
                 return;
             }
 
-            var full = _vm.IsFullView;
-            var month = _vm.IsCalendarExpanded && !full;
-            if (full == wasFull && month == wasMonth)
+            // The day page (M9-02) wins over both: the date row stays, everything under it makes room for the page.
+            var day = _vm.IsDayPage;
+            var full = _vm.IsFullView && !day;
+            var month = _vm.IsCalendarExpanded && !full && !day;
+            if (full == wasFull && month == wasMonth && day == wasDay)
             {
                 return;
             }
 
-            if (!wasFull && !wasMonth)
+            if (!wasFull && !wasMonth && !wasDay)
             {
                 historyHeight = _historyRow.Height; // the splitter may have moved it
             }
 
-            (wasFull, wasMonth) = (full, month);
+            (wasFull, wasMonth, wasDay) = (full, month, day);
             static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+            if (day || _dayPage is not null)
+            {
+                EnsureDayPage(main).Element.Visibility = Shown(day);
+            }
+
+            if (day)
+            {
+                _fullViewBar.Visibility = Visibility.Collapsed;
+                foreach (var element in (ReadOnlySpan<FrameworkElement>)[_calendar, history, rail, splitter, notePanel, editorPane])
+                {
+                    element.Visibility = Visibility.Collapsed;
+                }
+
+                _dateRow.Visibility = Visibility.Visible;
+                main.Padding = new Thickness(padding.Left, padding.Top, padding.Left, padding.Bottom);
+                return; // the page takes the focus when it shows its day (DayPageView.Show)
+            }
+
             _fullViewBar.Visibility = Shown(full);
             foreach (var element in (ReadOnlySpan<FrameworkElement>)[_dateRow, _calendar, gutter, history, rail])
             {
@@ -822,6 +844,21 @@ internal sealed partial class MainWindow : Window
                 DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, _calendar.TakeFocus);
             }
         };
+    }
+
+    /// <summary>The day page under the date row, over the rows of the calendar, the note and the history; made when first opened.</summary>
+    private DayPageView EnsureDayPage(Grid main)
+    {
+        if (_dayPage is null)
+        {
+            _dayPage = new DayPageView(_vm, zoom => ZoomEditor(zoom.Reset ? null : zoom.Steps));
+            _dayPage.Editor.DrawFailed += (_, ex) => LogDrawFailed(_host.Loggers.CreateLogger(nameof(MarkdownEditor)), ex);
+            Grid.SetRow(_dayPage.Element, 1);
+            Grid.SetRowSpan(_dayPage.Element, 6);
+            main.Children.Add(_dayPage.Element);
+        }
+
+        return _dayPage;
     }
 
     /// <summary>The search palette over the whole window – added last, so it is on top.</summary>
@@ -878,9 +915,22 @@ internal sealed partial class MainWindow : Window
         Accelerator(VirtualKey.E, VirtualKeyModifiers.Control, () =>
             _vm.Editor.Mode = _vm.Editor.Mode == EditorMode.Raw ? EditorMode.Formatted : EditorMode.Raw);
         Accelerator((VirtualKey)188, VirtualKeyModifiers.Control, () => _ = OpenSettingsAsync()); // Ctrl+,
-        // Find and replace in the open note.
-        Accelerator(VirtualKey.F, VirtualKeyModifiers.Control, () => FindBar().Open(replace: false));
-        Accelerator(VirtualKey.H, VirtualKeyModifiers.Control, () => FindBar().Open(replace: true));
+        Accelerator(VirtualKey.D, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => _ = _vm.ToggleDayPageAsync());
+        // Find and replace in the open note – the day page is read, not edited.
+        Accelerator(VirtualKey.F, VirtualKeyModifiers.Control, () =>
+        {
+            if (!_vm.IsDayPage)
+            {
+                FindBar().Open(replace: false);
+            }
+        });
+        Accelerator(VirtualKey.H, VirtualKeyModifiers.Control, () =>
+        {
+            if (!_vm.IsDayPage)
+            {
+                FindBar().Open(replace: true);
+            }
+        });
         Accelerator(VirtualKey.F3, VirtualKeyModifiers.None, () =>
         {
             if (_vm.Find.IsOpen)
@@ -912,12 +962,22 @@ internal sealed partial class MainWindow : Window
             {
                 _vm.IsSearchOpen = false;
             }
+            else if (_vm.IsDayPage)
+            {
+                _ = _vm.ToggleDayPageAsync();
+            }
             else
             {
                 _vm.IsFullView = false;
             }
         });
-        Accelerator(VirtualKey.F11, VirtualKeyModifiers.None, () => _vm.IsFullView = !_vm.IsFullView);
+        Accelerator(VirtualKey.F11, VirtualKeyModifiers.None, () =>
+        {
+            if (!_vm.IsDayPage)
+            {
+                _vm.IsFullView = !_vm.IsFullView;
+            }
+        });
         Accelerator(VirtualKey.Left, VirtualKeyModifiers.Control | VirtualKeyModifiers.Menu, () => _ = _vm.MoveCalendarAsync(-1));
         Accelerator(VirtualKey.Right, VirtualKeyModifiers.Control | VirtualKeyModifiers.Menu, () => _ = _vm.MoveCalendarAsync(1));
 

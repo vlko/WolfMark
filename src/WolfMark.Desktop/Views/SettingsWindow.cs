@@ -239,6 +239,23 @@ internal sealed class SettingsWindow : Window
         var time24 = new ToggleSwitch { IsChecked = s.Use24HourTime, Content = Strings.Get(R.Settings_Use24HourTime) };
         var closeToTray = new ToggleSwitch { IsChecked = s.CloseToTray, Content = Strings.Get(R.Settings_CloseToTray) };
 
+        // Working hours: the day page shades the time outside them (M9-02).
+        var work = s.WorkHours;
+        var workEnabled = new ToggleSwitch { IsChecked = work.Enabled, Content = Strings.Get(R.Settings_WorkHoursEnabled) };
+        var workTimes = SettingsEdit.WorkTimeChoices(work.From, work.To);
+        var workTexts = workTimes.Select(SettingsEdit.WorkTimeText).ToArray();
+        var workFrom = Combo(workTexts, Array.IndexOf(workTimes, work.From));
+        var workTo = Combo(workTexts, Array.IndexOf(workTimes, work.To));
+        workFrom.MinWidth = workTo.MinWidth = 110;
+        var dayNames = WolfMark.Core.Calendar.CalendarMath.WeekdayNames(System.Globalization.CultureInfo.CurrentCulture, abbreviated: true);
+        var workDays = new CheckBox[7]; // Monday first, as the calendar
+        var workDaysRow = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12 };
+        for (var i = 0; i < 7; i++)
+        {
+            workDays[i] = new CheckBox { Content = dayNames[i], IsChecked = work.Days.Contains((i + 1) % 7) };
+            workDaysRow.Children.Add(workDays[i]);
+        }
+
         // Start at sign-in (Linux: an XDG autostart entry – the file is the truth). Not in a demo; portable mode
         // writes nothing to this computer.
         bool? autostartWas = null;
@@ -457,6 +474,10 @@ internal sealed class SettingsWindow : Window
             edit.DateFormatsFromLanguage = dateFormats.IsChecked == true;
             edit.Use24HourTime = time24.IsChecked == true;
             edit.CloseToTray = closeToTray.IsChecked == true;
+            edit.WorkHoursEnabled = workEnabled.IsChecked == true;
+            edit.WorkFrom = workTimes[Math.Max(0, workFrom.SelectedIndex)];
+            edit.WorkTo = workTimes[Math.Max(0, workTo.SelectedIndex)];
+            edit.WorkDays = [.. Enumerable.Range(0, 7).Where(i => workDays[i].IsChecked == true).Select(i => (i + 1) % 7)];
             edit.EditorLineNumbers = lineNumbers.IsChecked == true;
             edit.EditorMonospace = monospace.IsChecked == true;
             edit.EditorFontFamily = font.Text;
@@ -539,6 +560,10 @@ internal sealed class SettingsWindow : Window
                 time24,
                 autostart,
                 closeToTray,
+                Section(Strings.Get(R.Settings_WorkHours)),
+                workEnabled,
+                Ui.HStack(16, Field(Strings.Get(R.Settings_WorkFrom), workFrom), Field(Strings.Get(R.Settings_WorkTo), workTo)),
+                Field(Strings.Get(R.Settings_WorkDays), workDaysRow),
                 Section(Strings.Get(R.Settings_QuickNote)),
                 quickNoteHint,
                 Ui.HStack(8, quickNoteCommand, quickNoteCopy),

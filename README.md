@@ -231,6 +231,17 @@ it had before, without the changes made while portable. Details are in
   are open.
 
   ![Open tasks listed under their notes](docs/screenshots/open-tasks.png)
+- **Day page**: `Ctrl+Shift+D` (or the button next to the calendar's) turns the selected day into one read-only
+  page that fills the window – your notes in full where you wrote them, a short entry where you came back to one
+  later, and every Claude Code prompt at its own time with the end of its turn (how long it took, what it touched,
+  the answer) as an entry of its own. Sessions that ran side by side get a lane each, so what you did while Claude
+  worked stands between a prompt and its end. A long note is folded to its first lines – the toggle under its time
+  opens it. Above it all a strip of the 24 hours shows the day at a glance: notes and turns as bands in their tags'
+  colours, a frame over the part you are reading; a click on it scrolls there. The time outside your working
+  hours (Settings → General → Working hours) is a shade darker, so work done there shows. `‹ ›` move between days that have notes; a click on an entry's header (*Open ↗*), or a double click in
+  its text, opens that note on that line – a Claude Code session at that prompt.
+
+  ![A day as one page: notes and Claude Code turns on one timeline](docs/screenshots/day-page.png)
 - **Editor**: formatted mode hides Markdown markers outside the current line, checkboxes are clickable; raw mode
   keeps the markers visible but muted. Highlighting runs incrementally in the background and never blocks typing.
   Quote, lists, task and code apply to every selected line (code over several lines becomes a fenced block).
@@ -295,6 +306,7 @@ it had before, without the changes made while portable. Details are in
 | `Ctrl`+click | Follow a wiki link `[[…]]` (also *Open linked note* in the right-click menu) |
 | `Win+Shift+N` | Quick note from anywhere – Windows, off until switched on in Settings (the shortcut can be changed) |
 | `Ctrl+Shift+C` | Month view with the history (arrows, `Enter`); again for the week and the note |
+| `Ctrl+Shift+D` | Day page: the selected day as one page; again (or `Esc`) to close it |
 | `Ctrl+Alt+←` / `Ctrl+Alt+→` | Previous / next week |
 | `Ctrl+E` | Raw ↔ formatted mode |
 | `F11` (macOS `Ctrl+Cmd+F`) | Full view: only the formatting buttons and the note (again or `Esc` to leave) |

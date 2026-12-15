@@ -107,6 +107,12 @@ public sealed partial class MarkdownEditor
     /// <summary>The selection in caret-line columns (a selection beyond the line is shown to the IME as the caret).</summary>
     private CoreTextRange ImeSelection()
     {
+        if (_doc.LineCount == 0)
+        {
+            // An editor that got the focus before any text was loaded into it: the model has no line yet.
+            return new CoreTextRange { StartCaretPosition = 0, EndCaretPosition = 0 };
+        }
+
         var line = _doc.GetLineAtOffset(_caret);
         var lineStart = _doc.GetLineStart(line);
         var length = _doc.GetLineText(line).Length;
@@ -121,6 +127,12 @@ public sealed partial class MarkdownEditor
 
     private void OnImeTextRequested(CoreTextEditContext sender, CoreTextTextRequestedEventArgs e)
     {
+        if (_doc.LineCount == 0)
+        {
+            e.Request.Text = string.Empty; // nothing loaded yet (see ImeSelection)
+            return;
+        }
+
         var text = _doc.GetLineText(_doc.GetLineAtOffset(_caret));
         var start = Math.Clamp(e.Request.Range.StartCaretPosition, 0, text.Length);
         var end = Math.Clamp(e.Request.Range.EndCaretPosition, start, text.Length);

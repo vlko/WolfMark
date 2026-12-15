@@ -280,6 +280,23 @@ internal static class SettingsDialog
         // Portable mode writes nothing to this computer's system settings: both integrations are off there.
         var startWithWindows = new ToggleSwitch { IsOn = startupWas, Header = Strings.Get(R.Settings_StartWithWindows), IsEnabled = !LaunchOptions.Current.IsDemo && !isPortable };
         var closeToTray = new ToggleSwitch { IsOn = s.CloseToTray, Header = Strings.Get(R.Settings_CloseToTray) };
+
+        // Working hours: the day page shades the time outside them (M9-02).
+        var work = s.WorkHours;
+        var workEnabled = new ToggleSwitch { IsOn = work.Enabled, Header = Strings.Get(R.Settings_WorkHoursEnabled) };
+        var workTimes = SettingsEdit.WorkTimeChoices(work.From, work.To);
+        var workTexts = workTimes.Select(SettingsEdit.WorkTimeText).ToArray();
+        var workFrom = Combo(workTexts, Array.IndexOf(workTimes, work.From));
+        var workTo = Combo(workTexts, Array.IndexOf(workTimes, work.To));
+        workFrom.MinWidth = workTo.MinWidth = 110;
+        var dayNames = WolfMark.Core.Calendar.CalendarMath.WeekdayNames(System.Globalization.CultureInfo.CurrentCulture, abbreviated: true);
+        var workDays = new CheckBox[7]; // Monday first, as the calendar
+        var workDaysRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        for (var i = 0; i < 7; i++)
+        {
+            workDays[i] = new CheckBox { Content = dayNames[i], IsChecked = work.Days.Contains((i + 1) % 7), MinWidth = 64 };
+            workDaysRow.Children.Add(workDays[i]);
+        }
         var quickNote = QuickNoteShortcut(s.QuickNote, suspendHotkey);
         // .md files: the association of this exe (registry is the truth); Windows confirms the default itself.
         var associationWas = await Task.Run(() => FileAssociation.IsEnabled);
@@ -388,6 +405,10 @@ internal static class SettingsDialog
                 Field(Strings.Get(R.Settings_Language), language),
                 dateFormats,
                 time24,
+                Section(Strings.Get(R.Settings_WorkHours)),
+                workEnabled,
+                Ui.Ui.HStack(16, Field(Strings.Get(R.Settings_WorkFrom), workFrom), Field(Strings.Get(R.Settings_WorkTo), workTo)),
+                Field(Strings.Get(R.Settings_WorkDays), workDaysRow),
                 Section(Strings.Get(R.Settings_System)),
                 startWithWindows,
                 PortableUnavailable(),
@@ -495,6 +516,10 @@ internal static class SettingsDialog
         edit.DateFormatsFromLanguage = dateFormats.IsOn;
         edit.Use24HourTime = time24.IsOn;
         edit.CloseToTray = closeToTray.IsOn;
+        edit.WorkHoursEnabled = workEnabled.IsOn;
+        edit.WorkFrom = workTimes[Math.Max(0, workFrom.SelectedIndex)];
+        edit.WorkTo = workTimes[Math.Max(0, workTo.SelectedIndex)];
+        edit.WorkDays = [.. Enumerable.Range(0, 7).Where(i => workDays[i].IsChecked == true).Select(i => (i + 1) % 7)];
         edit.EditorFontFamily = font.Text;
         edit.EditorMonospace = monospace.IsOn;
         edit.EditorMonoFontFamily = monoFont.Selected;

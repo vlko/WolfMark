@@ -52,7 +52,10 @@ internal sealed class QuoteFoldGenerator(MarkdownTextEditor owner) : VisualLineE
 
         var row = new TextBlock
         {
-            Text = "▸ " + owner.FoldMoreText.Replace("{0}", fold.HiddenCount.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal),
+            // A folded note of the day page: only a mark that the text goes on – the toggle is under the event's time.
+            Text = owner.IsPageFold(fold)
+                ? "⋯"
+                : "▸ " + owner.FoldMoreText.Replace("{0}", fold.HiddenCount.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal),
             FontFamily = theme.Font,
             FontSize = theme.FontSize * 0.9,
             Foreground = new SolidColorBrush(theme.Link),

@@ -340,7 +340,38 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   *Stav:* testy `TaskLinesTests`, `OpenTasksTests`, `IndexerTests`; Desktop overený na snímke (`open-tasks.png`
   pribudla do `--screenshots` a smoke testov); Windows treba vyskúšať na Windows. Otvorené: úlohy s termínom,
   zoradenie podľa priority, odškrtnutie späť zo zoznamu (ide cez Ctrl+Z v editore).
-- ⬜ **M9-02 – 🟡 Denný pohľad** (všetky poznámky dňa ako jedna stránka).
+- 🟨 **M9-02 – 🟡 Stránka dňa** (všetky poznámky dňa ako jedna stránka; ADR 0022). Tlačidlo v hlavičke alebo
+  `Ctrl+Shift+D`: vybraný deň na čítanie cez celé okno pod dátumom, ako časová os. Vlastné poznámky v plnom znení
+  na čase vzniku; zvlášť miesto poslednej zmeny (titulok, aspoň 10 min po vzniku; aj poznámky iných dní zmenené
+  v ten deň) – bez spojovacej čiary. Sedenie Claude Code sa rozpadne na ťahy: prompt a koniec ťahu (trvanie,
+  stopa, odpoveď zložená ako citát) sú dve udalosti, každá na svojom čase; medzi nimi beží dráha sedenia, súbežné
+  sedenia majú každé svoju (najviac 4), otvorený ťah končí prerušovane. Tri pevné stĺpce (čas, dráhy, obsah),
+  udalosti delí vodorovná čiara. ‹ › skáču na predchádzajúci / nasledujúci deň s poznámkami (s tagom: toho tagu),
+  na kraji je šípka neaktívna; DNES ide na dnešok. Klik na hlavičku udalosti alebo dvojklik do textu otvorí
+  poznámku na tom riadku; `Esc` alebo tlačidlo zavrie a okno ukáže deň, kde stránka skončila. Len na čítanie.
+  Dlhá poznámka alebo prompt (od 8 riadkov) je zložená na 5 riadkov; prepínač je v stĺpci času pod časom udalosti
+  („▸ +N“ / „▾“), v texte ostáva len „⋯“. Na konci každej hlavičky je „Otvoriť ↗“ – pri Claude Code skok na daný
+  prompt v sedení.
+  **Prehľad dňa:** nad stránkou pevný vodorovný pás 0–24 h stálej výšky – poznámky (vznik → posledná zmena) a ťahy
+  Claude Code (prompt → koniec) ako úseky vo farbe tagu, značka „teraz“. Pásmo má len to, čo deň obsahuje (deň bez sedení nedrží pre ne miesto);
+  čas mimo pracovných hodín a nepracovné dni sú podfarbené (Nastavenia → Pracovný čas: od–do, dni v týždni;
+  `LocalSettings.WorkHours`, `WorkHours.OffSpans`). Pásma poznámok a
+  Claude Code si výšku delia medzi súbežné veci (aj 10 sedení naraz). Klik posunie stránku na udalosť; rámik na
+  páse ukazuje, ktorá časť dňa je práve v okne (`DayStrip`, `DayStripLayout`, `DayStripView`).
+  Logika: `SessionNoteTurns`, `DayPage` (Core), `HistoryService.GetDayAsync` / `GetChangedOnDayAsync` /
+  `GetAdjacentDayAsync`, `DayPageViewModel`, `MainViewModel.ToggleDayPageAsync`; kreslenie osi v editoroch
+  (`MarkdownEditor.Timeline.cs`, `TimelineMargin`).
+  *AK:* deň s dvoma súbežnými sedeniami a poznámkou medzi nimi je zoradený podľa času a dráhy sedia; šípky
+  preskakujú prázdne dni; stránka nič nezapíše; funguje po zmazaní `index.db` (po preindexovaní).
+  *Stav (2026-12-15):* testy `SharedSessionTurnVectorsTests`, `DayPageTests` (Core aj Presentation),
+  `DayQueriesTests`, `SessionTurnsRoundTripTests`, `DayStripTests`, `DayStripLayoutTests`, `WorkHoursTests`,
+  `SettingsEditTests` – 924 testov prešlo; build celého riešenia bez varovaní; Desktop
+  overený na snímke (`day-page.png` pribudla do `--screenshots` a oboch smoke skriptov), `smoke-linux.sh` 28/28.
+  Os, zbalenie, dvojklik, „Otvoriť“ a oprava pádu s IME: autor prešiel na Windows (2026-12-15).
+  **Pás 0–24 h a oddiel Pracovný čas v Nastaveniach treba na Windows vyskúšať** – sú len typovo skontrolované.
+  Android: M12-30.
+  Otvorené: hľadanie na stránke (Ctrl+F), odškrtnutie úlohy priamo na stránke, deň len so zmenami (bez vzniknutých
+  poznámok) šípky preskočia.
 - 🟨 **M2-05 – 🟡 Embedding provider** (presunuté z M2 – odložené 2026-11-13, ID ostáva kvôli odkazom v kóde a ADR 0003).
   Rozhranie `IEmbeddingProvider`; implementácia ONNX Runtime + multilingválny model; stiahnutie modelu pri prvom použití s overením hashu; chunking; dávkové počítanie v pozadí s nízkou prioritou.
   *Stav:* Čiastočne: `IEmbeddingProvider`, chunking, `EmbeddingIndexer` (nízka priorita, zmena modelu = prepočet). **ONNX provider + model chýba.**
@@ -809,6 +840,16 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   Rozmery obrázkov poznámky sa teraz zistia už pri príprave jej textu, pred vykreslením (`PictureSizes`: len
   hlavička súboru a orientácia z EXIF), pre viac obrázkov naraz (najviac 4), a pamätajú sa, kým aplikácia beží;
   rovnako naraz sa obrázky prvý raz sťahujú (doteraz po jednom). **Otvorené:** pozrieť na telefóne.
+- ⬜ **M12-30 – 🟡 Stránka dňa v telefóne.** To isté čo M9-02 na počítači (ADR 0022), z `NoteMirror`: časová os dňa
+  s poznámkami, miestami poslednej zmeny a ťahmi Claude Code v dráhach; ‹ › po dňoch s poznámkami; ťuknutie na
+  hlavičku udalosti otvorí poznámku. Len čítanie – nič sa nezapisuje, úlohy sa tu neodškrtávajú. Dlhé udalosti
+  zložené ako na počítači (od 8 riadkov na 5, tabuľka sa neprereže, citát vnútri zloženej poznámky bez vlastného
+  skladu) a viditeľné „Otvoriť“. Aj pás 0–24 h (`DayStrip`: riadky bez stropu, sedenie drží riadok; rozmery ako
+  `DayStripLayout`) s klikom a rámikom viditeľnej časti; pracovný čas ako vlastné nastavenie telefónu.
+  `core`: porty `SessionNoteTurns` (vektor `testdata/session-turns.json` už existuje) a poradia udalostí s dráhami
+  z `DayPage` (nový vektor `testdata/day-timeline.json`, C# test nad ním v tej istej zmene; doplniť do zoznamu
+  dvojitých implementácií v `CLAUDE.md`); zložený text pre editor telefón nepotrebuje – `LazyColumn` udalostí cez
+  `NoteMarkdown`. *Čaká na overenie M9-02 na Windows (autor, 2026-12-15).*
 - ⬜ **M12-26 – ⚪ Hľadanie v telefóne.** *Odložené (2026-12-14): nízka priorita, až keď bude jasné, či to autor
   chce.* Fulltext nad kópiou poznámok v telefóne (názov a text), bez pripojenia: lupa v hlavičke histórie, pole
   hľadania a výsledky namiesto histórie – riadok ako v histórii s úryvkom a zvýraznenou zhodou; filter tagu a dňa

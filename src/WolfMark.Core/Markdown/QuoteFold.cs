@@ -49,7 +49,7 @@ public sealed record QuoteFold(int FirstLine, int LineCount, int ShownCount = Qu
             var count = last - line + 1;
             if (count >= ShownLines + MinHidden)
             {
-                var shown = Shown(line, last, lineText);
+                var shown = ShownOff(line, last, ShownLines, lineText);
                 if (count - shown >= MinHidden)
                 {
                     folds.Add(new QuoteFold(line, count, shown));
@@ -62,10 +62,14 @@ public sealed record QuoteFold(int FirstLine, int LineCount, int ShownCount = Qu
         return folds;
     }
 
-    /// <summary>How many lines of the quote [first, last] stay shown: <see cref="ShownLines"/>, moved off a table that would be cut.</summary>
-    private static int Shown(int first, int last, Func<int, string> lineText)
+    /// <summary>
+    /// How many lines of [first, last] stay shown when it folds to <paramref name="shown"/> lines: that many, moved off
+    /// a table that would be cut – before it, or after it when the lines start with it. Also the rule of the day
+    /// page's folded notes (<c>DayPage.Folds</c>).
+    /// </summary>
+    public static int ShownOff(int first, int last, int shown, Func<int, string> lineText)
     {
-        var edge = first + ShownLines; // the first hidden line
+        var edge = first + shown; // the first hidden line
         for (var line = first; line < edge && line < last; line++)
         {
             var header = lineText(line);
@@ -94,7 +98,38 @@ public sealed record QuoteFold(int FirstLine, int LineCount, int ShownCount = Qu
             line = end;
         }
 
-        return ShownLines;
+        return shown;
+    }
+
+    /// <summary>
+    /// One list of folds for <see cref="At"/>, in document order and without overlaps: the folds of a page's own
+    /// (<paramref name="outer"/> – a long note of the day page) and the quotes that do not touch them. A quote inside a
+    /// folded note is not folded on its own: folds do not nest.
+    /// </summary>
+    public static List<QuoteFold> Merge(IReadOnlyList<QuoteFold> outer, IReadOnlyList<QuoteFold> quotes)
+    {
+        var merged = new List<QuoteFold>(outer.Count + quotes.Count);
+        merged.AddRange(outer);
+        foreach (var quote in quotes)
+        {
+            var free = true;
+            foreach (var fold in outer)
+            {
+                if (quote.FirstLine <= fold.LastLine && quote.LastLine >= fold.FirstLine)
+                {
+                    free = false;
+                    break;
+                }
+            }
+
+            if (free)
+            {
+                merged.Add(quote);
+            }
+        }
+
+        merged.Sort(static (a, b) => a.FirstLine.CompareTo(b.FirstLine));
+        return merged;
     }
 
     private static int Depth(string line)

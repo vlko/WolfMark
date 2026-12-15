@@ -35,6 +35,9 @@ internal sealed class CalendarPanel : UserControl
         TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, Margin = new Thickness(0, 2, 6, 0),
     };
     private readonly Button _expand;
+    private readonly Button _previous;
+    private readonly Button _next;
+    private readonly Button _day;
 
     /// <summary>Navigation buttons with the week/month title under them, placed by the window next to the date.</summary>
     public StackPanel Header { get; }
@@ -47,12 +50,17 @@ internal sealed class CalendarPanel : UserControl
         var today = Ui.TagButton(Strings.Get(R.Common_Today), () => _ = vm.GoToTodayAsync());
         // Header (placed by the window right of the day heading, as on Android, M6-07):
         // [◀][▶][TODAY][expand] with the week/month title under them – the buttons never move.
+        _previous = Ui.IconButton(Icons.Create(Icons.ChevronLeft, 16, Palette.InkTertiary), Strings.Get(R.Calendar_Previous), () => _ = vm.MoveCalendarAsync(-1));
+        _next = Ui.IconButton(Icons.Create(Icons.ChevronRight, 16, Palette.InkTertiary), Strings.Get(R.Calendar_Next), () => _ = vm.MoveCalendarAsync(1));
+        // The day page (M9-02): the selected day as one page; the same button closes it.
+        _day = Ui.IconButton(Icons.Create(Icons.DayPage, 16, Palette.InkTertiary), Strings.Get(R.Day_Open), () => _ = vm.ToggleDayPageAsync());
         var buttons = Ui.Columns(
-            (Ui.Px(36), Ui.IconButton(Icons.Create(Icons.ChevronLeft, 16, Palette.InkTertiary), Strings.Get(R.Calendar_Previous), () => _ = vm.MoveCalendarAsync(-1))),
-            (Ui.Px(36), Ui.IconButton(Icons.Create(Icons.ChevronRight, 16, Palette.InkTertiary), Strings.Get(R.Calendar_Next), () => _ = vm.MoveCalendarAsync(1))),
+            (Ui.Px(36), _previous),
+            (Ui.Px(36), _next),
             // as wide as its text: the title is under the buttons now, nothing here has to keep its place
             (Ui.Auto, today),
-            (Ui.Px(36), _expand));
+            (Ui.Auto, _expand),
+            (Ui.Px(36), _day));
         buttons.ColumnSpacing = 4;
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         Header = Ui.VStack(0, buttons, _title);
@@ -80,6 +88,9 @@ internal sealed class CalendarPanel : UserControl
                 case nameof(MainViewModel.IsCalendarExpanded):
                     ApplyExpanded();
                     break;
+                case nameof(MainViewModel.IsDayPage):
+                    ApplyDayPage();
+                    break;
                 case nameof(MainViewModel.SelectedDay):
                     RenderMonth();
                     break;
@@ -101,7 +112,9 @@ internal sealed class CalendarPanel : UserControl
             RenderBandLabel();
             RenderMonth();
         });
+        vm.Day.PropertyChanged += (_, _) => ApplyDayPage();
         ApplyExpanded();
+        ApplyDayPage();
         RenderBand();
     }
 
@@ -146,7 +159,32 @@ internal sealed class CalendarPanel : UserControl
     }
 
     private void UpdateTitle() =>
-        _title.Text = (_vm.IsCalendarExpanded ? _vm.Calendar.Title : _vm.Week.WeekLabel).ToUpper(CultureInfo.CurrentCulture);
+        _title.Text = (_vm.IsDayPage ? _vm.Day.Summary : _vm.IsCalendarExpanded ? _vm.Calendar.Title : _vm.Week.WeekLabel).ToUpper(CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// The day page open: its button closes it, the month's button makes room, the arrows lead to the nearest day
+    /// with notes – and fade where there is none that way.
+    /// </summary>
+    private void ApplyDayPage()
+    {
+        var day = _vm.IsDayPage;
+        _expand.IsVisible = !day;
+        _day.Content = day ? Icons.Create(Icons.Close, 14, Palette.InkTertiary) : Icons.Create(Icons.DayPage, 16, Palette.InkTertiary);
+        Tip(_day, Strings.Get(day ? R.Day_Close : R.Day_Open));
+        Tip(_previous, Strings.Get(day ? R.Day_Previous : R.Calendar_Previous));
+        Tip(_next, Strings.Get(day ? R.Day_Next : R.Calendar_Next));
+        _previous.IsEnabled = !day || _vm.Day.PreviousDay is not null;
+        _next.IsEnabled = !day || _vm.Day.NextDay is not null;
+        _previous.Opacity = _previous.IsEnabled ? 1 : 0.3;
+        _next.Opacity = _next.IsEnabled ? 1 : 0.3;
+        UpdateTitle();
+    }
+
+    private static void Tip(Control control, string tip)
+    {
+        ToolTip.SetTip(control, tip);
+        Avalonia.Automation.AutomationProperties.SetName(control, tip);
+    }
 
     // ---------------------------------------------------------------- week band
 

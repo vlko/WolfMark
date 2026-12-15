@@ -1,0 +1,502 @@
+{
+  "about": "The prompts of a Claude Code session note read back from its text (desktop SessionNoteTurns, Android SessionNoteTurns.kt; M9-02): what the day page puts on the day's timeline. Lines are 0-based. A turn is \"### HH:mm\" outside front matter and code; start and end are minutes of the day (an end smaller than the start is past midnight); the prompt and the tail are trimmed of empty lines; the turn's quote starts at the first plain line \"> HH:mm – HH:mm · duration[ · mark][ · counts]\" (or \"> HH:mm – … · mark\") whose first time is the heading's and runs while lines start with \">\". A count is \"word number\"; the part right after the duration that is not one is the mark. Without a quote quoteLine is -1. An empty prompt or tail has count 0 and its line is the end of where it was looked for (the turn's quote, the next heading, the end of the note).",
+  "cases": [
+    {
+      "name": "a finished turn with a trace and an answer",
+      "lines": [
+        "---",
+        "source: claudecode",
+        "session: 4f1c2d3e-aaaa",
+        "project: \"/home/u/src/WolfMark\"",
+        "branch: main",
+        "---",
+        "# WolfMark",
+        "",
+        "> Claude Code · /home/u/src/WolfMark · `main` · 4f1c2d3e",
+        "",
+        "### 11:20",
+        "",
+        "Zrefaktoruj indexer.",
+        "",
+        "> 11:20 – 11:58 · 38 min · súbory 2 · príkazy 12",
+        "> - súbory: `IndexWriter.cs`, `IndexDb.cs`",
+        "> - príkazy: Run tests · Build +10",
+        ">",
+        "> Zápisy idú cez jeden kanál."
+      ],
+      "project": "WolfMark",
+      "turns": [
+        {
+          "heading": 10,
+          "start": 680,
+          "promptLine": 12,
+          "promptCount": 1,
+          "quoteLine": 14,
+          "quoteCount": 5,
+          "end": 718,
+          "duration": "38 min",
+          "mark": null,
+          "counts": "súbory 2 · príkazy 12",
+          "tailLine": 19,
+          "tailCount": 0
+        }
+      ]
+    },
+    {
+      "name": "two prompts, the second interrupted",
+      "lines": [
+        "---",
+        "source: claudecode",
+        "session: 4f1c2d3e-aaaa",
+        "project: \"/home/u/src/WolfMark\"",
+        "branch: main",
+        "---",
+        "# WolfMark",
+        "",
+        "> Claude Code · /home/u/src/WolfMark · `main` · 4f1c2d3e",
+        "",
+        "### 09:05",
+        "",
+        "Prvý prompt",
+        "na dva riadky.",
+        "",
+        "> 09:05 – 09:06 · 12 s",
+        "",
+        "### 09:30",
+        "",
+        "Druhý.",
+        "",
+        "> 09:30 – 09:41 · 11 min · prerušené · súbory 1",
+        "> - súbory: `a.cs`"
+      ],
+      "project": "WolfMark",
+      "turns": [
+        {
+          "heading": 10,
+          "start": 545,
+          "promptLine": 12,
+          "promptCount": 2,
+          "quoteLine": 15,
+          "quoteCount": 1,
+          "end": 546,
+          "duration": "12 s",
+          "mark": null,
+          "counts": "",
+          "tailLine": 17,
+          "tailCount": 0
+        },
+        {
+          "heading": 17,
+          "start": 570,
+          "promptLine": 19,
+          "promptCount": 1,
+          "quoteLine": 21,
+          "quoteCount": 2,
+          "end": 581,
+          "duration": "11 min",
+          "mark": "prerušené",
+          "counts": "súbory 1",
+          "tailLine": 23,
+          "tailCount": 0
+        }
+      ]
+    },
+    {
+      "name": "an open turn has no end",
+      "lines": [
+        "---",
+        "source: claudecode",
+        "session: 4f1c2d3e-aaaa",
+        "project: \"/home/u/src/WolfMark\"",
+        "branch: main",
+        "---",
+        "# WolfMark",
+        "",
+        "> Claude Code · /home/u/src/WolfMark · `main` · 4f1c2d3e",
+        "",
+        "### 14:10",
+        "",
+        "Pridaj test.",
+        "",
+        "> 14:10 – … · nedokončené"
+      ],
+      "project": "WolfMark",
+      "turns": [
+        {
+          "heading": 10,
+          "start": 850,
+          "promptLine": 12,
+          "promptCount": 1,
+          "quoteLine": 14,
+          "quoteCount": 1,
+          "end": null,
+          "duration": null,
+          "mark": "nedokončené",
+          "counts": "",
+          "tailLine": 15,
+          "tailCount": 0
+        }
+      ]
+    },
+    {
+      "name": "a turn that never finished keeps its end",
+      "lines": [
+        "---",
+        "source: claudecode",
+        "session: 4f1c2d3e-aaaa",
+        "project: \"/home/u/src/WolfMark\"",
+        "branch: main",
+        "---",
+        "# WolfMark",
+        "",
+        "> Claude Code · /home/u/src/WolfMark · `main` · 4f1c2d3e",
+        "",
+        "### 14:10",
+        "",
+        "Pridaj test.",
+        "",
+        "> 14:10 – 14:25 · 15 min · nedokončené · príkazy 3",
+        "> - príkazy: Run tests +2"
+      ],
+      "project": "WolfMark",
+      "turns": [
+        {
+          "heading": 10,
+          "start": 850,
+          "promptLine": 12,
+          "promptCount": 1,
+          "quoteLine": 14,
+          "quoteCount": 2,
+          "end": 865,
+          "duration": "15 min",
+          "mark": "nedokončené",
+          "counts": "príkazy 3",
+          "tailLine": 16,
+          "tailCount": 0
+        }
+      ]
+    },
+    {
+      "name": "a prompt without a turn (a local command)",
+      "lines": [
+        "---",
+        "source: claudecode",
+        "session: 4f1c2d3e-aaaa",
+        "project: \"/home/u/src/WolfMark\"",
+        "branch: main",
+        "---",
+        "# WolfMark",
+        "",
+        "> Claude Code · /home/u/src/WolfMark · `main` · 4f1c2d3e",
+        "",
+        "### 08:00",
+        "",
+        "/clear",
+        "",
+        "### 08:01",
+        "",
+        "Ahoj.",
+        "",
+        "> 08:01 – 08:01 · 4 s",
+        ">",
+        "> Ahoj!"
+      ],
+      "project": "WolfMark",
+      "turns": [
+        {
+          "heading": 10,
+          "start": 480,
+          "promptLine": 12,
+          "promptCount": 1,
+          "quoteLine": -1,
+          "quoteCount": 0,
+          "end": null,
+          "duration": null,
+          "mark": null,
+          "counts": "",
+          "tailLine": 14,
+          "tailCount": 0
+        },
+        {
+          "heading": 14,
+          "start": 481,
+          "promptLine": 16,
+          "promptCount": 1,
+          "quoteLine": 18,
+          "quoteCount": 3,
+          "end": 481,
+          "duration": "4 s",
+          "mark": null,
+          "counts": "",
+          "tailLine": 21,
+          "tailCount": 0
+        }
+      ]
+    },
+    {
+      "name": "a turn over midnight ends on a smaller hour",
+      "lines": [
+        "---",
+        "source: claudecode",
+        "session: 4f1c2d3e-aaaa",
+        "project: \"/home/u/src/WolfMark\"",
+        "branch: main",
+        "---",
+        "# WolfMark",
+        "",
+        "> Claude Code · /home/u/src/WolfMark · `main` · 4f1c2d3e",
+        "",
+        "### 23:50",
+        "",
+        "Dlhá úloha.",
+        "",
+        "> 23:50 – 00:20 · 30 min · testy 2"
+      ],
+      "project": "WolfMark",
+      "turns": [
+        {
+          "heading": 10,
+          "start": 1430,
+          "promptLine": 12,
+          "promptCount": 1,
+          "quoteLine": 14,
+          "quoteCount": 1,
+          "end": 20,
+          "duration": "30 min",
+          "mark": null,
+          "counts": "testy 2",
+          "tailLine": 15,
+          "tailCount": 0
+        }
+      ]
+    },
+    {
+      "name": "a compaction's quote follows the turn's",
+      "lines": [
+        "---",
+        "source: claudecode",
+        "session: 4f1c2d3e-aaaa",
+        "project: \"/home/u/src/WolfMark\"",
+        "branch: main",
+        "---",
+        "# WolfMark",
+        "",
+        "> Claude Code · /home/u/src/WolfMark · `main` · 4f1c2d3e",
+        "",
+        "### 10:00",
+        "",
+        "Pokračuj.",
+        "",
+        "> 10:00 – 10:30 · 30 min · súbory 1",
+        "> - súbory: `a.cs`",
+        "",
+        "> kontext zhrnutý (automaticky)",
+        ">",
+        "> Zhrnutie práce.",
+        "",
+        "### 10:40",
+        "",
+        "Ďalej."
+      ],
+      "project": "WolfMark",
+      "turns": [
+        {
+          "heading": 10,
+          "start": 600,
+          "promptLine": 12,
+          "promptCount": 1,
+          "quoteLine": 14,
+          "quoteCount": 2,
+          "end": 630,
+          "duration": "30 min",
+          "mark": null,
+          "counts": "súbory 1",
+          "tailLine": 17,
+          "tailCount": 3
+        },
+        {
+          "heading": 21,
+          "start": 640,
+          "promptLine": 23,
+          "promptCount": 1,
+          "quoteLine": -1,
+          "quoteCount": 0,
+          "end": null,
+          "duration": null,
+          "mark": null,
+          "counts": "",
+          "tailLine": 24,
+          "tailCount": 0
+        }
+      ]
+    },
+    {
+      "name": "a heading in a code block of the prompt is text",
+      "lines": [
+        "---",
+        "source: claudecode",
+        "session: 4f1c2d3e-aaaa",
+        "project: \"/home/u/src/WolfMark\"",
+        "branch: main",
+        "---",
+        "# WolfMark",
+        "",
+        "> Claude Code · /home/u/src/WolfMark · `main` · 4f1c2d3e",
+        "",
+        "### 12:00",
+        "",
+        "Oprav toto:",
+        "```md",
+        "### 12:30",
+        "",
+        "> 12:00 – 12:05 · 5 min",
+        "```",
+        "",
+        "> 12:00 – 12:10 · 2 h 5 min"
+      ],
+      "project": "WolfMark",
+      "turns": [
+        {
+          "heading": 10,
+          "start": 720,
+          "promptLine": 12,
+          "promptCount": 6,
+          "quoteLine": 19,
+          "quoteCount": 1,
+          "end": 730,
+          "duration": "2 h 5 min",
+          "mark": null,
+          "counts": "",
+          "tailLine": 20,
+          "tailCount": 0
+        }
+      ]
+    },
+    {
+      "name": "a quote of another time in the prompt is not the turn's line",
+      "lines": [
+        "---",
+        "source: claudecode",
+        "session: 4f1c2d3e-aaaa",
+        "project: \"/home/u/src/WolfMark\"",
+        "branch: main",
+        "---",
+        "# WolfMark",
+        "",
+        "> Claude Code · /home/u/src/WolfMark · `main` · 4f1c2d3e",
+        "",
+        "### 12:00",
+        "",
+        "> 11:00 – 11:05 · 5 min",
+        "",
+        "> 12:00 – 12:10 · 10 min"
+      ],
+      "project": "WolfMark",
+      "turns": [
+        {
+          "heading": 10,
+          "start": 720,
+          "promptLine": 12,
+          "promptCount": 1,
+          "quoteLine": 14,
+          "quoteCount": 1,
+          "end": 730,
+          "duration": "10 min",
+          "mark": null,
+          "counts": "",
+          "tailLine": 15,
+          "tailCount": 0
+        }
+      ]
+    },
+    {
+      "name": "an older note without headings has no turns",
+      "lines": [
+        "---",
+        "source: claudecode",
+        "---",
+        "# billing-api",
+        "",
+        "Prompt bez času.",
+        "",
+        "Druhý prompt."
+      ],
+      "project": "billing-api",
+      "turns": []
+    },
+    {
+      "name": "no heading of the project",
+      "lines": [
+        "### 07:00",
+        "",
+        "Bez hlavičky.",
+        "",
+        "### 7:30",
+        "",
+        "Toto nie je čas.",
+        "",
+        "### 24:00"
+      ],
+      "project": null,
+      "turns": [
+        {
+          "heading": 0,
+          "start": 420,
+          "promptLine": 2,
+          "promptCount": 7,
+          "quoteLine": -1,
+          "quoteCount": 0,
+          "end": null,
+          "duration": null,
+          "mark": null,
+          "counts": "",
+          "tailLine": 9,
+          "tailCount": 0
+        }
+      ]
+    },
+    {
+      "name": "an empty prompt",
+      "lines": [
+        "# p",
+        "",
+        "### 07:00",
+        "",
+        "### 07:05",
+        "",
+        "> 07:05 – 07:06 · 1 min"
+      ],
+      "project": "p",
+      "turns": [
+        {
+          "heading": 2,
+          "start": 420,
+          "promptLine": 4,
+          "promptCount": 0,
+          "quoteLine": -1,
+          "quoteCount": 0,
+          "end": null,
+          "duration": null,
+          "mark": null,
+          "counts": "",
+          "tailLine": 4,
+          "tailCount": 0
+        },
+        {
+          "heading": 4,
+          "start": 425,
+          "promptLine": 6,
+          "promptCount": 0,
+          "quoteLine": 6,
+          "quoteCount": 1,
+          "end": 426,
+          "duration": "1 min",
+          "mark": null,
+          "counts": "",
+          "tailLine": 7,
+          "tailCount": 0
+        }
+      ]
+    }
+  ]
+}

@@ -26,6 +26,7 @@ internal sealed partial class MainWindow : Window
     private readonly MainViewModel _vm;
     private readonly CalendarPanel _calendar;
     private readonly FindBar _findBar;
+    private readonly DayPageView _dayPage;
     private readonly AppHost _host;
     private readonly MarkdownTextEditor _editor = new();
     private readonly SearchPalette _search;
@@ -86,6 +87,10 @@ internal sealed partial class MainWindow : Window
         Add(main, editorCell, 4);
         Add(main, splitter, 5);
         Add(main, history, 6);
+        _dayPage = new DayPageView(vm) { IsVisible = false };
+        Grid.SetRowSpan(_dayPage, 6);
+        Add(main, _dayPage, 1);
+        Palette.Changed += (_, _) => _dayPage.ApplyTheme();
 
         var rail = new TagRail(vm) { Margin = new Thickness(0, 8, 0, 0) };
         var content = Ui.Columns((Ui.Star, main), (Ui.Auto, rail));
@@ -382,22 +387,40 @@ internal sealed partial class MainWindow : Window
         var editorMinHeight = editorRow.MinHeight;
         var historyHeight = _historyRow.Height;
         var margin = main.Margin;
-        var (wasFull, wasMonth) = (false, false);
+        var (wasFull, wasMonth, wasDay) = (false, false, false);
         void Apply()
         {
-            var full = _vm.IsFullView;
-            var month = _vm.IsCalendarExpanded && !full;
-            if (full == wasFull && month == wasMonth)
+            // The day page (M9-02) wins over both: the date row stays, everything under it makes room for the page.
+            var day = _vm.IsDayPage;
+            var full = _vm.IsFullView && !day;
+            var month = _vm.IsCalendarExpanded && !full && !day;
+            if (full == wasFull && month == wasMonth && day == wasDay)
             {
                 return; // also the first calls, before any change
             }
 
-            if (!wasFull && !wasMonth)
+            if (!wasFull && !wasMonth && !wasDay)
             {
                 historyHeight = _historyRow.Height; // the splitter may have moved it
             }
 
-            (wasFull, wasMonth) = (full, month);
+            (wasFull, wasMonth, wasDay) = (full, month, day);
+            _dayPage.IsVisible = day;
+            if (day)
+            {
+                bar.IsVisible = false;
+                foreach (var control in hiddenInFullView)
+                {
+                    control.IsVisible = ReferenceEquals(control, hiddenInFullView[0]); // the date row alone
+                }
+
+                splitter.IsVisible = false;
+                noteBar.IsVisible = false;
+                editorCell.IsVisible = false;
+                main.Margin = new Thickness(margin.Left, margin.Top, margin.Left, margin.Bottom);
+                return; // the page takes the focus when it shows its day (DayPageView.Show)
+            }
+
             bar.IsVisible = full;
             foreach (var control in hiddenInFullView)
             {
@@ -436,6 +459,7 @@ internal sealed partial class MainWindow : Window
 
         Ui.Bind(_vm, nameof(MainViewModel.IsFullView), Apply);
         Ui.Bind(_vm, nameof(MainViewModel.IsCalendarExpanded), Apply);
+        Ui.Bind(_vm, nameof(MainViewModel.IsDayPage), Apply);
     }
 
     /// <summary>Ctrl + / Ctrl − / Ctrl 0 in the editor: the font size setting, saved once the zooming stops.</summary>
@@ -450,6 +474,12 @@ internal sealed partial class MainWindow : Window
     private void UpdateEditorTheme()
     {
         ApplyEditorTheme(_editor, _host);
+        if (_dayPage is not null)
+        {
+            // Null while the window is being built: the editor pane asks for its theme before the day page exists.
+            _dayPage.ApplyTheme();
+        }
+
         foreach (var window in _externalWindows.Values)
         {
             ApplyEditorTheme(window.Editor, _host);
@@ -660,6 +690,10 @@ internal sealed partial class MainWindow : Window
                 {
                     _search.FocusInput();
                 }
+                else if (_vm.IsDayPage)
+                {
+                    _dayPage.FocusPage();
+                }
                 else
                 {
                     _editor.FocusEditor();
@@ -688,7 +722,10 @@ internal sealed partial class MainWindow : Window
                     // Once the month (or the week band) is laid out: arrows and Enter work right away.
                     Dispatcher.UIThread.Post(_calendar.FocusSelectedDay, DispatcherPriority.Background);
                 },
+                (Key.D, true, true, false) => _vm.ToggleDayPageAsync,
                 (Key.OemComma, true, false, false) => OpenSettingsAsync,
+                // The day page is read, not edited: find and replace and the full view belong to the note.
+                (Key.F or Key.H, true, false, false) or (Key.F11, false, false, false) when _vm.IsDayPage => () => Task.CompletedTask,
                 // Find and replace in the open note; Ctrl+Cmd+F on macOS is the full view (below).
                 (Key.F, true, false, false) when !IsMacFullViewChord(e) => () => OpenFind(replace: false),
                 (Key.H, true, false, false) => () => OpenFind(replace: true),
@@ -704,6 +741,7 @@ internal sealed partial class MainWindow : Window
                     _vm.IsSearchOpen = false;
                     return Task.CompletedTask;
                 },
+                (Key.Escape, false, false, false) when _vm.IsDayPage => _vm.ToggleDayPageAsync,
                 (Key.Escape, false, false, false) when _vm.IsFullView => () =>
                 {
                     _vm.IsFullView = false;

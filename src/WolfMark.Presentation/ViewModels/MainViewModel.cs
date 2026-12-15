@@ -37,6 +37,7 @@ internal sealed partial class MainViewModel : ObservableObject
         Week = new WeekStripViewModel(host);
         History = new HistoryViewModel(host);
         Calendar = new CalendarViewModel(host);
+        Day = new DayPageViewModel(host);
         Search = new SearchViewModel(host);
         Find = new FindViewModel();
         Today = DateOnly.FromDateTime(DateTime.Now);
@@ -94,6 +95,8 @@ internal sealed partial class MainViewModel : ObservableObject
     public HistoryViewModel History { get; }
 
     public CalendarViewModel Calendar { get; }
+
+    public DayPageViewModel Day { get; }
 
     public SearchViewModel Search { get; }
 
@@ -201,6 +204,13 @@ internal sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsCalendarExpanded { get; private set; }
 
+    /// <summary>
+    /// The day page fills the window under the date (M9-02): the selected day as one read-only page, no week band,
+    /// note, history or tag rail. ‹ › move by days that have notes. Not remembered.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsDayPage { get; private set; }
+
     /// <summary>Tag chosen in the rail: filters history and dims other days; new notes get it.</summary>
     [ObservableProperty]
     public partial string? ActiveTag { get; private set; }
@@ -283,7 +293,49 @@ internal sealed partial class MainViewModel : ObservableObject
 
         await SelectDayCoreAsync(Today, openLatest: true, filterHistory: false);
         await SyncCalendarMonthAsync(force: true);
+        if (IsDayPage)
+        {
+            await Day.LoadAsync(Today, ActiveTag);
+        }
     }
+
+    /// <summary>
+    /// Opens the day page on the selected day, or closes it. Closing shows the day the page ended on: its week
+    /// and – in the week view – its latest note.
+    /// </summary>
+    public async Task ToggleDayPageAsync()
+    {
+        if (!IsDayPage)
+        {
+            IsFullView = false;
+            IsSearchOpen = false;
+            IsDayPage = true;
+            await Day.LoadAsync(SelectedDay, ActiveTag);
+            return;
+        }
+
+        IsDayPage = false;
+        if (Editor.Day != SelectedDay || SelectedDay < Week.Monday || SelectedDay > Week.Monday.AddDays(6))
+        {
+            await SelectDayCoreAsync(SelectedDay, openLatest: !IsCalendarExpanded && Editor.Day != SelectedDay, filterHistory: History.DayFilter is not null);
+        }
+    }
+
+    /// <summary>‹ › of the day page: the nearest day with notes that way; nothing when there is none.</summary>
+    public async Task MoveDayPageAsync(int delta)
+    {
+        if ((delta < 0 ? Day.PreviousDay : Day.NextDay) is not { } day)
+        {
+            return;
+        }
+
+        SelectedDay = day;
+        await Day.LoadAsync(day, ActiveTag);
+    }
+
+    /// <summary>A line of the day page was picked: the note it came from opens on that line, the page closes.</summary>
+    public Task OpenDayPageLineAsync(int line) =>
+        Day.Resolve(line) is { } target ? OpenNoteAsync(target.Path, target.Line) : Task.CompletedTask;
 
     /// <summary>
     /// A day picked in the calendar. In the week view its latest note opens; in the month view (which shows no note)
@@ -465,8 +517,9 @@ internal sealed partial class MainViewModel : ObservableObject
         await Editor.OpenAsync(path, line: line);
         var day = Editor.Day;
         // A note opened from the month view (history, search, a link…) is shown: back to the week, on its week.
-        var fromMonth = IsCalendarExpanded;
+        var fromMonth = IsCalendarExpanded || IsDayPage;
         IsCalendarExpanded = false;
+        IsDayPage = false;
         if (day != SelectedDay || fromMonth)
         {
             SelectedDay = day;
@@ -651,6 +704,7 @@ internal sealed partial class MainViewModel : ObservableObject
     {
         IsFullView = false;
         IsSearchOpen = false;
+        IsDayPage = false;
         switch (link.Kind)
         {
             case AppLinkKind.Today:
@@ -677,8 +731,9 @@ internal sealed partial class MainViewModel : ObservableObject
     public async Task NewNoteAsync()
     {
         await Editor.NewAsync(ActiveTag);
-        var fromMonth = IsCalendarExpanded;
+        var fromMonth = IsCalendarExpanded || IsDayPage;
         IsCalendarExpanded = false; // a new note needs the editor, which the month view does not show
+        IsDayPage = false;
         if (SelectedDay != Today || fromMonth)
         {
             SelectedDay = Today;
@@ -700,7 +755,8 @@ internal sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Previous/next: weeks in the band, months in the expanded grid.</summary>
-    public Task MoveCalendarAsync(int delta) => IsCalendarExpanded ? Calendar.MoveAsync(delta) : MoveWeekAsync(delta);
+    public Task MoveCalendarAsync(int delta) =>
+        IsDayPage ? MoveDayPageAsync(delta) : IsCalendarExpanded ? Calendar.MoveAsync(delta) : MoveWeekAsync(delta);
 
     public async Task SetActiveTagAsync(string? tag)
     {
@@ -712,6 +768,10 @@ internal sealed partial class MainViewModel : ObservableObject
         }
 
         await History.SetTagFilterAsync(tag);
+        if (IsDayPage)
+        {
+            await Day.LoadAsync(SelectedDay, tag);
+        }
     }
 
     /// <summary>
@@ -840,6 +900,11 @@ internal sealed partial class MainViewModel : ObservableObject
         _historyRefresh.Schedule(async _ =>
         {
             _pendingDays.Clear();
+            if (IsDayPage)
+            {
+                await Day.LoadAsync(SelectedDay, ActiveTag);
+            }
+
             await History.ReloadAsync();
             await LoadRailTagsAsync();
             await RefreshConflictsAsync();

@@ -21,6 +21,20 @@ internal sealed class MarkdownColorizer(MarkdownTextEditor owner) : DocumentColo
 
         var theme = owner.MarkdownTheme;
         var start = line.Offset;
+        if (owner.TimelineHeaderAt(line.LineNumber) is { } header && line.Length > 0)
+        {
+            // The header of an event of the day page: the condensed caps face of the app's labels; the end of a turn
+            // and a note's later change quieter than where something starts.
+            var quiet = header.Kind is WolfMark.Core.Notes.DayEventKind.TurnEnd or WolfMark.Core.Notes.DayEventKind.NoteEdit;
+            ChangeLinePart(line.Offset, line.EndOffset, e =>
+            {
+                e.TextRunProperties.SetTypeface(new Typeface(WolfMark.Desktop.Theming.Typo.CondensedBold));
+                e.TextRunProperties.SetFontRenderingEmSize(theme.FontSize * 1.08);
+                e.TextRunProperties.SetForegroundBrush(Brush(quiet ? theme.Quote : theme.Heading));
+            });
+            return;
+        }
+
         foreach (var token in tokens)
         {
             if (token.Length <= 0 || token.End > line.Length)

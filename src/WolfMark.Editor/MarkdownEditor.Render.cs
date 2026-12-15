@@ -94,6 +94,7 @@ public sealed partial class MarkdownEditor
             }
 
             DrawQuoteBar(ds, i, top);
+            DrawTimeline(ds, i, top);
             DrawFoldCloseRow(ds, i, top);
             if (HidingFold(i) is { } fold)
             {

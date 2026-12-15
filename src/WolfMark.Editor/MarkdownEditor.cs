@@ -480,6 +480,7 @@ public sealed partial class MarkdownEditor : UserControl
 
     private void UpdateOverflow()
     {
+        ReportVisibleLines();
         var more = _scroll.VerticalOffset < _scroll.ScrollableHeight - 1;
         if (more != _moreBelow)
         {

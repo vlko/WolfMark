@@ -41,7 +41,10 @@ public sealed partial class MarkdownEditor
     private float NumberSize => (float)Math.Round(_theme.FontSize * 0.78);
 
     /// <summary>Room the numbers take left of the text (0 when hidden).</summary>
-    private double Gutter => _showLineNumbers ? Math.Ceiling(_numberDigits * NumberSize * 0.62) + 14 : 0;
+    private double Gutter => _timeline is not null ? TimelineGutter : _showLineNumbers ? Math.Ceiling(_numberDigits * NumberSize * 0.62) + 14 : 0;
+
+    /// <summary>The day page has its timeline where the numbers would be.</summary>
+    private bool NumbersShown => _showLineNumbers && _timeline is null;
 
     /// <summary>More lines than digits (1,000th line): the gutter grows and the text is laid out again.</summary>
     private void UpdateNumberDigits()
@@ -50,7 +53,7 @@ public sealed partial class MarkdownEditor
         if (digits != _numberDigits)
         {
             _numberDigits = digits;
-            if (_showLineNumbers)
+            if (NumbersShown)
             {
                 OnViewportResized();
             }
@@ -83,7 +86,7 @@ public sealed partial class MarkdownEditor
     /// <summary>The tinted band behind the numbers, over the drawn region.</summary>
     private void DrawGutterBand(CanvasDrawingSession ds, Rect region)
     {
-        if (!_showLineNumbers)
+        if (!NumbersShown)
         {
             return;
         }
@@ -112,7 +115,7 @@ public sealed partial class MarkdownEditor
     /// </summary>
     private void DrawTableNumbers(CanvasDrawingSession ds, MarkdownTable table, float gridTop)
     {
-        if (!_showLineNumbers)
+        if (!NumbersShown)
         {
             return;
         }
@@ -140,7 +143,7 @@ public sealed partial class MarkdownEditor
     /// <summary>The line's number on its first row (baselines aligned) and ↪ on the rows it wraps onto.</summary>
     private void DrawLineNumber(CanvasDrawingSession ds, int line, CanvasTextLayout layout, float top, bool active)
     {
-        if (!_showLineNumbers)
+        if (!NumbersShown)
         {
             return;
         }

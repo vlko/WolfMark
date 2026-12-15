@@ -337,7 +337,8 @@ public sealed partial class MarkdownEditor
         }
 
         // Over a task box: the hand too (a click toggles it).
-        var overTask = over is null && point is { } q && (TaskBoxAt(q) is not null || FoldRowAt(q) is not null || FoldCloseRowAt(q) is not null); // a fold's rows work by a click too
+        var overTask = over is null && point is { } q && (TaskBoxAt(q) is not null || FoldRowAt(q) is not null || FoldCloseRowAt(q) is not null // a fold's rows work by a click too
+            || TimelineClickableAt(q)); // and so do the headers and toggles of the day page
         if (overTask != _hoverTask)
         {
             _hoverTask = overTask;

@@ -111,6 +111,9 @@ public sealed class LocalSettings
 
     public ClaudeCodeSyncSettings ClaudeCode { get; set; } = new();
 
+    /// <summary>The working hours and days: the day page shades the time outside them (M9-02).</summary>
+    public WorkHoursSettings WorkHours { get; set; } = new();
+
     /// <summary>Receiving notes shared from the phone over the local network (M12); off by default.</summary>
     public ShareSettings Share { get; set; } = new();
 }
@@ -178,6 +181,28 @@ public sealed class ShareSettings
         var bytes = new byte[32];
         return Convert.TryFromBase64String(Key, bytes, out var written) && written == bytes.Length ? bytes : null;
     }
+}
+
+/// <summary>
+/// When the work is done: from–to in minutes of the day, on which days of the week. The strip of the day page
+/// shades what is outside – work done there shows. Of this computer, as the rest of the settings.
+/// </summary>
+public sealed class WorkHoursSettings
+{
+    public const int DefaultFrom = 8 * 60;
+    public const int DefaultTo = 17 * 60;
+
+    /// <summary>Shade the time outside the working hours on the day page.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Minutes of the day the work starts at.</summary>
+    public int From { get; set; } = DefaultFrom;
+
+    /// <summary>Minutes of the day the work ends at.</summary>
+    public int To { get; set; } = DefaultTo;
+
+    /// <summary>The working days, as <see cref="DayOfWeek"/> numbers (0 = Sunday … 6 = Saturday).</summary>
+    public List<int> Days { get; set; } = [1, 2, 3, 4, 5];
 }
 
 public sealed class ClaudeCodeSyncSettings

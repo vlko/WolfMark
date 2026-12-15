@@ -51,7 +51,7 @@ internal sealed partial class CalendarDayCell : ContentControl
     private readonly Rectangle _taskBox = new() { Width = 6, Height = 6, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _taskCount = new() { FontFamily = Typo.CondensedBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _tasks = new() { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 5, 0), IsHitTestVisible = false };
-    private const double HatchStep = 8; // px between the stripes along the cell, as the gradient 4 px across had
+    internal const double HatchStep = 8; // px between the stripes along the cell, as the gradient 4 px across had
 
     private DayCellState _state;
     private int _colors = -1; // TagBrushes.Generation the cell was drawn with
@@ -106,7 +106,7 @@ internal sealed partial class CalendarDayCell : ContentControl
     public DateOnly Date => _state.Date;
 
     /// <summary>Lines "\" (45°) every <see cref="HatchStep"/> px, cut to the cell.</summary>
-    private static GeometryGroup Stripes(double width, double height)
+    internal static GeometryGroup Stripes(double width, double height)
     {
         var stripes = new GeometryGroup();
         for (var x = -height; x < width; x += HatchStep)
