@@ -126,9 +126,13 @@ class DayPage private constructor(
             var noteCount = 0
             var turnCount = 0
             var worked = 0
-            for (note in notes) {
+            val parsed = notes.map { note ->
                 val lines = note.text?.let { splitLines(it) }
-                val session = if (note.isSession && lines != null) SessionNoteTurns.parse(lines) else null
+                lines to if (note.isSession && lines != null) SessionNoteTurns.parse(lines) else null
+            }
+            val shown = oneOfEach(parsed)
+            for ((n, note) in notes.withIndex()) {
+                val (lines, session) = parsed[n]
                 if (session == null || session.turns.isEmpty()) {
                     if (note.createdToday) {
                         noteCount++
@@ -142,7 +146,9 @@ class DayPage private constructor(
                     continue
                 }
 
-                for (turn in session.turns) {
+                for ((t, turn) in session.turns.withIndex()) {
+                    // The same prompt of the same project at the same time is in another session note too.
+                    if ((n to t) !in shown) continue
                     turnCount++
                     worked += turn.workedSeconds
                     val start = Event(DayEventKind.TURN_START, turn.start, 2, events.size, note, lines, session.project, turn, -1)
@@ -238,6 +244,28 @@ class DayPage private constructor(
             }
 
             return DayPage(result, laneCount, noteCount, turnCount, worked)
+        }
+
+        /**
+         * The turns to show, one of each. A session that Claude Code carries on in a new transcript takes its whole
+         * history along, and the import makes a note of each transcript – so the same prompt is in two session notes
+         * (or three). The same prompt is one of the same project, written at the same minute, with the same text; of
+         * its copies the one that knows most is shown: one with an end before one still open before one without a
+         * turn, the first among equals.
+         */
+        private fun oneOfEach(parsed: List<Pair<List<String>?, SessionNote?>>): Set<Pair<Int, Int>> {
+            val best = LinkedHashMap<String, Triple<Int, Int, Int>>()
+            for ((n, entry) in parsed.withIndex()) {
+                val lines = entry.first ?: continue
+                val session = entry.second ?: continue
+                for ((t, turn) in session.turns.withIndex()) {
+                    val key = (listOf(session.project ?: "", turn.start.toString()) + lines.subList(turn.promptLine, turn.promptLine + turn.promptCount)).joinToString("\n")
+                    val rank = if (turn.end != null) 2 else if (turn.isOpen) 1 else 0
+                    val known = best[key]
+                    if (known == null || rank > known.third) best[key] = Triple(n, t, rank)
+                }
+            }
+            return best.values.mapTo(HashSet()) { it.first to it.second }
         }
 
         /** Fills the event's body; returns its header and the line of the note it leads to. */

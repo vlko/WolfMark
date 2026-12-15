@@ -82,6 +82,12 @@ viac naraz a kým Claude pracuje, autor píše iné poznámky – jeden blok „
   bledší než dokončený. Spozná sa podľa slova za trvaním v riadku ťahu – `SessionNoteTurns.InterruptedWords`
   pozná slovo importu vo všetkých jazykoch aplikácie, lebo poznámka si drží jazyk, v ktorom vznikla. „Nedokončený“
   ťah s koncom (ďalší prompt prišiel bez konca ťahu) ostáva dvoma udalosťami s dráhou.
+- **Ten istý prompt vo viacerých poznámkach sa ukáže raz** (doplnené 2026-12-15): sedenie, v ktorom Claude Code
+  pokračuje v novom transkripte, si nesie celú históriu a import z každého transkriptu robí poznámku (M13-13) –
+  na osi boli tie isté prompty dva- až trikrát, každý vo vlastnej dráhe. `DayPage` preto z ťahov toho istého
+  projektu, tej istej minúty a toho istého textu promptu ukáže jeden: ten, ktorý vie najviac (s koncom pred
+  otvoreným pred promptom bez ťahu – starší transkript často končí uprostred ťahu, ktorý novší dokončil), pri
+  rovnosti prvý. Je to obídenie na strane zobrazenia; poznámky ostávajú, ako sú.
 - **Obnova:** zmena indexu načíta zobrazený deň znova a pohľad drží miesto (ADR 0020). Súbory len v cloude sa
   nesťahujú – ukážu sa titulkom. Na Windows vzniká pohľad až pri prvom otvorení (ADR 0011).
 

@@ -985,6 +985,17 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   nespustí. Poznámka načítaná znova drží posun, kurzor a rozbalené citáty (`LoadRequest.KeepView`, oba editory) a
   stavový riadok na 4 s povie „Načítaná novšia verzia“. ADR 0020. Testy `ExternalChangeTests`; Desktop overený
   pod Xvfb (posun aj rozbalený citát po prepísaní ostali). **Otvorené:** overiť vo Windows aplikácii.
+- ⬜ **M13-13 – 🟡 Pokračovanie sedenia v novom transkripte sa importuje dvakrát.** Keď Claude Code pokračuje
+  v sedení v novom súbore (`--resume`, pokračovanie po čase), nový transkript si nesie **celú históriu starého pod
+  novým ID sedenia** – záznamy majú tie isté `uuid`. Import (M7) berie každý súbor ako samostatné sedenie, takže
+  ten istý prompt skončí vo dvoch poznámkach `ClaudeCode_HHmm.md` (videné 2026-11-22: dva transkripty WolfMark
+  so 766 zo 769 spoločnými záznamami, pri WolfDeck tri kópie). Dôsledok: zdvojené poznámky v histórii a nadsadené
+  počty Claude Code v týždennom páse. Stránka dňa to od 2026-12-15 obchádza (ten istý prompt toho istého projektu
+  v tej istej minúte ukáže raz, ADR 0022), príčina ostáva.
+  Na premyslenie: komu prompt patrí (prvému transkriptu, v ktorom bol? poslednému, ktorý pokračuje?), aby import
+  ostal idempotentný aj po zmazaní staršieho transkriptu (`cleanupPeriodDays`) a existujúce poznámky sa
+  neprepisovali zbytočne; čo s poznámkami, ktoré už dvojmo sú (import nikdy nemaže – nanajvýš do koša na pokyn).
+  *AK:* sedenie pokračované v novom súbore dá pre každý prompt jednu poznámku; opakovaný import nič nezmení.
 - ✅ **M13-12 – Najnovšie sedenia prvé a ľahká kontrola živých sedení.** Autor (2026-12-10): najnovšie sedenia
   majú prednosť a posledných pár sa má sledovať častejšie – bez prechádzania všetkých súborov.
   *Stav:* celý prechod (`ClaudeCodeSync.SyncAsync`) radí transkripty od najnovšieho – pri prvom importe a pri

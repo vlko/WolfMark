@@ -1808,6 +1808,160 @@
       "turnRows": 2
     },
     {
+      "name": "a prompt that is in two session notes is shown once, from the one that knows most",
+      "now": null,
+      "notes": [
+        {
+          "path": "ClaudeCode_2023.md",
+          "created": 0,
+          "tag": "ClaudeCode",
+          "title": "WolfMark",
+          "session": true,
+          "text": "---\nsource: claudecode\nsession: abc\n---\n# WolfMark\n\n> Claude Code · /src/WolfMark\n\n### 20:57\n\nPrvý.\n\n> 20:57 – 21:04 · 7 min\n\n### 21:05\n\nDruhý.\n\n> 21:05 – … · nedokončené\n",
+          "modified": null,
+          "createdToday": true
+        },
+        {
+          "path": "ClaudeCode_202315.md",
+          "created": 0,
+          "tag": "ClaudeCode",
+          "title": "WolfMark",
+          "session": true,
+          "text": "---\nsource: claudecode\nsession: abc\n---\n# WolfMark\n\n> Claude Code · /src/WolfMark\n\n### 20:57\n\nPrvý.\n\n> 20:57 – 21:04 · 7 min\n\n### 21:05\n\nDruhý.\n\n> 21:05 – 21:09 · 4 min\n\n### 21:20\n\nTretí.\n\n> 21:20 – 21:21 · 30 s\n",
+          "modified": null,
+          "createdToday": true
+        },
+        {
+          "path": "deck.md",
+          "created": 0,
+          "tag": "ClaudeCode",
+          "title": "WolfDeck",
+          "session": true,
+          "text": "---\nsource: claudecode\nsession: abc\n---\n# WolfDeck\n\n> Claude Code · /src/WolfDeck\n\n### 21:05\n\nDruhý.\n\n> 21:05 – 21:06 · 10 s\n",
+          "modified": null,
+          "createdToday": true
+        }
+      ],
+      "events": [
+        {
+          "time": "20:57",
+          "kind": "TurnStart",
+          "lanes": "S.",
+          "partner": 1,
+          "joined": false,
+          "path": "ClaudeCode_2023.md",
+          "line": 8,
+          "header": "ClaudeCode · WolfMark",
+          "body": [
+            "Prvý."
+          ],
+          "fold": null
+        },
+        {
+          "time": "21:04",
+          "kind": "TurnEnd",
+          "lanes": "E.",
+          "partner": 0,
+          "joined": true,
+          "path": "ClaudeCode_2023.md",
+          "line": 12,
+          "header": "WolfMark · finished · 7 min",
+          "body": [],
+          "fold": null
+        },
+        {
+          "time": "21:05",
+          "kind": "TurnStart",
+          "lanes": "S.",
+          "partner": 5,
+          "joined": false,
+          "path": "ClaudeCode_202315.md",
+          "line": 14,
+          "header": "ClaudeCode · WolfMark",
+          "body": [
+            "Druhý."
+          ],
+          "fold": null
+        },
+        {
+          "time": "21:05",
+          "kind": "TurnStart",
+          "lanes": "|S",
+          "partner": 4,
+          "joined": false,
+          "path": "deck.md",
+          "line": 8,
+          "header": "ClaudeCode · WolfDeck",
+          "body": [
+            "Druhý."
+          ],
+          "fold": null
+        },
+        {
+          "time": "21:06",
+          "kind": "TurnEnd",
+          "lanes": "|E",
+          "partner": 3,
+          "joined": true,
+          "path": "deck.md",
+          "line": 12,
+          "header": "WolfDeck · finished · 10 s",
+          "body": [],
+          "fold": null
+        },
+        {
+          "time": "21:09",
+          "kind": "TurnEnd",
+          "lanes": "E.",
+          "partner": 2,
+          "joined": false,
+          "path": "ClaudeCode_202315.md",
+          "line": 18,
+          "header": "WolfMark · finished · 4 min",
+          "body": [],
+          "fold": null
+        },
+        {
+          "time": "21:20",
+          "kind": "TurnStart",
+          "lanes": "S.",
+          "partner": 7,
+          "joined": false,
+          "path": "ClaudeCode_202315.md",
+          "line": 20,
+          "header": "ClaudeCode · WolfMark",
+          "body": [
+            "Tretí."
+          ],
+          "fold": null
+        },
+        {
+          "time": "21:21",
+          "kind": "TurnEnd",
+          "lanes": "E.",
+          "partner": 6,
+          "joined": true,
+          "path": "ClaudeCode_202315.md",
+          "line": 24,
+          "header": "WolfMark · finished · 30 s",
+          "body": [],
+          "fold": null
+        }
+      ],
+      "laneCount": 2,
+      "noteCount": 0,
+      "turnCount": 4,
+      "workedSeconds": 700,
+      "bands": [
+        "Turn 1257-1264 r0 e0",
+        "Turn 1265-1269 r0 e2",
+        "Turn 1265-1266 r1 e3",
+        "Turn 1280-1281 r0 e6"
+      ],
+      "noteRows": 0,
+      "turnRows": 2
+    },
+    {
       "name": "two notes of the same minute get a row each",
       "now": null,
       "notes": [

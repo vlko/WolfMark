@@ -166,6 +166,39 @@ public sealed class DayPageTests
     }
 
     [Fact]
+    public void A_prompt_that_is_in_two_session_notes_is_shown_once_from_the_one_that_knows_most()
+    {
+        // Claude Code carried the session on in a new transcript: the newer note has the whole history of the older
+        // one, which stops in the middle of the last turn.
+        var older = Session("ClaudeCode_2023.md", "WolfMark",
+            Turn("20:57", "21:04", "7 min", "Prvý.") + "\n### 21:05\n\nDruhý.\n\n> 21:05 – … · nedokončené\n");
+        var newer = Session("ClaudeCode_202315.md", "WolfMark",
+            Turn("20:57", "21:04", "7 min", "Prvý.") + Turn("21:05", "21:09", "4 min", "Druhý.") + Turn("21:20", "21:21", "30 s", "Tretí."));
+        var other = Session("deck.md", "WolfDeck", Turn("21:05", "21:06", "10 s", "Druhý."));
+
+        var page = DayPage.Compose([older, newer, other]);
+
+        Assert.Equal(
+        [
+            "20:57 TurnStart S. ClaudeCode · WolfMark",
+            "21:04 TurnEnd E. WolfMark · finished · 7 min",
+            "21:05 TurnStart S. ClaudeCode · WolfMark",
+            "21:05 TurnStart |S ClaudeCode · WolfDeck", // the same words in another project are another prompt
+            "21:06 TurnEnd |E WolfDeck · finished · 10 s",
+            "21:09 TurnEnd E. WolfMark · finished · 4 min",
+            "21:20 TurnStart S. ClaudeCode · WolfMark",
+            "21:21 TurnEnd E. WolfMark · finished · 30 s",
+        ], Shape(page));
+        Assert.Equal(4, page.TurnCount);
+        Assert.Equal((7 * 60) + (4 * 60) + 10 + 30, page.WorkedSeconds);
+
+        // The first of two equal copies is the one shown; of an open and a finished one, the finished.
+        Assert.Equal("ClaudeCode_2023.md", page.Sections[0].Path);
+        Assert.Equal("ClaudeCode_202315.md", page.Sections[2].Path);
+        Assert.Equal(1, DayStrip.From(page, null).Bands.Count(b => b.Start == Minutes("20:57")));
+    }
+
+    [Fact]
     public void An_open_turn_has_no_end_and_holds_no_lane()
     {
         var page = DayPage.Compose(

@@ -230,11 +230,18 @@ public sealed class DayPage
         labels ??= DayPageLabels.Default;
         var events = new List<Event>();
         int noteCount = 0, turnCount = 0, worked = 0;
+        var parsed = new (string[]? Lines, SessionNote? Session)[notes.Count];
+        for (var n = 0; n < notes.Count; n++)
+        {
+            var noteLines = notes[n].Text is null ? null : SplitLines(notes[n].Text!);
+            parsed[n] = (noteLines, notes[n].IsSession && noteLines is not null ? SessionNoteTurns.Parse(noteLines) : null);
+        }
+
+        var unique = OneOfEach(parsed);
         for (var n = 0; n < notes.Count; n++)
         {
             var note = notes[n];
-            var lines = note.Text is null ? null : SplitLines(note.Text);
-            var session = note.IsSession && lines is not null ? SessionNoteTurns.Parse(lines) : null;
+            var (lines, session) = parsed[n];
             if (session is null || session.Turns.Count == 0)
             {
                 if (note.CreatedToday)
@@ -252,8 +259,14 @@ public sealed class DayPage
                 continue;
             }
 
-            foreach (var turn in session.Turns)
+            for (var t = 0; t < session.Turns.Count; t++)
             {
+                var turn = session.Turns[t];
+                if (!unique.Contains((n, t)))
+                {
+                    continue; // the same prompt of the same project at the same time is in another session note too
+                }
+
                 turnCount++;
                 worked += turn.WorkedSeconds;
                 var start = new Event(DayEventKind.TurnStart, turn.Start, 2, events.Count, note, lines, session.Project, turn, -1);
@@ -384,6 +397,38 @@ public sealed class DayPage
         }
 
         return new DayPage(text, sections, folds, [.. source], laneCount, noteCount, turnCount, worked);
+    }
+
+    /// <summary>
+    /// The turns to show, one of each. A session that Claude Code carries on in a new transcript takes its whole
+    /// history along, and the import makes a note of each transcript – so the same prompt is in two session notes
+    /// (or three). The same prompt is one of the same project, written at the same minute, with the same text; of
+    /// its copies the one that knows most is shown: one with an end before one still open before one without a turn
+    /// (the older transcript often stops in the middle of the turn the newer one finished), the first among equals.
+    /// </summary>
+    private static HashSet<(int Note, int Turn)> OneOfEach((string[]? Lines, SessionNote? Session)[] parsed)
+    {
+        var best = new Dictionary<string, (int Note, int Turn, int Rank)>(StringComparer.Ordinal);
+        for (var n = 0; n < parsed.Length; n++)
+        {
+            if (parsed[n] is not { Lines: { } lines, Session: { } session })
+            {
+                continue;
+            }
+
+            for (var t = 0; t < session.Turns.Count; t++)
+            {
+                var turn = session.Turns[t];
+                var key = string.Join('\n', [session.Project ?? string.Empty, turn.Start.ToString(CultureInfo.InvariantCulture), .. lines.Skip(turn.PromptLine).Take(turn.PromptCount)]);
+                var rank = turn.End is not null ? 2 : turn.IsOpen ? 1 : 0;
+                if (!best.TryGetValue(key, out var known) || rank > known.Rank)
+                {
+                    best[key] = (n, t, rank);
+                }
+            }
+        }
+
+        return [.. best.Values.Select(b => (b.Note, b.Turn))];
     }
 
     /// <summary>
