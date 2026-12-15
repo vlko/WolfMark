@@ -66,7 +66,7 @@ object DayStripLayout {
             if (x + w > width) x = maxOf(0.0, width - w) // the last minutes of the day: the least width still fits
             // A hair between rows that are thick enough to spare it.
             val height = if (rowHeight >= 5) rowHeight - 1 else rowHeight
-            DayStripBar(x, top + row * rowHeight, w, height, if (band.open) 0.45 else if (shared) 0.6 else 1.0, band)
+            DayStripBar(x, top + row * rowHeight, w, height, if (band.open || band.interrupted) 0.45 else if (shared) 0.6 else 1.0, band)
         }
     }
 

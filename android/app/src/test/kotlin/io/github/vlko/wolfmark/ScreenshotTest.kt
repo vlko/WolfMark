@@ -203,7 +203,7 @@ class ScreenshotTest {
             listOf(
                 io.github.vlko.wolfmark.core.DayNote("2026/11/05/meeting_0927.md", 9 * 60 + 27, "meeting", "Stand-up Thu 5 Nov", false, markdown.replace("# Calendar polish before 1.1", "# Stand-up Thu 5 Nov"), 14 * 60 + 5),
                 session("2026/11/05/ClaudeCode_1120.md", "WolfMark", turn("11:20", "11:58", "38 min", "Refactor the indexer so that writes go through one channel.", " · files 4 · commands 12 · tests 2\n> - files: `IndexWriter.cs`, `IndexDb.cs`\n>\n> Writes go through `Channel<WriteJob>`.") + "\n### 19:40\n\nAdd a test for two writes at once.\n\n> 19:40 – … · unfinished\n"),
-                session("2026/11/05/ClaudeCode_1141.md", "billing-api", turn("11:41", "11:49", "8 min", "Why does the import fail on a name longer than 255 characters?", " · files 1 · tests 1")),
+                session("2026/11/05/ClaudeCode_1141.md", "billing-api", turn("11:41", "11:49", "8 min", "Why does the import fail on a name longer than 255 characters?", " · files 1 · tests 1") + turn("11:52", "11:53", "40 s", "Commit it.", " · interrupted · commands 1")),
                 io.github.vlko.wolfmark.core.DayNote("2026/11/05/work_1145.md", 11 * 60 + 45, "work", "Hotfix for the export", false, "# Hotfix for the export\n\nWhile Claude works: check `ExportJob` for the same limit."),
             ),
         )
@@ -219,6 +219,20 @@ class ScreenshotTest {
 
     @Test
     fun dayPageDark() = shot("day-page-dark", dayPage("dark"))
+
+    /** A turn the user stopped: its prompt alone with a ring struck through, what it did under it – between two turns that finished. */
+    @Test
+    fun dayPageWithAnInterruptedTurn() {
+        val text = "---\nsource: claudecode\n---\n# WolfMark\n" +
+            "\n### 10:00\n\nRun the tests.\n\n> 10:00 – 10:04 · 4 min · commands 2\n" +
+            "\n### 10:10\n\nCommit it.\n\n> 10:10 – 10:11 · 40 s · interrupted · commands 1\n> - commands: git commit\n" +
+            "\n### 10:12\n\nNot yet – fix the message first.\n\n> 10:12 – 10:15 · 3 min · files 1\n"
+        val page = io.github.vlko.wolfmark.core.DayPage.compose(listOf(io.github.vlko.wolfmark.core.DayNote("2026/11/05/ClaudeCode_1000.md", 0, "ClaudeCode", "WolfMark", true, text)))
+        shot(
+            "day-page-interrupted",
+            state.copy(theme = "light", dayPage = DayPageView(today, page, io.github.vlko.wolfmark.core.DayStrip.from(page, null), page.events.map { it.body.joinToString("\n") }, loading = false)),
+        )
+    }
 
     /** An empty day: the hours, the time outside the working hours, and where the arrows lead. */
     @Test

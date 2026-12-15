@@ -216,14 +216,16 @@ internal sealed partial class DayPageViewModel : ObservableObject
         {
             var section = page.Sections[band.Section];
             var end = section.Partner >= 0 ? page.Sections[section.Partner] : null;
-            parts.Add(Time(band.Start) + " – " + (end is null ? "…" : end.TimeText));
+            parts.Add(Time(band.Start) + " – " + (band.Interrupted ? Time(band.End) : end is null ? "…" : end.TimeText));
             parts.Add(string.IsNullOrEmpty(band.Tag) ? "Claude Code" : band.Tag);
             if (!string.IsNullOrEmpty(band.Project))
             {
                 parts.Add(band.Project);
             }
 
-            parts.Add(end is null ? Strings.Get(R.Claude_TurnUnfinished) : FormatWorked(Math.Max(0, end.Time - section.Time) * 60));
+            parts.Add(band.Interrupted ? Strings.Get(R.Claude_TurnInterrupted)
+                : end is null ? Strings.Get(R.Claude_TurnUnfinished)
+                : FormatWorked(Math.Max(0, end.Time - section.Time) * 60));
             return string.Join(" · ", parts);
         }
 

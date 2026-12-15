@@ -313,6 +313,12 @@ public sealed partial class MarkdownEditor
                     ds.DrawLine(x, middle, x, bottom, color, TimelineLaneWidth, TimelineDashes());
                     ds.FillCircle(x, middle, 5, color);
                     break;
+                case DayLane.Interrupted:
+                    // Stopped by the user: a ring struck through – no lane, the turn has no end of its own.
+                    ds.FillCircle(x, middle, 4.5f, TimelineBackground);
+                    ds.DrawCircle(x, middle, 4.5f, color, 2);
+                    ds.DrawLine(x - 5.5f, middle + 5.5f, x + 5.5f, middle - 5.5f, color, 2);
+                    break;
             }
         }
 

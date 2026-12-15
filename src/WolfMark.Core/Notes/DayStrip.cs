@@ -13,7 +13,8 @@ public enum DayBandKind
 /// <param name="Row">The row within its zone (notes, turns): what overlaps in time is in different rows.</param>
 /// <param name="Section">The event of the page a click on the band leads to: the note, the prompt.</param>
 /// <param name="Open">A turn with no end yet: it runs to now (today) or is a mark at its start.</param>
-public sealed record DayBand(DayBandKind Kind, int Start, int End, int Row, string? Tag, string? Project, int Section, bool Open);
+/// <param name="Interrupted">A turn the user stopped: it runs to where it was stopped, drawn fainter than one that finished.</param>
+public sealed record DayBand(DayBandKind Kind, int Start, int End, int Row, string? Tag, string? Project, int Section, bool Open, bool Interrupted = false);
 
 /// <summary>
 /// The day at a glance (M9-02, ADR 0022): the 24 hours as one strip above the day page – what was worked on from
@@ -90,17 +91,18 @@ public sealed class DayStrip
                 case DayEventKind.TurnStart:
                 {
                     var open = s.Partner < 0 && s.Lanes.Contains(DayLane.Open);
-                    if (s.Partner < 0 && !open)
+                    var interrupted = s.Partner < 0 && s.Until is not null;
+                    if (s.Partner < 0 && !open && !interrupted)
                     {
                         break; // a prompt nothing followed (a local command): no stretch of time to show
                     }
 
-                    var end = open
-                        ? Math.Max(start, Clamp(nowMinute ?? start))
+                    var end = open ? Math.Max(start, Clamp(nowMinute ?? start))
+                        : interrupted ? Math.Max(start, Clamp(s.Until!.Value))
                         : Math.Max(start, Clamp(sections[s.Partner].Time));
                     var row = Row(turnRows, start, end, rowOfSession.GetValueOrDefault(s.Path, -1), s.Path);
                     rowOfSession[s.Path] = row;
-                    bands.Add(new DayBand(DayBandKind.Turn, start, end, row, s.Tag, s.Project, i, open));
+                    bands.Add(new DayBand(DayBandKind.Turn, start, end, row, s.Tag, s.Project, i, open, interrupted));
                     break;
                 }
             }

@@ -35,7 +35,12 @@ enum class DayEventKind {
 }
 
 /** What a session's lane does beside an event of the timeline. */
-enum class DayLane { NONE, START, RUN, END, OPEN }
+enum class DayLane {
+    NONE, START, RUN, END, OPEN,
+
+    /** The turn starts here and was stopped by the user: a mark of its own, no lane and no end of its own. */
+    INTERRUPTED,
+}
 
 /**
  * An event of the day page.
@@ -48,6 +53,7 @@ enum class DayLane { NONE, START, RUN, END, OPEN }
  * @param header what the event is: the tag, the project, how it ended
  * @param body the event's Markdown, line by line
  * @param fold lines of [body] that stay shown while it is folded; null: not long enough to fold
+ * @param until when an interrupted turn was stopped (as [time]): it has no end event to say so
  */
 data class DayEvent(
     val kind: DayEventKind,
@@ -62,6 +68,7 @@ data class DayEvent(
     val header: String,
     val body: List<String>,
     val fold: Int?,
+    val until: Int? = null,
 ) {
     val hours get() = time / 60 % 24
     val minutes get() = time % 60
@@ -141,7 +148,8 @@ class DayPage private constructor(
                     val start = Event(DayEventKind.TURN_START, turn.start, 2, events.size, note, lines, session.project, turn, -1)
                     events.add(start)
                     val end = turn.end
-                    if (end != null) {
+                    // A turn the user stopped is its prompt alone: no end of its own, no lane to it.
+                    if (end != null && !turn.isInterrupted) {
                         // An end before its start is past midnight; one in the same minute still comes after its prompt.
                         val time = if (end < turn.start) end + 24 * 60 else end
                         events.add(Event(DayEventKind.TURN_END, time, if (time == turn.start) 3 else 0, events.size, note, lines, session.project, turn, start.seq))
@@ -174,7 +182,7 @@ class DayPage private constructor(
                 if (lane < 0) continue
                 laneOf[ev.seq] = lane
                 laneCount = maxOf(laneCount, lane + 1)
-                busy[lane] = !ev.turn.isOpen
+                busy[lane] = !ev.turn.isOpen && !ev.turn.isInterrupted
             }
 
             val running = IntArray(laneCount) { -1 }
@@ -189,6 +197,7 @@ class DayPage private constructor(
                             running[lane] = -1
                         }
                         ev.turn!!.isOpen -> lanes[lane] = DayLane.OPEN
+                        ev.turn.isInterrupted -> lanes[lane] = DayLane.INTERRUPTED
                         else -> {
                             lanes[lane] = DayLane.START
                             running[lane] = ev.seq
@@ -204,7 +213,9 @@ class DayPage private constructor(
                     val shown = QuoteFolds.shownOff(body, 0, body.size - 1, FOLD_SHOWN)
                     if (body.size - shown >= FOLD_FROM - FOLD_SHOWN) fold = shown
                 }
-                result.add(DayEvent(ev.kind, ev.time, ev.note.path, sourceLine, ev.note.tag, ev.project, joined, lanes, -1, header, body, fold))
+                val turn = ev.turn
+                val until = if (ev.kind == DayEventKind.TURN_START && turn != null && turn.isInterrupted) turn.end?.let { if (it < turn.start) it + 24 * 60 else it } else null
+                result.add(DayEvent(ev.kind, ev.time, ev.note.path, sourceLine, ev.note.tag, ev.project, joined, lanes, -1, header, body, fold, until))
             }
 
             // Who belongs with whom: the end of a turn and its prompt, a note and its later change.
@@ -255,8 +266,14 @@ class DayPage private constructor(
                     val header = StringBuilder(tag)
                     if (!ev.project.isNullOrEmpty()) header.append(" · ").append(ev.project)
                     if (turn.isOpen) header.append(" · ").append(turn.mark ?: labels.unfinished)
+                    else if (turn.isInterrupted) header.append(" · ").append(turn.mark).append(" · ").append(turn.duration)
                     appendBody(lines!!, turn.promptLine, turn.promptCount, body)
-                    if (turn.end == null && turn.tailCount > 0) {
+                    if (turn.isInterrupted && (turn.counts.isNotEmpty() || turn.quoteCount > 1)) {
+                        // No end event: what the turn did before it was stopped stands under its prompt.
+                        body.add("")
+                        appendTrace(turn, lines, body)
+                    }
+                    if ((turn.end == null || turn.isInterrupted) && turn.tailCount > 0) {
                         // No end event to carry what follows the prompt (a compaction's summary).
                         body.add("")
                         appendBody(lines, turn.tailLine, turn.tailCount, body)
@@ -267,15 +284,7 @@ class DayPage private constructor(
                 DayEventKind.TURN_END -> {
                     val turn = ev.turn!!
                     val header = "${if (ev.project.isNullOrEmpty()) tag else ev.project} · ${turn.mark ?: labels.finished} · ${turn.duration}"
-                    // The turn's line says the times and the duration again: only its counts stay, as the quote's first line.
-                    if (turn.counts.isNotEmpty()) body.add("> " + turn.counts)
-                    var rest = turn.quoteLine + 1
-                    var restCount = turn.quoteCount - 1
-                    if (turn.counts.isEmpty() && restCount > 0 && lines!![rest].trimEnd() == ">") {
-                        rest++ // the empty quote line that parted the counts from the answer
-                        restCount--
-                    }
-                    appendBody(lines!!, rest, restCount, body)
+                    appendTrace(turn, lines!!, body)
                     if (turn.tailCount > 0) {
                         body.add("")
                         appendBody(lines, turn.tailLine, turn.tailCount, body)
@@ -283,6 +292,21 @@ class DayPage private constructor(
                     return header to turn.quoteLine
                 }
             }
+        }
+
+        /**
+         * The quote of a turn without its first line's times: the header has them, so only its counts stay, as the
+         * quote's first line; the names and the answer follow.
+         */
+        private fun appendTrace(turn: SessionTurn, lines: List<String>, body: MutableList<String>) {
+            if (turn.counts.isNotEmpty()) body.add("> " + turn.counts)
+            var rest = turn.quoteLine + 1
+            var restCount = turn.quoteCount - 1
+            if (turn.counts.isEmpty() && restCount > 0 && lines[rest].trimEnd() == ">") {
+                rest++ // the empty quote line that parted the counts from the answer
+                restCount--
+            }
+            appendBody(lines, rest, restCount, body)
         }
 
         /** Lines of a note as they are. A code block left open is closed: on the desktop it would take the next event with it. */

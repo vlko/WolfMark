@@ -11,7 +11,11 @@ enum class DayBandKind { NOTE, TURN }
  * @param event the event of the page a tap on the band leads to: the note, the prompt
  * @param open a turn with no end yet: it runs to now (today) or is a mark at its start
  */
-data class DayBand(val kind: DayBandKind, val start: Int, val end: Int, val row: Int, val tag: String?, val project: String?, val event: Int, val open: Boolean)
+data class DayBand(
+    val kind: DayBandKind, val start: Int, val end: Int, val row: Int, val tag: String?, val project: String?, val event: Int, val open: Boolean,
+    /** A turn the user stopped: it runs to where it was stopped, drawn fainter than one that finished. */
+    val interrupted: Boolean = false,
+)
 
 /**
  * The day at a glance (the desktop's `DayStrip`): the 24 hours as one strip above the day page. A turn of a Claude
@@ -70,11 +74,16 @@ class DayStrip private constructor(
 
                     DayEventKind.TURN_START -> {
                         val open = e.partner < 0 && DayLane.OPEN in e.lanes
-                        if (e.partner >= 0 || open) {
-                            val end = if (open) maxOf(start, clamp(nowMinute ?: start)) else maxOf(start, clamp(events[e.partner].time))
+                        val until = if (e.partner < 0) e.until else null
+                        if (e.partner >= 0 || open || until != null) {
+                            val end = when {
+                                open -> maxOf(start, clamp(nowMinute ?: start))
+                                until != null -> maxOf(start, clamp(until))
+                                else -> maxOf(start, clamp(events[e.partner].time))
+                            }
                             val row = row(turnRows, start, end, rowOfSession[e.path] ?: -1, e.path)
                             rowOfSession[e.path] = row
-                            bands.add(DayBand(DayBandKind.TURN, start, end, row, e.tag, e.project, i, open))
+                            bands.add(DayBand(DayBandKind.TURN, start, end, row, e.tag, e.project, i, open, until != null))
                         }
                     }
 

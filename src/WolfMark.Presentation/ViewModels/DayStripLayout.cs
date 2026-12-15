@@ -81,7 +81,7 @@ internal static class DayStripLayout
 
             // A hair between rows that are thick enough to spare it.
             var height = rowHeight >= 5 ? rowHeight - 1 : rowHeight;
-            bars.Add(new DayStripBar(x, top + (row * rowHeight), w, height, band.Open ? 0.45 : shared ? 0.6 : 1, band));
+            bars.Add(new DayStripBar(x, top + (row * rowHeight), w, height, band.Open || band.Interrupted ? 0.45 : shared ? 0.6 : 1, band));
         }
 
         return bars;

@@ -20,7 +20,7 @@ class DayPageTest {
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
 
     private val kinds = mapOf(DayEventKind.NOTE to "Note", DayEventKind.NOTE_EDIT to "NoteEdit", DayEventKind.TURN_START to "TurnStart", DayEventKind.TURN_END to "TurnEnd")
-    private val marks = mapOf(DayLane.NONE to '.', DayLane.START to 'S', DayLane.RUN to '|', DayLane.END to 'E', DayLane.OPEN to 'O')
+    private val marks = mapOf(DayLane.NONE to '.', DayLane.START to 'S', DayLane.RUN to '|', DayLane.END to 'E', DayLane.OPEN to 'O', DayLane.INTERRUPTED to 'X')
 
     @Test
     fun aDayIsTheTimelineAndTheStripOfTheDesktop() {
@@ -50,7 +50,7 @@ class DayPageTest {
             assertEquals(name, c.getInt("turnCount"), page.turnCount)
             assertEquals(name, c.getInt("workedSeconds"), page.workedSeconds)
 
-            val bands = strip.bands.map { b -> "${if (b.kind == DayBandKind.NOTE) "Note" else "Turn"} ${b.start}-${b.end} r${b.row} e${b.event}${if (b.open) " open" else ""}" }
+            val bands = strip.bands.map { b -> "${if (b.kind == DayBandKind.NOTE) "Note" else "Turn"} ${b.start}-${b.end} r${b.row} e${b.event}${if (b.open) " open" else ""}${if (b.interrupted) " interrupted" else ""}" }
             assertEquals(name, c.getJSONArray("bands").strings(), bands)
             assertEquals(name, c.getInt("noteRows"), strip.noteRows)
             assertEquals(name, c.getInt("turnRows"), strip.turnRows)

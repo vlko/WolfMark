@@ -155,6 +155,11 @@ internal sealed class TimelineMargin(MarkdownTextEditor owner) : AbstractMargin
                         context.DrawLine(new Pen(brush, LaneWidth, new DashStyle([1.6, 1.6], 0)), new Point(x, middle), new Point(x, bottom));
                         context.DrawEllipse(brush, null, new Point(x, middle), 5, 5);
                         break;
+                    case DayLane.Interrupted:
+                        // Stopped by the user: a ring struck through – no lane, the turn has no end of its own.
+                        context.DrawEllipse(hole, new Pen(brush, 2), new Point(x, middle), 4.5, 4.5);
+                        context.DrawLine(new Pen(brush, 2), new Point(x - 5.5, middle + 5.5), new Point(x + 5.5, middle - 5.5));
+                        break;
                 }
             }
 

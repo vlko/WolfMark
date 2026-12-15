@@ -46,6 +46,9 @@ public enum DayLane : byte
 
     /// <summary>The turn starts here and has no end yet.</summary>
     Open,
+
+    /// <summary>The turn starts here and was stopped by the user: a mark of its own, no lane and no end of its own.</summary>
+    Interrupted,
 }
 
 /// <summary>
@@ -59,6 +62,7 @@ public enum DayLane : byte
 /// The index of the event this one belongs with, -1 when it stands alone: a prompt and the end of its turn, a
 /// note and where it was changed later that day.
 /// </param>
+/// <param name="Until">When an interrupted turn was stopped (as <paramref name="Time"/>): it has no end event to say so.</param>
 public sealed record DaySection(
     DayEventKind Kind,
     int FirstLine,
@@ -70,7 +74,8 @@ public sealed record DaySection(
     string? Project,
     bool Joined,
     IReadOnlyList<DayLane> Lanes,
-    int Partner = -1)
+    int Partner = -1,
+    int? Until = null)
 {
     public int LastLine => FirstLine + LineCount - 1;
 
@@ -253,7 +258,8 @@ public sealed class DayPage
                 worked += turn.WorkedSeconds;
                 var start = new Event(DayEventKind.TurnStart, turn.Start, 2, events.Count, note, lines, session.Project, turn, -1);
                 events.Add(start);
-                if (turn.End is { } end)
+                // A turn the user stopped is its prompt alone: no end of its own, no lane to it.
+                if (turn.End is { } end && !turn.IsInterrupted)
                 {
                     // An end before its start is past midnight; one in the same minute still comes after its prompt.
                     var time = end < turn.Start ? end + (24 * 60) : end;
@@ -310,6 +316,10 @@ public sealed class DayPage
                 {
                     lanes[lane] = DayLane.Open;
                 }
+                else if (ev.Turn.IsInterrupted)
+                {
+                    lanes[lane] = DayLane.Interrupted;
+                }
                 else
                 {
                     lanes[lane] = DayLane.Start;
@@ -339,7 +349,10 @@ public sealed class DayPage
                     }
                 }
             }
-            sections.Add(new DaySection(ev.Kind, first, text.Count - first, ev.Time, ev.Note.Path, sourceLine, ev.Note.Tag, ev.Project, joined, lanes));
+            int? until = ev.Kind == DayEventKind.TurnStart && ev.Turn is { IsInterrupted: true, End: { } stopped }
+                ? (stopped < ev.Turn.Start ? stopped + (24 * 60) : stopped)
+                : null;
+            sections.Add(new DaySection(ev.Kind, first, text.Count - first, ev.Time, ev.Note.Path, sourceLine, ev.Note.Tag, ev.Project, joined, lanes, -1, until));
         }
 
         // Who belongs with whom: the end of a turn and its prompt, a note and its later change.
@@ -375,7 +388,7 @@ public sealed class DayPage
 
     /// <summary>
     /// A lane for every turn that has an end: the lowest one free at its start, kept until its end. An open turn
-    /// takes a lane for its own event only. Past <see cref="MaxLanes"/> a turn has none.
+    /// and one the user stopped take a lane for their own event only. Past <see cref="MaxLanes"/> a turn has none.
     /// </summary>
     private static Dictionary<int, int> AssignLanes(List<Event> events, out int laneCount)
     {
@@ -407,7 +420,7 @@ public sealed class DayPage
 
             laneOf[ev.Seq] = lane;
             laneCount = Math.Max(laneCount, lane + 1);
-            busy[lane] = !ev.Turn.IsOpen;
+            busy[lane] = !ev.Turn.IsOpen && !ev.Turn.IsInterrupted;
         }
 
         return laneOf;
@@ -460,11 +473,23 @@ public sealed class DayPage
                 {
                     header.Append(" · ").Append(turn.Mark ?? labels.Unfinished);
                 }
+                else if (turn.IsInterrupted)
+                {
+                    header.Append(" · ").Append(turn.Mark).Append(" · ").Append(turn.Duration);
+                }
 
                 text.Add(header.ToString());
                 source.Add(-1);
                 AppendBody(lines!, turn.PromptLine, turn.PromptCount, text, source);
-                if (turn.End is null && turn.TailCount > 0)
+                if (turn.IsInterrupted && (turn.Counts.Length > 0 || turn.QuoteCount > 1))
+                {
+                    // No end event: what the turn did before it was stopped stands under its prompt.
+                    text.Add(string.Empty);
+                    source.Add(-1);
+                    AppendTrace(turn, lines!, text, source);
+                }
+
+                if ((turn.End is null || turn.IsInterrupted) && turn.TailCount > 0)
                 {
                     // No end event to carry what follows the prompt (a compaction's summary).
                     text.Add(string.Empty);
@@ -483,22 +508,7 @@ public sealed class DayPage
                 text.Add(header.ToString());
                 source.Add(-1);
 
-                // The turn's line says the times and the duration again: only its counts stay, as the quote's first line.
-                if (turn.Counts.Length > 0)
-                {
-                    text.Add("> " + turn.Counts);
-                    source.Add(turn.QuoteLine);
-                }
-
-                var rest = turn.QuoteLine + 1;
-                var restCount = turn.QuoteCount - 1;
-                if (turn.Counts.Length == 0 && restCount > 0 && lines![rest].TrimEnd() == ">")
-                {
-                    rest++; // the empty quote line that parted the counts from the answer
-                    restCount--;
-                }
-
-                AppendBody(lines!, rest, restCount, text, source);
+                AppendTrace(turn, lines!, text, source);
                 if (turn.TailCount > 0)
                 {
                     text.Add(string.Empty);
@@ -509,6 +519,29 @@ public sealed class DayPage
                 return turn.QuoteLine;
             }
         }
+    }
+
+    /// <summary>
+    /// The quote of a turn without its first line's times: the turn's line says the times and the duration again –
+    /// the header has them – so only its counts stay, as the quote's first line; the names and the answer follow.
+    /// </summary>
+    private static void AppendTrace(SessionTurn turn, string[] lines, List<string> text, List<int> source)
+    {
+        if (turn.Counts.Length > 0)
+        {
+            text.Add("> " + turn.Counts);
+            source.Add(turn.QuoteLine);
+        }
+
+        var rest = turn.QuoteLine + 1;
+        var restCount = turn.QuoteCount - 1;
+        if (turn.Counts.Length == 0 && restCount > 0 && lines[rest].TrimEnd() == ">")
+        {
+            rest++; // the empty quote line that parted the counts from the answer
+            restCount--;
+        }
+
+        AppendBody(lines, rest, restCount, text, source);
     }
 
     /// <summary>

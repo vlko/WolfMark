@@ -41,7 +41,7 @@ public sealed class SharedDayTimelineVectorsTests
             var actual = page.Sections.Select((s, i) =>
             {
                 var bodyCount = s.LineCount - 1 - (i == page.Sections.Count - 1 ? 0 : 1);
-                var lanes = string.Concat(s.Lanes.Select(l => l switch { DayLane.Start => 'S', DayLane.Run => '|', DayLane.End => 'E', DayLane.Open => 'O', _ => '.' }));
+                var lanes = string.Concat(s.Lanes.Select(l => l switch { DayLane.Start => 'S', DayLane.Run => '|', DayLane.End => 'E', DayLane.Open => 'O', DayLane.Interrupted => 'X', _ => '.' }));
                 return $"{s.TimeText} {s.Kind} [{lanes}] p{s.Partner} {(s.Joined ? "joined " : string.Empty)}{s.Path}:{s.SourceLine} " +
                        $"fold {page.FoldStartingAt(s.FirstLine + 1)?.ShownCount.ToString() ?? "-"} | {page.Lines[s.FirstLine]} | {string.Join("⏎", page.Lines.Skip(s.FirstLine + 1).Take(bodyCount))}";
             }).ToList();
@@ -52,7 +52,7 @@ public sealed class SharedDayTimelineVectorsTests
             Assert.True(c.GetProperty("turnCount").GetInt32() == page.TurnCount, name);
             Assert.True(c.GetProperty("workedSeconds").GetInt32() == page.WorkedSeconds, name);
 
-            var bands = strip.Bands.Select(b => $"{b.Kind} {b.Start}-{b.End} r{b.Row} e{b.Section}{(b.Open ? " open" : string.Empty)}").ToList();
+            var bands = strip.Bands.Select(b => $"{b.Kind} {b.Start}-{b.End} r{b.Row} e{b.Section}{(b.Open ? " open" : string.Empty)}{(b.Interrupted ? " interrupted" : string.Empty)}").ToList();
             Assert.True(c.GetProperty("bands").EnumerateArray().Select(b => b.GetString()).SequenceEqual(bands), $"{name}: bands {string.Join(", ", bands)}");
             Assert.True(c.GetProperty("noteRows").GetInt32() == strip.NoteRows, name);
             Assert.True(c.GetProperty("turnRows").GetInt32() == strip.TurnRows, name);

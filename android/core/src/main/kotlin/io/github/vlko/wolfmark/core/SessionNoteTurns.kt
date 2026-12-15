@@ -31,6 +31,9 @@ data class SessionTurn(
     /** The turn has a line but no end yet: Claude still works, or the transcript ends in the turn. */
     val isOpen get() = quoteLine >= 0 && end == null
 
+    /** The turn was stopped by the user: its mark is the word the import writes for that. The day page shows such a turn as its prompt alone. */
+    val isInterrupted get() = end != null && mark != null && SessionNoteTurns.INTERRUPTED_WORDS.any { it.equals(mark, ignoreCase = true) }
+
     /** How long Claude worked, in seconds, read back from [duration]; 0 when it cannot be read. */
     val workedSeconds get() = SessionNoteTurns.parseDuration(duration)
 }
@@ -45,6 +48,9 @@ data class SessionNote(val project: String?, val turns: List<SessionTurn>)
  * is text, not a prompt. Held to the desktop's rule by `testdata/session-turns.json`.
  */
 object SessionNoteTurns {
+    /** "interrupted" in the languages of the app, as the desktop's import writes it after a turn's duration. */
+    val INTERRUPTED_WORDS = listOf("interrupted", "prerušené")
+
     private const val DASH = " – "
     private const val DOT = " · "
 

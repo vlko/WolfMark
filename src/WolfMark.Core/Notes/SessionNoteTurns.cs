@@ -35,6 +35,12 @@ public sealed record SessionTurn(
     /// <summary>The turn has a line but no end yet: Claude still works, or the transcript ends in the turn.</summary>
     public bool IsOpen => QuoteLine >= 0 && End is null;
 
+    /// <summary>
+    /// The turn was stopped by the user: its mark is the word the import writes for that
+    /// (<see cref="SessionNoteTurns.InterruptedWords"/>). The day page shows such a turn as its prompt alone.
+    /// </summary>
+    public bool IsInterrupted => End is not null && Mark is not null && SessionNoteTurns.InterruptedWords.Contains(Mark, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>How long Claude worked, in seconds, read back from <see cref="Duration"/>; 0 when it cannot be read.</summary>
     public int WorkedSeconds => SessionNoteTurns.ParseDuration(Duration);
 }
@@ -51,6 +57,12 @@ public sealed record SessionNote(string? Project, IReadOnlyList<SessionTurn> Tur
 /// </summary>
 public static class SessionNoteTurns
 {
+    /// <summary>
+    /// "interrupted" in the languages of the app, as the import writes it after a turn's duration (the resource
+    /// <c>Claude_TurnInterrupted</c>). A note keeps the word of the language it was imported in, so all are known here.
+    /// </summary>
+    public static readonly IReadOnlyList<string> InterruptedWords = ["interrupted", "prerušené"];
+
     private const string Dash = " – ";
     private const string Dot = " · ";
 

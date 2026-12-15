@@ -273,6 +273,12 @@ private fun DayEventRow(
                         drawCircle(window, 4.dp.toPx(), Offset(x, middle))
                         drawCircle(lane, 4.dp.toPx(), Offset(x, middle), style = Stroke(stroke))
                     }
+                    DayLane.INTERRUPTED -> {
+                        // Stopped by the user: a ring struck through – no lane, the turn has no end of its own.
+                        drawCircle(window, 4.5.dp.toPx(), Offset(x, middle))
+                        drawCircle(lane, 4.5.dp.toPx(), Offset(x, middle), style = Stroke(2.dp.toPx()))
+                        drawLine(lane, Offset(x - 5.5.dp.toPx(), middle + 5.5.dp.toPx()), Offset(x + 5.5.dp.toPx(), middle - 5.5.dp.toPx()), 2.dp.toPx())
+                    }
                     DayLane.OPEN -> {
                         drawLine(lane, Offset(x, middle), Offset(x, size.height - 6.dp.toPx()), stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
                         drawCircle(lane, 4.5.dp.toPx(), Offset(x, middle))

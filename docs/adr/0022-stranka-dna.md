@@ -76,6 +76,12 @@ viac naraz a kým Claude pracuje, autor píše iné poznámky – jeden blok „
   rámika viditeľnej časti. Len podfarbenie, žiadny súčet:
   úsek poznámky je odhad a číslo by sa dalo zle vyložiť. Nastavenie je miestne pre počítač ako ostatné v
   `settings.json`; hodiny, ktoré nedávajú zmysel (koniec nie po začiatku), nepodfarbia nič.
+- **Prerušený ťah** (Esc; doplnené 2026-12-15): je to len jeho prompt – jedna udalosť so značkou „krúžok
+  preškrtnutý čiarkou“ namiesto bodky, bez dráhy a bez samostatného konca. Hlavička nesie `· prerušené · trvanie`,
+  to, čo ťah stihol spraviť (počty, mená), stojí ako citát pod promptom. Na páse je to úsek po miesto prerušenia,
+  bledší než dokončený. Spozná sa podľa slova za trvaním v riadku ťahu – `SessionNoteTurns.InterruptedWords`
+  pozná slovo importu vo všetkých jazykoch aplikácie, lebo poznámka si drží jazyk, v ktorom vznikla. „Nedokončený“
+  ťah s koncom (ďalší prompt prišiel bez konca ťahu) ostáva dvoma udalosťami s dráhou.
 - **Obnova:** zmena indexu načíta zobrazený deň znova a pohľad drží miesto (ADR 0020). Súbory len v cloude sa
   nesťahujú – ukážu sa titulkom. Na Windows vzniká pohľad až pri prvom otvorení (ADR 0011).
 

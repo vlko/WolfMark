@@ -345,7 +345,8 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   na čase vzniku; zvlášť miesto poslednej zmeny (titulok, aspoň 10 min po vzniku; aj poznámky iných dní zmenené
   v ten deň) – bez spojovacej čiary. Sedenie Claude Code sa rozpadne na ťahy: prompt a koniec ťahu (trvanie,
   stopa, odpoveď zložená ako citát) sú dve udalosti, každá na svojom čase; medzi nimi beží dráha sedenia, súbežné
-  sedenia majú každé svoju (najviac 4), otvorený ťah končí prerušovane. Tri pevné stĺpce (čas, dráhy, obsah),
+  sedenia majú každé svoju (najviac 4), otvorený ťah končí prerušovane. Ťah prerušený používateľom je len jeho
+  prompt so značkou preškrtnutého krúžku – bez dráhy a bez vlastného konca, stopa pod promptom. Tri pevné stĺpce (čas, dráhy, obsah),
   udalosti delí vodorovná čiara. ‹ › skáču na predchádzajúci / nasledujúci deň s poznámkami (s tagom: toho tagu),
   na kraji je šípka neaktívna; DNES ide na dnešok. Klik na hlavičku udalosti alebo dvojklik do textu otvorí
   poznámku na tom riadku; `Esc` alebo tlačidlo zavrie a okno ukáže deň, kde stránka skončila. Len na čítanie.

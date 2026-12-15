@@ -1,5 +1,5 @@
 {
-  "about": "The day page (desktop DayPage and DayStrip, Android DayPage.kt and DayStrip.kt; M9-02, M12-30, ADR 0022). notes: what the day holds (created and modified are minutes of the day; text null = not read; session = a Claude Code session note). events: the timeline in order – time HH:mm (an end after midnight starts from 00 again), kind, one lane mark per lane of the day (. none, S a turn starts, | runs past, E ends, O starts with no end yet), partner (the index of the event it belongs with, -1 alone), joined (an end right under its own prompt), the note and its line the event leads to, the header (with the labels \"no tag\", \"unfinished\", \"finished\", \"edited\") and the body's lines; fold is the number of body lines that stay shown when the body is long (8 lines or more fold to 5, a table is not cut), null when it does not fold. bands: the strip of the 24 hours – \"Kind start-end rRow eEvent[ open]\" in minutes of the day (an end clamped to 1440; now is the minute an open turn runs to, null on another day), a row per thing that runs at once, without a limit; noteRows and turnRows are the rows each zone needs.",
+  "about": "The day page (desktop DayPage and DayStrip, Android DayPage.kt and DayStrip.kt; M9-02, M12-30, ADR 0022). notes: what the day holds (created and modified are minutes of the day; text null = not read; session = a Claude Code session note). events: the timeline in order – time HH:mm (an end after midnight starts from 00 again), kind, one lane mark per lane of the day (. none, S a turn starts, | runs past, E ends, O starts with no end yet, X starts and was stopped by the user – such a turn is its prompt alone, with its trace under it and no end event), partner (the index of the event it belongs with, -1 alone), joined (an end right under its own prompt), the note and its line the event leads to, the header (with the labels \"no tag\", \"unfinished\", \"finished\", \"edited\") and the body's lines; fold is the number of body lines that stay shown when the body is long (8 lines or more fold to 5, a table is not cut), null when it does not fold. bands: the strip of the 24 hours – \"Kind start-end rRow eEvent[ open][ interrupted]\" in minutes of the day (an end clamped to 1440; now is the minute an open turn runs to, null on another day), a row per thing that runs at once, without a limit; noteRows and turnRows are the rows each zone needs.",
   "cases": [
     {
       "name": "an empty day",
@@ -434,34 +434,22 @@
         {
           "time": "09:00",
           "kind": "TurnStart",
-          "lanes": "S",
-          "partner": 1,
+          "lanes": "X",
+          "partner": -1,
           "joined": false,
           "path": "wm.md",
           "line": 8,
-          "header": "ClaudeCode · WolfMark",
+          "header": "ClaudeCode · WolfMark · prerušené · 11 min",
           "body": [
             "Prvý."
           ],
           "fold": null
         },
         {
-          "time": "09:11",
-          "kind": "TurnEnd",
-          "lanes": "E",
-          "partner": 0,
-          "joined": true,
-          "path": "wm.md",
-          "line": 12,
-          "header": "WolfMark · prerušené · 11 min",
-          "body": [],
-          "fold": null
-        },
-        {
           "time": "23:50",
           "kind": "TurnStart",
           "lanes": "S",
-          "partner": 4,
+          "partner": 3,
           "joined": false,
           "path": "wm.md",
           "line": 14,
@@ -489,7 +477,7 @@
           "time": "00:20",
           "kind": "TurnEnd",
           "lanes": "E",
-          "partner": 2,
+          "partner": 1,
           "joined": false,
           "path": "wm.md",
           "line": 18,
@@ -503,9 +491,9 @@
       "turnCount": 2,
       "workedSeconds": 2460,
       "bands": [
-        "Turn 540-551 r0 e0",
-        "Turn 1430-1440 r0 e2",
-        "Note 1435-1435 r0 e3"
+        "Turn 540-551 r0 e0 interrupted",
+        "Turn 1430-1440 r0 e1",
+        "Note 1435-1435 r0 e2"
       ],
       "noteRows": 1,
       "turnRows": 1

@@ -23,6 +23,7 @@ public sealed class DayPageTests
         DayLane.Run => '|',
         DayLane.End => 'E',
         DayLane.Open => 'O',
+        DayLane.Interrupted => 'X',
         _ => '.',
     }));
 
@@ -178,23 +179,34 @@ public sealed class DayPageTests
     }
 
     [Fact]
-    public void An_interrupted_turn_says_so_and_a_turn_over_midnight_ends_last()
+    public void An_interrupted_turn_is_its_prompt_alone_and_a_turn_over_midnight_ends_last()
     {
         var page = DayPage.Compose(
         [
             Session("wm.md", "WolfMark",
-                Turn("09:00", "09:11", "11 min · prerušené", "Prvý.") + Turn("23:50", "00:20", "30 min", "Dlhá úloha.")),
+                Turn("09:00", "09:11", "11 min · prerušené · príkazy 2", "Prvý.", "\n> - príkazy: Run tests · Build") + Turn("23:50", "00:20", "30 min", "Dlhá úloha.")),
             Note("n.md", "23:55", null, "Neskoro"),
         ]);
 
         Assert.Equal(
         [
-            "09:00 TurnStart S ClaudeCode · WolfMark",
-            "09:11 TurnEnd E WolfMark · prerušené · 11 min",
+            "09:00 TurnStart X ClaudeCode · WolfMark · prerušené · 11 min", // no end of its own, no lane: a mark alone
             "23:50 TurnStart S ClaudeCode · WolfMark",
             "23:55 Note | no tag",
             "00:20 TurnEnd E WolfMark · finished · 30 min",
         ], Shape(page));
+
+        // What it did before it was stopped stands under its prompt; the time it took still counts.
+        var stopped = page.Sections[0];
+        Assert.Equal(
+            "ClaudeCode · WolfMark · prerušené · 11 min\nPrvý.\n\n> príkazy 2\n> - príkazy: Run tests · Build\n",
+            string.Join('\n', page.Lines.Skip(stopped.FirstLine).Take(stopped.LineCount)));
+        Assert.Equal((-1, Minutes("09:11")), (stopped.Partner, stopped.Until));
+        Assert.Equal(41 * 60, page.WorkedSeconds);
+
+        // On the strip it runs to where it was stopped, marked as interrupted.
+        var band = DayStrip.From(page, null).Bands.First(b => b.Kind == DayBandKind.Turn);
+        Assert.Equal((Minutes("09:00"), Minutes("09:11"), true, false), (band.Start, band.End, band.Interrupted, band.Open));
     }
 
     [Fact]
