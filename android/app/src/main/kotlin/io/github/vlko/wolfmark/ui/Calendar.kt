@@ -86,21 +86,36 @@ fun CalendarHeader(state: UiState, a: Actions, modifier: Modifier = Modifier) {
         }
         Column(horizontalAlignment = Alignment.End) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(Icons.ChevronLeft, stringResource(R.string.previous), { a.step(false) }, tint = p.inkTertiary)
-                IconBtn(Icons.ChevronRight, stringResource(R.string.next), { a.step(true) }, tint = p.inkTertiary)
+                // On the day page the arrows lead to the nearest day that has notes – and fade where there is none.
+                val page = state.dayPage
+                IconBtn(
+                    Icons.ChevronLeft, stringResource(if (page != null) R.string.day_previous else R.string.previous), { a.step(false) },
+                    Modifier.alpha(if (page != null && page.previous == null) 0.3f else 1f), tint = p.inkTertiary, enabled = page == null || page.previous != null,
+                )
+                IconBtn(
+                    Icons.ChevronRight, stringResource(if (page != null) R.string.day_next else R.string.next), { a.step(true) },
+                    Modifier.alpha(if (page != null && page.next == null) 0.3f else 1f), tint = p.inkTertiary, enabled = page == null || page.next != null,
+                )
                 FlatBtn(stringResource(R.string.today), a::goToday, Modifier.padding(horizontal = 2.dp), ink = p.inkSecondary, size = 12.5f)
-                if (state.view == CalendarView.WEEK) {
-                    IconBtn(Icons.Calendar, stringResource(R.string.show_month), { a.setView(CalendarView.MONTH) }, size = 16.dp)
+                if (page != null) {
+                    IconBtn(Icons.Close, stringResource(R.string.day_page_close), a::toggleDayPage, size = 16.dp)
                 } else {
-                    IconBtn(Icons.Collapse, stringResource(R.string.show_week), { a.setView(CalendarView.WEEK) }, size = 16.dp)
+                    if (state.view == CalendarView.WEEK) {
+                        IconBtn(Icons.Calendar, stringResource(R.string.show_month), { a.setView(CalendarView.MONTH) }, size = 16.dp)
+                    } else {
+                        IconBtn(Icons.Collapse, stringResource(R.string.show_week), { a.setView(CalendarView.WEEK) }, size = 16.dp)
+                    }
+                    // The day page is opened from the top bar: a fifth button here left the date no room.
                 }
             }
-            val title = if (state.view == CalendarView.WEEK) {
+            val title = if (state.dayPage != null) {
+                "" // the day page says what the day holds in a line of its own, under the date
+            } else if (state.view == CalendarView.WEEK) {
                 stringResource(R.string.week_title, CalendarModel.isoWeek(state.week)).uppercase() + " · " + monthName(CalendarModel.monthOfWeek(state.week), locale)
             } else {
                 monthName(state.month, locale)
             }
-            Text(title, Modifier.padding(end = 6.dp, bottom = 3.dp), style = Typo.header(15f, p.ink, 0.6f), maxLines = 1)
+            Text(title, Modifier.padding(end = 6.dp, bottom = 3.dp), style = Typo.header(15f, p.ink, 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

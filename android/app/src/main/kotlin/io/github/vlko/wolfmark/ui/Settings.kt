@@ -1,6 +1,7 @@
 package io.github.vlko.wolfmark.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -104,6 +105,40 @@ fun SettingsScreen(state: UiState, a: Actions) {
                 FlatBtn(stringResource(R.string.reset), { a.setTextScale(1f, true) }, ink = p.inkSecondary)
             }
             Hint(stringResource(R.string.settings_text_size_hint))
+
+            // Working hours: the day page marks the time outside them (M12-30; the desktop has its own).
+            Section(stringResource(R.string.settings_work_hours))
+            val hours = state.workHours
+            Text(stringResource(R.string.settings_work_hours_enabled), style = Typo.body(13.5f, p.inkSecondary))
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for ((value, label) in listOf(true to R.string.on, false to R.string.off)) {
+                    val active = hours.enabled == value
+                    FlatBtn(stringResource(label), { a.setWorkHours(hours.copy(enabled = value)) }, fill = if (active) p.subtleFillHover else p.subtleFill, ink = if (active) p.ink else p.inkTertiary)
+                }
+            }
+            for ((label, minutes, set) in listOf(
+                Triple(R.string.settings_work_from, hours.from) { m: Int -> hours.copy(from = m) },
+                Triple(R.string.settings_work_to, hours.to) { m: Int -> hours.copy(to = m) },
+            )) {
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(label), Modifier.width(40.dp), style = Typo.body(13.5f, p.inkSecondary))
+                    FlatBtn("−", { a.setWorkHours(set(minutes - 30)) }, enabled = minutes >= 30)
+                    Caps("%d:%02d".format(minutes / 60, minutes % 60), 14f, p.ink, Modifier.width(48.dp))
+                    FlatBtn("+", { a.setWorkHours(set(minutes + 30)) }, enabled = minutes <= 24 * 60 - 30)
+                }
+            }
+            Text(stringResource(R.string.settings_work_days), Modifier.padding(top = 14.dp), style = Typo.body(13.5f, p.inkSecondary))
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                val locale = currentLocale()
+                for (day in java.time.DayOfWeek.entries) {
+                    val active = day in hours.days
+                    FlatBtn(
+                        day.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, locale).take(2),
+                        { a.setWorkHours(hours.copy(days = if (active) hours.days - day else hours.days + day)) },
+                        Modifier.weight(1f), fill = if (active) p.subtleFillHover else p.subtleFill, ink = if (active) p.ink else p.inkTertiary,
+                    )
+                }
+            }
 
             Section(stringResource(R.string.settings_sharing))
             Text(

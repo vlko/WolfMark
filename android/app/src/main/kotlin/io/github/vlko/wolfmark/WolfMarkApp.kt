@@ -78,6 +78,23 @@ class WolfMarkApp : Application() {
         get() = preferences.getFloat("split", 0.55f)
         set(value) = preferences.edit { putFloat("split", value) }
 
+    /**
+     * The working hours the day page marks the time outside of (M12-30): of this phone – the desktop keeps its own.
+     * Kept as "on|from|to|days": minutes of the day, days as ISO numbers (1 = Monday).
+     */
+    var workHours: io.github.vlko.wolfmark.core.WorkHours
+        get() {
+            val parts = preferences.getString("workHours", null)?.split('|') ?: return io.github.vlko.wolfmark.core.WorkHours()
+            val from = parts.getOrNull(1)?.toIntOrNull()
+            val to = parts.getOrNull(2)?.toIntOrNull()
+            if (parts.size != 4 || from == null || to == null) return io.github.vlko.wolfmark.core.WorkHours()
+            val days = parts[3].split(',').mapNotNull { it.toIntOrNull()?.takeIf { d -> d in 1..7 }?.let(java.time.DayOfWeek::of) }.toSet()
+            return io.github.vlko.wolfmark.core.WorkHours(parts[0] == "1", from, to, days)
+        }
+        set(value) = preferences.edit {
+            putString("workHours", "${if (value.enabled) 1 else 0}|${value.from}|${value.to}|${value.days.map { it.value }.sorted().joinToString(",")}")
+        }
+
     var devicesRefreshedAt: Long
         get() = preferences.getLong("devicesRefreshedAt", 0)
         set(value) = preferences.edit { putLong("devicesRefreshedAt", value) }

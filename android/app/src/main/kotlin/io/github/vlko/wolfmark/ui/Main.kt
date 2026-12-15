@@ -99,7 +99,7 @@ fun WolfMarkTheme(theme: String, content: @Composable () -> Unit) {
 fun WolfMarkScreen(state: UiState, a: Actions) {
     WolfMarkTheme(state.theme) {
         val p = LocalPalette.current
-        BackHandler(enabled = state.image != null || state.tagPicker || state.conflict != null || state.copyConflict != null || state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
+        BackHandler(enabled = state.image != null || state.tagPicker || state.conflict != null || state.copyConflict != null || state.edit != null || state.screen == Screen.SETTINGS || state.fullNote || state.dayPage != null || state.view == CalendarView.MONTH || (state.screen == Screen.FOLDER && state.notes.isNotEmpty())) {
             when {
                 state.image != null -> a.closeImage()
                 state.tagPicker -> a.closeTagPicker()
@@ -110,6 +110,7 @@ fun WolfMarkScreen(state: UiState, a: Actions) {
                 state.screen == Screen.SETTINGS -> a.closeSettings()
                 state.screen == Screen.FOLDER -> a.cancelFolder()
                 state.fullNote -> a.setFullNote(false)
+                state.dayPage != null -> a.toggleDayPage()
                 else -> a.setView(CalendarView.WEEK)
             }
         }
@@ -138,6 +139,11 @@ private fun TopBar(state: UiState, a: Actions) {
         Icon(Icons.Pencil, null, Modifier.size(16.dp), tint = p.accent)
         Text(stringResource(R.string.app_name).uppercase(), Modifier.padding(start = 8.dp), style = Typo.header(19f, p.inkSecondary))
         Spacer(Modifier.weight(1f))
+        // The day page (M12-30): the selected day as one timeline; the same button closes it.
+        IconBtn(
+            Icons.DayPage, stringResource(if (state.dayPage != null) R.string.day_page_close else R.string.day_page), a::toggleDayPage,
+            size = 20.dp, tint = if (state.dayPage != null) LocalPalette.current.accent else LocalPalette.current.inkSecondary, enabled = state.edit == null,
+        )
         IconBtn(Icons.Plus, stringResource(R.string.new_note), a::newNote, size = 20.dp, enabled = state.edit == null)
         IconBtn(Icons.Sync, stringResource(R.string.refresh), a::refresh, enabled = !state.syncing)
         Box {
@@ -164,12 +170,17 @@ private fun Notes(state: UiState, a: Actions) {
             // Editing has the screen to itself, like "note only": no calendar, no history, no tag rail – the note
             // above, the keyboard below. Leaving the editor brings back whatever was shown before.
             val alone = state.fullNote || state.edit != null
-            Column(Modifier.weight(1f).padding(start = 16.dp, end = if (alone) 12.dp else 4.dp)) {
+            Column(Modifier.weight(1f).padding(start = 16.dp, end = if (alone || state.dayPage != null) 12.dp else 4.dp)) {
                 val open = state.open
                 when {
                     alone && open != null -> {
                         NoteBar(open, state, a)
                         NoteBody(open, state, a, Modifier.weight(1f))
+                    }
+                    // The day page (M12-30): the date and, under it, the day as one timeline – no calendar, note or history.
+                    state.dayPage != null -> {
+                        CalendarHeader(state, a, Modifier.padding(bottom = 6.dp))
+                        DayPageScreen(state, state.dayPage, a, Modifier.weight(1f))
                     }
                     state.view == CalendarView.MONTH -> {
                         CalendarHeader(state, a, Modifier.padding(bottom = 8.dp))
@@ -183,7 +194,7 @@ private fun Notes(state: UiState, a: Actions) {
                     }
                 }
             }
-            if (!alone) TagRail(state.tags, state.colors, state.tagFilter, a::selectTag)
+            if (!alone && state.dayPage == null) TagRail(state.tags, state.colors, state.tagFilter, a::selectTag)
         }
         StatusBar(state, a)
     }

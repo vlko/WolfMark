@@ -196,4 +196,22 @@
     <string name="waiting_unsent">Finished, not sent yet</string>
     <string name="waiting_draft">Draft, not finished</string>
     <string name="waiting_hint">Tap one to deal with it here. A conflict copy can also be dealt with on the computer: open it there and the notice above the note offers the original and the trash.</string>
+    <string name="day_page">Day page</string>
+    <string name="day_page_close">Close the day page</string>
+    <string name="day_previous">Previous day with notes</string>
+    <string name="day_next">Next day with notes</string>
+    <string name="day_open">Open</string>
+    <string name="day_empty">No notes on this day</string>
+    <string name="day_notes">notes</string>
+    <string name="day_finished">finished</string>
+    <string name="day_unfinished">unfinished</string>
+    <string name="day_edited">edited</string>
+    <string name="day_untagged">No tag</string>
+    <string name="settings_work_hours">Working hours</string>
+    <string name="settings_work_hours_enabled">Mark the time outside working hours on the day page</string>
+    <string name="settings_work_from">From</string>
+    <string name="settings_work_to">To</string>
+    <string name="settings_work_days">Working days</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
 </resources>

@@ -456,6 +456,9 @@ There is a small Android app in the [`android/`](android/README.md) folder. This
 - **Markdown files from other apps.** A `.md` file tapped in a file manager, in a mail attachment or among the
   downloads opens in WolfMark to read. *Copy to my notes* makes it a note of today under the file's own name; the
   file itself is never changed.
+- **The day page.** The button in the top bar shows the selected day as one timeline, as on the desktop: notes in
+  full, Claude Code prompts and the ends of their turns in lanes, long notes folded, and the 24 hours at a glance
+  above – with the time outside your working hours (Settings) striped. `‹ ›` move between days that have notes.
 - **Quick ways in and out.** *New note* from the app icon's shortcut or a quick-settings tile; an open note can be
   handed to another app as text or as the `.md` file.
 

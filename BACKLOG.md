@@ -840,16 +840,24 @@ funguje zdieľanie samo cez OneDrive, priama cesta a prehliadač prichádzajú p
   Rozmery obrázkov poznámky sa teraz zistia už pri príprave jej textu, pred vykreslením (`PictureSizes`: len
   hlavička súboru a orientácia z EXIF), pre viac obrázkov naraz (najviac 4), a pamätajú sa, kým aplikácia beží;
   rovnako naraz sa obrázky prvý raz sťahujú (doteraz po jednom). **Otvorené:** pozrieť na telefóne.
-- ⬜ **M12-30 – 🟡 Stránka dňa v telefóne.** To isté čo M9-02 na počítači (ADR 0022), z `NoteMirror`: časová os dňa
-  s poznámkami, miestami poslednej zmeny a ťahmi Claude Code v dráhach; ‹ › po dňoch s poznámkami; ťuknutie na
-  hlavičku udalosti otvorí poznámku. Len čítanie – nič sa nezapisuje, úlohy sa tu neodškrtávajú. Dlhé udalosti
-  zložené ako na počítači (od 8 riadkov na 5, tabuľka sa neprereže, citát vnútri zloženej poznámky bez vlastného
-  skladu) a viditeľné „Otvoriť“. Aj pás 0–24 h (`DayStrip`: riadky bez stropu, sedenie drží riadok; rozmery ako
-  `DayStripLayout`) s klikom a rámikom viditeľnej časti; pracovný čas ako vlastné nastavenie telefónu.
-  `core`: porty `SessionNoteTurns` (vektor `testdata/session-turns.json` už existuje) a poradia udalostí s dráhami
-  z `DayPage` (nový vektor `testdata/day-timeline.json`, C# test nad ním v tej istej zmene; doplniť do zoznamu
-  dvojitých implementácií v `CLAUDE.md`); zložený text pre editor telefón nepotrebuje – `LazyColumn` udalostí cez
-  `NoteMarkdown`. *Čaká na overenie M9-02 na Windows (autor, 2026-12-15).*
+- 🟨 **M12-30 – 🟡 Stránka dňa v telefóne.** To isté čo M9-02 na počítači (ADR 0022), z `NoteMirror`. Tlačidlo
+  v hornom pruhu (v hlavičke dátumu preň na telefóne nie je miesto) ukáže vybraný deň ako časovú os na čítanie:
+  poznámky v plnom znení, miesta ich poslednej zmeny, prompty Claude Code a zvlášť konce ťahov, súbežné sedenia
+  v dráhach. Nad osou pás 0–24 h stálej výšky (úseky vo farbe tagu, pásmo len pre to, čo deň má, čas mimo
+  pracovných hodín pásikovaný, „teraz“, rámik viditeľnej časti); ťuknutie naň posunie zoznam na udalosť. Dlhá
+  poznámka alebo prompt (od 8 riadkov) je zložená na 5, prepínač „▸ +N“ / „▾“ je pod časom. ‹ › skáču po dňoch
+  s poznámkami (s tagom: toho tagu), „Otvoriť ↗“ alebo ťuknutie na hlavičku otvorí poznámku. Nastavenia →
+  Pracovný čas (zapnuté, od–do po polhodinách, dni) – vlastné nastavenie telefónu. Len čítanie: nič sa
+  nezapisuje, úlohy sa tu neodškrtávajú.
+  `core`: `SessionNoteTurns`, `DayPage`, `DayStrip`, `DayStripLayout`, `WorkHours` – porty z C#, držané vektormi
+  `testdata/session-turns.json` a `testdata/day-timeline.json` (18 dní: poradie, dráhy, páry, sklady, texty,
+  úseky pásu; C# test `SharedDayTimelineVectorsTests` nad tým istým súborom). `app`: `DayPageView` v `UiState`,
+  `ui/DayPage.kt`, text udalosti kreslí `ReaderMarkdown` (vyňaté z `NoteMarkdown`, aby sa dalo skladať pod seba).
+  *Stav (2026-12-15):* `:core:test`, `:app:testDebugUnitTest` (177 testov), `assembleDebug`, `lintDebug` bez
+  chýb; snímky `day-page`, `day-page-dark`, `day-page-empty` z testu. **Na telefóne nevyskúšané.** Rozdiely oproti
+  počítaču: otvorenie poznámky neskočí na riadok promptu (čítačka telefónu to nevie), súhrn dňa je vo vlastnom
+  riadku pod dátumom, dvojklik do textu neotvára. Otvorené: obnova otvorenej stránky po synchronizácii drží
+  rozbalené poznámky len podľa cesty a riadku.
 - ⬜ **M12-26 – ⚪ Hľadanie v telefóne.** *Odložené (2026-12-14): nízka priorita, až keď bude jasné, či to autor
   chce.* Fulltext nad kópiou poznámok v telefóne (názov a text), bez pripojenia: lupa v hlavičke histórie, pole
   hľadania a výsledky namiesto histórie – riadok ako v histórii s úryvkom a zvýraznenou zhodou; filter tagu a dňa

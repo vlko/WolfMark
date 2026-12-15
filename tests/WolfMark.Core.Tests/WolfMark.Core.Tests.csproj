@@ -12,5 +12,6 @@
     <None Include="..\..\testdata\line-diff.json" Link="testdata\line-diff.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\testdata\external-names.json" Link="testdata\external-names.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\testdata\session-turns.json" Link="testdata\session-turns.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\testdata\day-timeline.json" Link="testdata\day-timeline.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

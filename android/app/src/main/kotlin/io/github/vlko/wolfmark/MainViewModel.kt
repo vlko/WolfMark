@@ -9,6 +9,11 @@ import androidx.work.WorkManager
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import io.github.vlko.wolfmark.core.CalendarModel
+import io.github.vlko.wolfmark.core.DayNote
+import io.github.vlko.wolfmark.core.DayPage
+import io.github.vlko.wolfmark.core.DayPageLabels
+import io.github.vlko.wolfmark.core.DayStrip
+import io.github.vlko.wolfmark.core.WorkHours
 import io.github.vlko.wolfmark.core.ConflictCopies
 import io.github.vlko.wolfmark.core.DiffKind
 import io.github.vlko.wolfmark.core.DiffLine
@@ -180,6 +185,27 @@ enum class WaitingKind {
  */
 data class WaitingItem(val note: MirrorNote, val kind: WaitingKind, val error: String? = null)
 
+/**
+ * The day page (M12-30, ADR 0022): a day as one timeline to read – its notes, where they were changed later and
+ * the turns of its Claude Code sessions – with the 24 hours at a glance above it. It has the screen under the date
+ * while it is here.
+ *
+ * @param bodies the Markdown of each event of [page], ready for the reader (pictures as files)
+ * @param offHours the stretches of the day outside the working hours, minutes of the day
+ * @param previous the nearest day with notes before [day] (of the tag the rail filters by); null: nowhere to go
+ * @param loading the day is being read: what is shown is the day before it, or nothing yet
+ */
+data class DayPageView(
+    val day: LocalDate,
+    val page: DayPage = DayPage.EMPTY,
+    val strip: DayStrip = DayStrip.EMPTY,
+    val bodies: List<String> = emptyList(),
+    val offHours: List<Pair<Int, Int>> = emptyList(),
+    val previous: LocalDate? = null,
+    val next: LocalDate? = null,
+    val loading: Boolean = true,
+)
+
 data class FolderPicker(val path: String, val folders: List<String>?, val loading: Boolean)
 
 /** A computer that receives shares, for Settings. */
@@ -211,6 +237,10 @@ data class UiState(
     val taskNotes: List<TaskNote> = emptyList(),
     /** Only the note: calendar, history and rail are hidden. */
     val fullNote: Boolean = false,
+    /** The day page is shown instead of the calendar, the note and the history. */
+    val dayPage: DayPageView? = null,
+    /** The working hours the day page marks the time outside of. */
+    val workHours: WorkHours = WorkHours(),
     val open: OpenNote? = null,
     /** The open note is being edited. */
     val edit: EditSession? = null,
@@ -313,6 +343,16 @@ interface Actions {
     fun goToday() {}
     fun setView(view: CalendarView) {}
     fun setFullNote(full: Boolean) {}
+
+    /** Opens the day page on the selected day, or closes it. */
+    fun toggleDayPage() {}
+
+    /** The notes changed while the day page is shown: its day is read again. */
+    fun reloadDayPage() {}
+
+    /** An event of the day page was picked: the note it came from opens. */
+    fun openDayEvent(index: Int) {}
+    fun setWorkHours(hours: WorkHours) {}
     fun open(note: MirrorNote) {}
     fun newNote() {}
     fun startEdit() {}
@@ -354,6 +394,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
             theme = app.theme,
             textScale = app.textScale,
             split = app.split,
+            workHours = app.workHours,
             version = BuildConfig.VERSION_NAME,
         ),
     )
@@ -680,9 +721,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     }
 
     // Calendar and tags.
-    override fun selectTag(tag: String?) = _state.update { s ->
-        val key = tag?.let(TagName::key)
-        s.copy(tagFilter = if (key == s.tagFilter) null else key)
+    override fun selectTag(tag: String?) {
+        _state.update { s ->
+            val key = tag?.let(TagName::key)
+            s.copy(tagFilter = if (key == s.tagFilter) null else key)
+        }
+        reloadDayPage()
     }
 
     /** A day of the calendar: the history narrows to it and its newest note opens. Tapped again, the history widens. */
@@ -698,10 +742,111 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
 
     override fun clearDayFilter() = _state.update { it.copy(dayFilter = false) }
 
-    /** A week on in the week view, a month in the month view. */
-    override fun step(forward: Boolean) = _state.update { s ->
-        val n = if (forward) 1L else -1L
-        if (s.view == CalendarView.WEEK) s.copy(week = s.week.plusWeeks(n)) else s.copy(month = s.month.plusMonths(n))
+    /** A week on in the week view, a month in the month view; on the day page the nearest day that has notes. */
+    override fun step(forward: Boolean) {
+        _state.value.dayPage?.let { page ->
+            (if (forward) page.next else page.previous)?.let(::showDayPage)
+            return
+        }
+        _state.update { s ->
+            val n = if (forward) 1L else -1L
+            if (s.view == CalendarView.WEEK) s.copy(week = s.week.plusWeeks(n)) else s.copy(month = s.month.plusMonths(n))
+        }
+    }
+
+    // The day page (M12-30).
+    private var dayJob: Job? = null
+
+    override fun toggleDayPage() {
+        if (_state.value.dayPage != null) {
+            dayJob?.cancel()
+            _state.update { it.copy(dayPage = null) }
+            return
+        }
+        finishEdit()
+        showDayPage(_state.value.selectedDay)
+    }
+
+    override fun reloadDayPage() {
+        _state.value.dayPage?.let { showDayPage(it.day) }
+    }
+
+    override fun openDayEvent(index: Int) {
+        val s = _state.value
+        val event = s.dayPage?.page?.events?.getOrNull(index) ?: return
+        s.notes.firstOrNull { it.path.relativePath == event.path }?.let(::open)
+    }
+
+    override fun setWorkHours(hours: WorkHours) {
+        // Hours that make no sense (the end not after the start) keep what was there.
+        val checked = if (hours.from < hours.to) hours else hours.copy(from = _state.value.workHours.from, to = _state.value.workHours.to)
+        app.workHours = checked
+        _state.update { s -> s.copy(workHours = checked, dayPage = s.dayPage?.let { it.copy(offHours = checked.offSpans(it.day.dayOfWeek)) }) }
+    }
+
+    /** Shows the day page of a day: at once what is there (the same day read again keeps its page), then what was read. */
+    private fun showDayPage(day: LocalDate) {
+        _state.update { s ->
+            s.copy(
+                selectedDay = day,
+                week = CalendarModel.monday(day),
+                fullNote = false,
+                dayPage = s.dayPage?.takeIf { it.day == day } ?: DayPageView(day, offHours = s.workHours.offSpans(day.dayOfWeek)),
+            )
+        }
+        dayJob?.cancel()
+        dayJob = viewModelScope.launch {
+            val s = _state.value
+            val labels = DayPageLabels(
+                app.getString(R.string.day_untagged), app.getString(R.string.day_unfinished),
+                app.getString(R.string.day_finished), app.getString(R.string.day_edited),
+            )
+            val view = withContext(Dispatchers.IO) { readDayPage(day, s.notes, s.tagFilter, s.workHours, labels) }
+            _state.update { if (it.dayPage?.day == day) it.copy(dayPage = view) else it }
+        }
+    }
+
+    /** Reads the notes of a day and composes its page. Blocking: the files, and a picture not fetched yet. */
+    private fun readDayPage(day: LocalDate, notes: List<MirrorNote>, tagFilter: String?, hours: WorkHours, labels: DayPageLabels): DayPageView {
+        val zone = ZoneId.systemDefault()
+        fun minutes(time: LocalTime) = time.hour * 60 + time.minute
+        fun changedOn(note: MirrorNote) = Instant.ofEpochMilli(note.modifiedMs).atZone(zone).let { if (it.toLocalDate() == day) minutes(it.toLocalTime()) else null }
+        val session = TagName.key(NoteContent.CLAUDE_CODE_TAG)
+        val wanted = notes.filter { tagFilter == null || it.path.tag?.let(TagName::key) == tagFilter }
+
+        val own = wanted.filter { it.day(zone) == day }.sortedWith(compareBy({ it.time(zone) }, { it.path.relativePath }))
+        // Notes of other days changed on this one: where the reader came back to an older note. A bulk change (a
+        // sync, a renamed tag) is not a day's work – the newest few.
+        val elsewhere = wanted
+            .filter { it.day(zone) != day && it.path.tag?.let(TagName::key) != session && changedOn(it) != null }
+            .sortedByDescending { it.modifiedMs }
+            .take(MAX_CHANGED_ELSEWHERE)
+        val dayNotes = own.map { note ->
+            val text = runCatching {
+                // An edit finished on the phone is how the note reads here, also before OneDrive has it.
+                app.mirror.version(note.path)?.let { app.edits.find(it.itemId) }?.takeIf { it.state == EditState.READY }?.text
+                    ?: app.mirror.read(note.path)
+            }.getOrNull()
+            DayNote(
+                note.path.relativePath, minutes(note.time(zone)), note.path.tag, note.title.ifEmpty { note.path.fileName },
+                note.path.tag?.let(TagName::key) == session, text, changedOn(note),
+            )
+        } + elsewhere.map { note ->
+            DayNote(note.path.relativePath, minutes(note.time(zone)), note.path.tag, note.title.ifEmpty { note.path.fileName }, false, null, changedOn(note), createdToday = false)
+        }
+
+        val page = DayPage.compose(dayNotes, labels)
+        val now = java.time.LocalDateTime.now()
+        val strip = DayStrip.from(page, if (now.toLocalDate() == day) minutes(now.toLocalTime()) else null)
+        val bodies = page.events.map { event ->
+            val markdown = event.body.joinToString("\n")
+            NotePath.parse(event.path)?.let { path -> runCatching { prepare(path, markdown) }.getOrNull() } ?: markdown
+        }
+        val days = wanted.mapTo(HashSet()) { it.day(zone) }
+        return DayPageView(
+            day, page, strip, bodies, hours.offSpans(day.dayOfWeek),
+            previous = days.filter { it < day }.maxOrNull(), next = days.filter { it > day }.minOrNull(), loading = false,
+        )
     }
 
     override fun goToday() {
@@ -714,6 +859,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
                 load(latest)
             }
         }
+        if (_state.value.dayPage != null) showDayPage(LocalDate.now())
     }
 
     override fun setView(view: CalendarView) {
@@ -729,7 +875,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
 
     override fun open(note: MirrorNote) {
         if (_state.value.edit?.note != note.path) finishEdit()
-        _state.update { it.opened(note).copy(copyConflict = null) }
+        dayJob?.cancel()
+        _state.update { it.opened(note).copy(copyConflict = null, dayPage = null) }
         load(note)
     }
 
@@ -1424,6 +1571,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
     companion object {
         /** After the package name: the authority of the provider that lends out a camera target and a shared note. */
         const val FILES_AUTHORITY = ".files"
+        /** Notes of other days changed on the shown one that get an event on the day page. */
+        const val MAX_CHANGED_ELSEWHERE = 20
         const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 2.5f
         private const val DRAFT_DELAY_MS = 1000L

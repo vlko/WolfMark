@@ -360,19 +360,6 @@ fun NoteMarkdown(
             else -> key(key) {
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 6.dp, bottom = 24.dp, end = 8.dp)) {
-                    val base = 15f * scale
-                    val text = TextStyle(fontSize = base.sp, lineHeight = (base * 1.45f).sp, color = p.text)
-                    fun heading(times: Float) = TextStyle(fontSize = (base * times).sp, lineHeight = (base * times * 1.25f).sp, fontWeight = FontWeight.Bold, color = p.heading)
-                    val code = TextStyle(fontFamily = FontFamily.Monospace, fontSize = (base * 0.92f).sp, lineHeight = (base * 1.4f).sp, color = p.code)
-                    // Text inside a block quote: the quote's colour, slanted – as the desktop shows it.
-                    val quoteText = text.copy(color = p.quote, fontStyle = FontStyle.Italic)
-                    val quoted = markdownTypography(
-                        h1 = heading(1.6f), h2 = heading(1.35f), h3 = heading(1.18f),
-                        h4 = heading(1.05f), h5 = heading(1.05f), h6 = heading(1.05f),
-                        text = quoteText, paragraph = quoteText, ordered = quoteText, bullet = quoteText, list = quoteText, table = text,
-                        code = code, inlineCode = code, quote = quoteText,
-                        textLink = TextLinkStyles(style = SpanStyle(color = p.link, textDecoration = TextDecoration.Underline)),
-                    )
                     // Long quotes are folded (M13-08, as on the desktop): the renderer gets their first lines and a
                     // link in place of the rest; tapping the link opens that quote, the link after an opened one folds it again.
                     var openFolds by remember { mutableStateOf(emptySet<Int>()) }
@@ -419,54 +406,81 @@ fun NoteMarkdown(
                         scroll.scrollTo(target)
                         restore = null
                     }
-                    // A note of ordinary size is laid out at once (no empty flash when switching notes); a very
-                    // long one is parsed in the background.
                     CompositionLocalProvider(LocalUriHandler provides foldLinks) {
-                    Markdown(
-                        markdownState = rememberMarkdownState(shown, immediate = shown.length < 40_000),
-                        colors = markdownColor(
-                            text = p.text,
-                            codeBackground = p.codeBackground,
-                            inlineCodeBackground = p.codeBackground,
-                            dividerColor = p.muted,
-                            tableBackground = p.window,
-                        ),
-                        typography = markdownTypography(
-                            h1 = heading(1.6f), h2 = heading(1.35f), h3 = heading(1.18f),
-                            h4 = heading(1.05f), h5 = heading(1.05f), h6 = heading(1.05f),
-                            text = text, paragraph = text, ordered = text, bullet = text, list = text, table = text,
-                            code = code, inlineCode = code,
-                            quote = text.copy(color = p.quote, fontStyle = FontStyle.Italic),
-                            textLink = TextLinkStyles(style = SpanStyle(color = p.link, textDecoration = TextDecoration.Underline)),
-                        ),
-                        imageTransformer = Coil3ImageTransformerImpl,
-                        // Tables as grids, pictures as previews that open whole – as the desktop shows them. (The
-                        // renderer draws every picture as a block of its own, so the block is what is replaced.)
-                        components = remember(text, base, onImage, quoted, onTask) {
-                            val picture: @Composable (MarkdownComponentModel) -> Unit = { model ->
-                                NotePicture(model.content.substring(model.node.startOffset, model.node.endOffset), (base * 1.45f * 5).sp.let { with(LocalDensity.current) { it.toDp() } }, onImage)
-                            }
-                            markdownComponents(
-                                table = { model -> NoteTable(model.content.substring(model.node.startOffset, model.node.endOffset), text) },
-                                image = picture,
-                                blockQuote = { model -> NoteQuote(model.content.substring(model.node.startOffset, model.node.endOffset), quoted) },
-                                // The box of a task is a box, and ticks the task (M12-22). The page is laid out
-                                // again with the new text: it is to stay where it stands.
-                                checkbox = { model ->
-                                    val density = LocalDensity.current
-                                    ReaderTask(
-                                        model.content, model.node.startOffset,
-                                        with(density) { (base * 0.95f).sp.toDp() }, with(density) { (base * 1.45f).sp.toDp() }, onTask,
-                                    ) { restore = scroll.value }
-                                },
-                            )
-                        },
-                    )
+                        ReaderMarkdown(shown, scale, onImage, onTask) { restore = scroll.value }
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Markdown as the reader shows it – the typography, tables as grids, pictures as previews, quotes with their bar,
+ * task boxes. Lays itself out at its own height: the note's reader scrolls it, the day page stacks several.
+ *
+ * @param onTaskTapped a task's box was tapped and the text is about to change: the caller keeps its place
+ */
+@Composable
+fun ReaderMarkdown(
+    shown: String, scale: Float, onImage: (String) -> Unit = {}, onTask: ((String, Int) -> Unit)? = null, onTaskTapped: () -> Unit = {},
+) {
+    val p = LocalPalette.current
+    val base = 15f * scale
+    val text = TextStyle(fontSize = base.sp, lineHeight = (base * 1.45f).sp, color = p.text)
+    fun heading(times: Float) = TextStyle(fontSize = (base * times).sp, lineHeight = (base * times * 1.25f).sp, fontWeight = FontWeight.Bold, color = p.heading)
+    val code = TextStyle(fontFamily = FontFamily.Monospace, fontSize = (base * 0.92f).sp, lineHeight = (base * 1.4f).sp, color = p.code)
+    // Text inside a block quote: the quote's colour, slanted – as the desktop shows it.
+    val quoteText = text.copy(color = p.quote, fontStyle = FontStyle.Italic)
+    val quoted = markdownTypography(
+        h1 = heading(1.6f), h2 = heading(1.35f), h3 = heading(1.18f),
+        h4 = heading(1.05f), h5 = heading(1.05f), h6 = heading(1.05f),
+        text = quoteText, paragraph = quoteText, ordered = quoteText, bullet = quoteText, list = quoteText, table = text,
+        code = code, inlineCode = code, quote = quoteText,
+        textLink = TextLinkStyles(style = SpanStyle(color = p.link, textDecoration = TextDecoration.Underline)),
+    )
+    // A text of ordinary size is laid out at once (no empty flash when switching notes); a very
+    // long one is parsed in the background.
+    Markdown(
+        markdownState = rememberMarkdownState(shown, immediate = shown.length < 40_000),
+        colors = markdownColor(
+            text = p.text,
+            codeBackground = p.codeBackground,
+            inlineCodeBackground = p.codeBackground,
+            dividerColor = p.muted,
+            tableBackground = p.window,
+        ),
+        typography = markdownTypography(
+            h1 = heading(1.6f), h2 = heading(1.35f), h3 = heading(1.18f),
+            h4 = heading(1.05f), h5 = heading(1.05f), h6 = heading(1.05f),
+            text = text, paragraph = text, ordered = text, bullet = text, list = text, table = text,
+            code = code, inlineCode = code,
+            quote = text.copy(color = p.quote, fontStyle = FontStyle.Italic),
+            textLink = TextLinkStyles(style = SpanStyle(color = p.link, textDecoration = TextDecoration.Underline)),
+        ),
+        imageTransformer = Coil3ImageTransformerImpl,
+        // Tables as grids, pictures as previews that open whole – as the desktop shows them. (The
+        // renderer draws every picture as a block of its own, so the block is what is replaced.)
+        components = remember(text, base, onImage, quoted, onTask) {
+            val picture: @Composable (MarkdownComponentModel) -> Unit = { model ->
+                NotePicture(model.content.substring(model.node.startOffset, model.node.endOffset), (base * 1.45f * 5).sp.let { with(LocalDensity.current) { it.toDp() } }, onImage)
+            }
+            markdownComponents(
+                table = { model -> NoteTable(model.content.substring(model.node.startOffset, model.node.endOffset), text) },
+                image = picture,
+                blockQuote = { model -> NoteQuote(model.content.substring(model.node.startOffset, model.node.endOffset), quoted) },
+                // The box of a task is a box, and ticks the task (M12-22). The page is laid out
+                // again with the new text: it is to stay where it stands.
+                checkbox = { model ->
+                    val density = LocalDensity.current
+                    ReaderTask(
+                        model.content, model.node.startOffset,
+                        with(density) { (base * 0.95f).sp.toDp() }, with(density) { (base * 1.45f).sp.toDp() }, onTask,
+                    ) { onTaskTapped() }
+                },
+            )
+        },
+    )
 }
 
 /**

@@ -205,4 +205,22 @@
     <string name="waiting_unsent">Hotové, ešte neodoslané</string>
     <string name="waiting_draft">Koncept, nedokončený</string>
     <string name="waiting_hint">Ťuknutím to vyriešite tu. Konfliktná kópia sa dá vyriešiť aj na počítači: otvorte ju tam a oznam nad poznámkou ponúkne originál a kôš.</string>
+    <string name="day_page">Stránka dňa</string>
+    <string name="day_page_close">Zavrieť stránku dňa</string>
+    <string name="day_previous">Predchádzajúci deň s poznámkami</string>
+    <string name="day_next">Nasledujúci deň s poznámkami</string>
+    <string name="day_open">Otvoriť</string>
+    <string name="day_empty">Na tento deň nie sú poznámky</string>
+    <string name="day_notes">poznámky</string>
+    <string name="day_finished">dokončené</string>
+    <string name="day_unfinished">nedokončené</string>
+    <string name="day_edited">upravené</string>
+    <string name="day_untagged">Bez tagu</string>
+    <string name="settings_work_hours">Pracovný čas</string>
+    <string name="settings_work_hours_enabled">Vyznačiť čas mimo pracovných hodín na stránke dňa</string>
+    <string name="settings_work_from">Od</string>
+    <string name="settings_work_to">Do</string>
+    <string name="settings_work_days">Pracovné dni</string>
+    <string name="on">Zapnuté</string>
+    <string name="off">Vypnuté</string>
 </resources>

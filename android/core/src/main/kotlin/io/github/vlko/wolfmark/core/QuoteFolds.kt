@@ -40,7 +40,7 @@ object QuoteFolds {
                 if (first < 0) first = i
             } else if (first >= 0) {
                 if (i - first >= SHOWN_LINES + MIN_HIDDEN) {
-                    val shown = shown(lines, first, i - 1)
+                    val shown = shownOff(lines, first, i - 1, SHOWN_LINES)
                     if (i - first - shown >= MIN_HIDDEN) folds.add(QuoteFold(first, i - first, shown))
                 }
                 first = -1
@@ -49,9 +49,13 @@ object QuoteFolds {
         return folds
     }
 
-    /** How many lines of the quote [first, last] stay shown: [SHOWN_LINES], moved off a table that would be cut. */
-    private fun shown(lines: List<String>, first: Int, last: Int): Int {
-        val edge = first + SHOWN_LINES // the first hidden line
+    /**
+     * How many lines of [first, last] stay shown when it folds to [shown] lines: that many, moved off a table that
+     * would be cut – before it, or after it when the lines start with it. Also the rule of the day page's folded
+     * notes (`DayPage`), as the desktop's `QuoteFold.ShownOff`.
+     */
+    fun shownOff(lines: List<String>, first: Int, last: Int, shown: Int): Int {
+        val edge = first + shown // the first hidden line
         var line = first
         while (line < edge && line < last) {
             val header = lines[line]
@@ -65,7 +69,7 @@ object QuoteFolds {
             if (end >= edge) return if (line == first) end - first + 1 else line - first
             line = end + 1
         }
-        return SHOWN_LINES
+        return shown
     }
 
     /** An unescaped pipe: what makes a line a row of a table. */

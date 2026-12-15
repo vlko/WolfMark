@@ -190,6 +190,43 @@ class ScreenshotTest {
         conflict("light").let { it.copy(conflict = it.conflict!!.copy(lines = mine.split('\n').take(6).map { l -> DiffLine(DiffKind.MINE, l) }, remoteMissing = true, message = "Neuložené: bez spojenia s OneDrive")) },
     )
 
+    /**
+     * The day page (M12-30): the day as one timeline – a long note folded, two Claude Code sessions running at once
+     * with a note written meanwhile, a turn with no end yet – under the strip of the 24 hours, an evening's work
+     * outside the working hours.
+     */
+    private fun dayPage(theme: String): UiState {
+        fun turn(from: String, to: String, duration: String, prompt: String, rest: String = "") = "\n### $from\n\n$prompt\n\n> $from – $to · $duration$rest\n"
+        fun session(path: String, project: String, body: String) =
+            io.github.vlko.wolfmark.core.DayNote(path, 0, "ClaudeCode", project, true, "---\nsource: claudecode\n---\n# $project\n$body")
+        val page = io.github.vlko.wolfmark.core.DayPage.compose(
+            listOf(
+                io.github.vlko.wolfmark.core.DayNote("2026/11/05/meeting_0927.md", 9 * 60 + 27, "meeting", "Stand-up Thu 5 Nov", false, markdown.replace("# Calendar polish before 1.1", "# Stand-up Thu 5 Nov"), 14 * 60 + 5),
+                session("2026/11/05/ClaudeCode_1120.md", "WolfMark", turn("11:20", "11:58", "38 min", "Refactor the indexer so that writes go through one channel.", " · files 4 · commands 12 · tests 2\n> - files: `IndexWriter.cs`, `IndexDb.cs`\n>\n> Writes go through `Channel<WriteJob>`.") + "\n### 19:40\n\nAdd a test for two writes at once.\n\n> 19:40 – … · unfinished\n"),
+                session("2026/11/05/ClaudeCode_1141.md", "billing-api", turn("11:41", "11:49", "8 min", "Why does the import fail on a name longer than 255 characters?", " · files 1 · tests 1")),
+                io.github.vlko.wolfmark.core.DayNote("2026/11/05/work_1145.md", 11 * 60 + 45, "work", "Hotfix for the export", false, "# Hotfix for the export\n\nWhile Claude works: check `ExportJob` for the same limit."),
+            ),
+        )
+        val view = DayPageView(
+            today, page, io.github.vlko.wolfmark.core.DayStrip.from(page, 20 * 60 + 10), page.events.map { it.body.joinToString("\n") },
+            io.github.vlko.wolfmark.core.WorkHours().offSpans(today.dayOfWeek), previous = today.minusDays(1), next = null, loading = false,
+        )
+        return state.copy(theme = theme, dayPage = view)
+    }
+
+    @Test
+    fun dayPageLight() = shot("day-page", dayPage("light"))
+
+    @Test
+    fun dayPageDark() = shot("day-page-dark", dayPage("dark"))
+
+    /** An empty day: the hours, the time outside the working hours, and where the arrows lead. */
+    @Test
+    fun dayPageOfAnEmptyDay() = shot(
+        "day-page-empty",
+        state.copy(theme = "light", dayPage = DayPageView(today, offHours = io.github.vlko.wolfmark.core.WorkHours().offSpans(today.dayOfWeek), previous = today.minusDays(1), loading = false)),
+    )
+
     /** A new note: the empty editor for today, under the tag the list is narrowed to. */
     @Test
     fun newNote() {

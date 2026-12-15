@@ -83,4 +83,6 @@ viac naraz a kým Claude pracuje, autor píše iné poznámky – jeden blok „
 - Čas poslednej zmeny je čas súboru: zmení ho aj synchronizácia alebo premenovanie tagu, nielen písanie. Preto
   prah 10 minút a strop 20 poznámok z iných dní.
 - Sekundy na osi nie sú: dva konce v tej istej minúte stoja v poradí, v akom ich poznámky prišli.
-- Android (M12-30) dostane tú istú os z `NoteMirror`; zložený text nepotrebuje, delenie na ťahy a poradie áno.
+- Android (M12-30) má tú istú os z `NoteMirror`: udalosti, dráhy, sklady a pás počíta port v `core` proti
+  spoločným vektorom (`testdata/session-turns.json`, `testdata/day-timeline.json`); zložený text nepotrebuje –
+  udalosti sú položky zoznamu a každú kreslí čítačka. Otvorenie poznámky tam neskočí na riadok.
