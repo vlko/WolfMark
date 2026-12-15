@@ -304,7 +304,11 @@ private fun DayEventRow(
                 if (event.kind != DayEventKind.TURN_END) {
                     Box(Modifier.padding(end = 7.dp).size(9.dp).background(p.tag(colors.of(event.tag))))
                 }
-                Text(event.header, Modifier.weight(1f), style = Typo.header(14.5f, if (quiet) p.inkSecondary else p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // A turn the user stopped says "tag · project · interrupted · 40 s": too long for a phone – the end
+                // of it, the time it took, was cut off. The tag is left to its swatch here.
+                val tag = event.tag
+                val header = if (event.until != null && !event.project.isNullOrEmpty() && !tag.isNullOrEmpty()) event.header.removePrefix("$tag · ") else event.header
+                Text(header, Modifier.weight(1f), style = Typo.header(14.5f, if (quiet) p.inkSecondary else p.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.day_open) + " ↗", Modifier.padding(start = 8.dp), style = Typo.body(12f, p.link), maxLines = 1)
             }
             val shown = remember(markdown, fold, expanded) {
