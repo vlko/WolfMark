@@ -65,8 +65,8 @@ public sealed class DayStrip
 
         var bands = new List<DayBand>();
         var times = new int[sections.Count];
-        var noteRows = new List<int>(); // the end of the last band in each row
-        var turnRows = new List<int>();
+        var noteRows = new List<RowState>(); // the last band of each row
+        var turnRows = new List<RowState>();
         var rowOfSession = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < sections.Count; i++)
         {
@@ -78,13 +78,13 @@ public sealed class DayStrip
                 case DayEventKind.Note:
                 {
                     var end = s.Partner >= 0 ? Math.Max(start, Clamp(sections[s.Partner].Time)) : start;
-                    bands.Add(new DayBand(DayBandKind.Note, start, end, Row(noteRows, start, end, -1), s.Tag, null, i, false));
+                    bands.Add(new DayBand(DayBandKind.Note, start, end, Row(noteRows, start, end, -1, null), s.Tag, null, i, false));
                     break;
                 }
 
                 case DayEventKind.NoteEdit when s.Partner < 0:
                     // A note of another day, changed on this one: only where it was changed is known here.
-                    bands.Add(new DayBand(DayBandKind.Note, start, start, Row(noteRows, start, start, -1), s.Tag, null, i, false));
+                    bands.Add(new DayBand(DayBandKind.Note, start, start, Row(noteRows, start, start, -1, null), s.Tag, null, i, false));
                     break;
 
                 case DayEventKind.TurnStart:
@@ -98,7 +98,7 @@ public sealed class DayStrip
                     var end = open
                         ? Math.Max(start, Clamp(nowMinute ?? start))
                         : Math.Max(start, Clamp(sections[s.Partner].Time));
-                    var row = Row(turnRows, start, end, rowOfSession.GetValueOrDefault(s.Path, -1));
+                    var row = Row(turnRows, start, end, rowOfSession.GetValueOrDefault(s.Path, -1), s.Path);
                     rowOfSession[s.Path] = row;
                     bands.Add(new DayBand(DayBandKind.Turn, start, end, row, s.Tag, s.Project, i, open));
                     break;
@@ -145,27 +145,41 @@ public sealed class DayStrip
 
     /// <summary>
     /// The row of a band: the one it would like (its session's last) when that is free, else the lowest free one,
-    /// else a new one. A row is free once its last band has ended.
+    /// else a new one. Times are minutes: a band of no length still takes its minute – two notes of the same
+    /// minute get a row each – but not against its own session, whose quick turns of one minute follow each other
+    /// in one row.
     /// </summary>
-    private static int Row(List<int> rows, int start, int end, int preferred)
+    private static int Row(List<RowState> rows, int start, int end, int preferred, string? owner)
     {
-        var row = preferred >= 0 && preferred < rows.Count && rows[preferred] <= start ? preferred : -1;
+        var row = -1;
+        if (preferred >= 0 && preferred < rows.Count)
+        {
+            var last = rows[preferred];
+            if (last.BusyUntil <= start || (owner is not null && last.Owner == owner && last.End <= start))
+            {
+                row = preferred;
+            }
+        }
+
         for (var r = 0; row < 0 && r < rows.Count; r++)
         {
-            if (rows[r] <= start)
+            if (rows[r].BusyUntil <= start)
             {
                 row = r;
             }
         }
 
+        var state = new RowState(Math.Max(end, start + 1), end, owner);
         if (row < 0)
         {
-            rows.Add(Math.Max(end, start + 1));
+            rows.Add(state);
             return rows.Count - 1;
         }
 
-        // A band of no length still takes its minute: two notes of the same minute get a row each.
-        rows[row] = Math.Max(end, start + 1);
+        rows[row] = state;
         return row;
     }
+
+    /// <summary>The last band of a row: until when the row is taken, when the band really ended, whose it was.</summary>
+    private readonly record struct RowState(int BusyUntil, int End, string? Owner);
 }

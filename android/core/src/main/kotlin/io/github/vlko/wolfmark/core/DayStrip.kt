@@ -51,8 +51,8 @@ class DayStrip private constructor(
 
             val bands = ArrayList<DayBand>()
             val times = IntArray(events.size)
-            val noteRows = ArrayList<Int>() // the end of the last band in each row
-            val turnRows = ArrayList<Int>()
+            val noteRows = ArrayList<RowState>() // the last band of each row
+            val turnRows = ArrayList<RowState>()
             val rowOfSession = HashMap<String, Int>()
             for ((i, e) in events.withIndex()) {
                 val start = clamp(e.time)
@@ -60,19 +60,19 @@ class DayStrip private constructor(
                 when (e.kind) {
                     DayEventKind.NOTE -> {
                         val end = if (e.partner >= 0) maxOf(start, clamp(events[e.partner].time)) else start
-                        bands.add(DayBand(DayBandKind.NOTE, start, end, row(noteRows, start, end, -1), e.tag, null, i, false))
+                        bands.add(DayBand(DayBandKind.NOTE, start, end, row(noteRows, start, end, -1, null), e.tag, null, i, false))
                     }
 
                     DayEventKind.NOTE_EDIT -> if (e.partner < 0) {
                         // A note of another day, changed on this one: only where it was changed is known here.
-                        bands.add(DayBand(DayBandKind.NOTE, start, start, row(noteRows, start, start, -1), e.tag, null, i, false))
+                        bands.add(DayBand(DayBandKind.NOTE, start, start, row(noteRows, start, start, -1, null), e.tag, null, i, false))
                     }
 
                     DayEventKind.TURN_START -> {
                         val open = e.partner < 0 && DayLane.OPEN in e.lanes
                         if (e.partner >= 0 || open) {
                             val end = if (open) maxOf(start, clamp(nowMinute ?: start)) else maxOf(start, clamp(events[e.partner].time))
-                            val row = row(turnRows, start, end, rowOfSession[e.path] ?: -1)
+                            val row = row(turnRows, start, end, rowOfSession[e.path] ?: -1, e.path)
                             rowOfSession[e.path] = row
                             bands.add(DayBand(DayBandKind.TURN, start, end, row, e.tag, e.project, i, open))
                         }
@@ -84,22 +84,32 @@ class DayStrip private constructor(
             return DayStrip(bands, noteRows.size, turnRows.size, times, now)
         }
 
+        /** The last band of a row: until when the row is taken, when the band really ended, whose it was. */
+        private class RowState(val busyUntil: Int, val end: Int, val owner: String?)
+
         /**
          * The row of a band: the one it would like (its session's last) when that is free, else the lowest free one,
-         * else a new one. A row is free once its last band has ended; a band of no length still takes its minute.
+         * else a new one. Times are minutes: a band of no length still takes its minute – two notes of the same
+         * minute get a row each – but not against its own session, whose quick turns of one minute follow each other
+         * in one row.
          */
-        private fun row(rows: MutableList<Int>, start: Int, end: Int, preferred: Int): Int {
-            var row = if (preferred >= 0 && preferred < rows.size && rows[preferred] <= start) preferred else -1
+        private fun row(rows: MutableList<RowState>, start: Int, end: Int, preferred: Int, owner: String?): Int {
+            var row = -1
+            if (preferred >= 0 && preferred < rows.size) {
+                val last = rows[preferred]
+                if (last.busyUntil <= start || (owner != null && last.owner == owner && last.end <= start)) row = preferred
+            }
             var r = 0
             while (row < 0 && r < rows.size) {
-                if (rows[r] <= start) row = r
+                if (rows[r].busyUntil <= start) row = r
                 r++
             }
+            val state = RowState(maxOf(end, start + 1), end, owner)
             if (row < 0) {
-                rows.add(maxOf(end, start + 1))
+                rows.add(state)
                 return rows.size - 1
             }
-            rows[row] = maxOf(end, start + 1)
+            rows[row] = state
             return row
         }
 

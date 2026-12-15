@@ -262,7 +262,25 @@ public sealed class DayPage
             }
         }
 
-        events.Sort(static (a, b) => a.Time != b.Time ? a.Time.CompareTo(b.Time) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Seq.CompareTo(b.Seq));
+        // Times are minutes. Within one: what ends there and began earlier first, then the notes, then the prompts in
+        // the order they were written – each with its own end right under it when the turn took less than a minute.
+        // (All such ends after all the prompts of the minute made three quick turns in a row look like three at once.)
+        events.Sort(static (a, b) =>
+        {
+            if (a.Time != b.Time)
+            {
+                return a.Time.CompareTo(b.Time);
+            }
+
+            var (groupA, groupB) = (Math.Min(a.Order, 2), Math.Min(b.Order, 2));
+            if (groupA != groupB)
+            {
+                return groupA.CompareTo(groupB);
+            }
+
+            var (keyA, keyB) = (a.Order == 3 ? a.StartSeq : a.Seq, b.Order == 3 ? b.StartSeq : b.Seq);
+            return keyA != keyB ? keyA.CompareTo(keyB) : a.Order.CompareTo(b.Order);
+        });
 
         var laneOf = AssignLanes(events, out var laneCount);
         var text = new List<string>();

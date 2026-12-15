@@ -138,6 +138,33 @@ public sealed class DayPageTests
     }
 
     [Fact]
+    public void Quick_turns_of_one_minute_stand_one_after_another_not_side_by_side()
+    {
+        // Three turns of a session within 10:05, the first begun a minute before: in minutes they all "end at 10:05".
+        var page = DayPage.Compose(
+        [
+            Session("wm.md", "WolfMark",
+                Turn("10:04", "10:05", "40 s", "Prvý.") + Turn("10:05", "10:05", "8 s", "Druhý.") + Turn("10:05", "10:05", "5 s", "Tretí.") + Turn("10:05", "10:07", "2 min", "Štvrtý.")),
+            Note("n.md", "10:05", "praca", "Poznámka"),
+        ]);
+
+        Assert.Equal(
+        [
+            "10:04 TurnStart S ClaudeCode · WolfMark",
+            "10:05 TurnEnd E WolfMark · finished · 40 s",   // what began earlier ends first
+            "10:05 Note . praca",
+            "10:05 TurnStart S ClaudeCode · WolfMark",
+            "10:05 TurnEnd E WolfMark · finished · 8 s",    // its own end right under it …
+            "10:05 TurnStart S ClaudeCode · WolfMark",      // … before the next prompt of the same minute
+            "10:05 TurnEnd E WolfMark · finished · 5 s",
+            "10:05 TurnStart S ClaudeCode · WolfMark",
+            "10:07 TurnEnd E WolfMark · finished · 2 min",
+        ], Shape(page));
+        Assert.Equal(1, page.LaneCount); // one session: one lane, however quick its turns
+        Assert.Equal(1, DayStrip.From(page, null).TurnRows);
+    }
+
+    [Fact]
     public void An_open_turn_has_no_end_and_holds_no_lane()
     {
         var page = DayPage.Compose(

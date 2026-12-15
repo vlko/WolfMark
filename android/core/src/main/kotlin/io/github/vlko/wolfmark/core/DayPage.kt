@@ -149,7 +149,15 @@ class DayPage private constructor(
                 }
             }
 
-            events.sortWith(compareBy<Event> { it.time }.thenBy { it.order }.thenBy { it.seq })
+            // Times are minutes. Within one: what ends there and began earlier first, then the notes, then the prompts
+            // in the order they were written – each with its own end right under it when the turn took less than a
+            // minute. (All such ends after all the prompts of the minute made quick turns in a row look like turns at once.)
+            events.sortWith(
+                compareBy<Event> { it.time }
+                    .thenBy { minOf(it.order, 2) }
+                    .thenBy { if (it.order == 3) it.startSeq else it.seq }
+                    .thenBy { it.order },
+            )
 
             // A lane for every turn that has an end: the lowest one free at its start, kept until its end. An open
             // turn takes a lane for its own event only. Past MAX_LANES a turn has none.

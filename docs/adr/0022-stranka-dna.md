@@ -82,7 +82,11 @@ viac naraz a kým Claude pracuje, autor píše iné poznámky – jeden blok „
 ## Dôsledky
 - Čas poslednej zmeny je čas súboru: zmení ho aj synchronizácia alebo premenovanie tagu, nielen písanie. Preto
   prah 10 minút a strop 20 poznámok z iných dní.
-- Sekundy na osi nie sú: dva konce v tej istej minúte stoja v poradí, v akom ich poznámky prišli.
+- Sekundy na osi nie sú, poradie v rámci jednej minúty je preto pravidlo: najprv konce ťahov, ktoré začali skôr,
+  potom poznámky, potom prompty v poradí, v akom boli napísané – a ťah kratší než minúta má svoj koniec hneď pod
+  svojím promptom, pred ďalším promptom tej istej minúty. (Pôvodne stáli všetky také konce až za všetkými promptmi
+  minúty a tri rýchle ťahy po sebe vyzerali ako tri súbežné – oprava 2026-12-15.) Na páse si z toho istého dôvodu
+  sedenie drží svoj riadok aj pre viac ťahov jednej minúty; iné sedenie v tej minúte dostane vlastný.
 - Android (M12-30) má tú istú os z `NoteMirror`: udalosti, dráhy, sklady a pás počíta port v `core` proti
   spoločným vektorom (`testdata/session-turns.json`, `testdata/day-timeline.json`); zložený text nepotrebuje –
   udalosti sú položky zoznamu a každú kreslí čítačka. Otvorenie poznámky tam neskočí na riadok.

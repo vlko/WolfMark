@@ -1624,6 +1624,202 @@
       "turnRows": 0
     },
     {
+      "name": "quick turns of one minute stand one after another, not side by side",
+      "now": null,
+      "notes": [
+        {
+          "path": "wm.md",
+          "created": 0,
+          "tag": "ClaudeCode",
+          "title": "WolfMark",
+          "session": true,
+          "text": "---\nsource: claudecode\nsession: abc\n---\n# WolfMark\n\n> Claude Code · /src/WolfMark\n\n### 10:04\n\nPrvý.\n\n> 10:04 – 10:05 · 40 s\n\n### 10:05\n\nDruhý.\n\n> 10:05 – 10:05 · 8 s\n\n### 10:05\n\nTretí.\n\n> 10:05 – 10:05 · 5 s\n\n### 10:05\n\nŠtvrtý.\n\n> 10:05 – 10:07 · 2 min\n",
+          "modified": null,
+          "createdToday": true
+        },
+        {
+          "path": "api.md",
+          "created": 0,
+          "tag": "ClaudeCode",
+          "title": "billing-api",
+          "session": true,
+          "text": "---\nsource: claudecode\nsession: abc\n---\n# billing-api\n\n> Claude Code · /src/billing-api\n\n### 10:05\n\nIné sedenie.\n\n> 10:05 – 10:05 · 20 s\n",
+          "modified": null,
+          "createdToday": true
+        },
+        {
+          "path": "n.md",
+          "created": 605,
+          "tag": "praca",
+          "title": "n.md",
+          "session": false,
+          "text": "Poznámka",
+          "modified": null,
+          "createdToday": true
+        }
+      ],
+      "events": [
+        {
+          "time": "10:04",
+          "kind": "TurnStart",
+          "lanes": "S.",
+          "partner": 1,
+          "joined": false,
+          "path": "wm.md",
+          "line": 8,
+          "header": "ClaudeCode · WolfMark",
+          "body": [
+            "Prvý."
+          ],
+          "fold": null
+        },
+        {
+          "time": "10:05",
+          "kind": "TurnEnd",
+          "lanes": "E.",
+          "partner": 0,
+          "joined": true,
+          "path": "wm.md",
+          "line": 12,
+          "header": "WolfMark · finished · 40 s",
+          "body": [],
+          "fold": null
+        },
+        {
+          "time": "10:05",
+          "kind": "Note",
+          "lanes": "..",
+          "partner": -1,
+          "joined": false,
+          "path": "n.md",
+          "line": 0,
+          "header": "praca",
+          "body": [
+            "Poznámka"
+          ],
+          "fold": null
+        },
+        {
+          "time": "10:05",
+          "kind": "TurnStart",
+          "lanes": "S.",
+          "partner": 4,
+          "joined": false,
+          "path": "wm.md",
+          "line": 14,
+          "header": "ClaudeCode · WolfMark",
+          "body": [
+            "Druhý."
+          ],
+          "fold": null
+        },
+        {
+          "time": "10:05",
+          "kind": "TurnEnd",
+          "lanes": "E.",
+          "partner": 3,
+          "joined": true,
+          "path": "wm.md",
+          "line": 18,
+          "header": "WolfMark · finished · 8 s",
+          "body": [],
+          "fold": null
+        },
+        {
+          "time": "10:05",
+          "kind": "TurnStart",
+          "lanes": "S.",
+          "partner": 6,
+          "joined": false,
+          "path": "wm.md",
+          "line": 20,
+          "header": "ClaudeCode · WolfMark",
+          "body": [
+            "Tretí."
+          ],
+          "fold": null
+        },
+        {
+          "time": "10:05",
+          "kind": "TurnEnd",
+          "lanes": "E.",
+          "partner": 5,
+          "joined": true,
+          "path": "wm.md",
+          "line": 24,
+          "header": "WolfMark · finished · 5 s",
+          "body": [],
+          "fold": null
+        },
+        {
+          "time": "10:05",
+          "kind": "TurnStart",
+          "lanes": "S.",
+          "partner": 10,
+          "joined": false,
+          "path": "wm.md",
+          "line": 26,
+          "header": "ClaudeCode · WolfMark",
+          "body": [
+            "Štvrtý."
+          ],
+          "fold": null
+        },
+        {
+          "time": "10:05",
+          "kind": "TurnStart",
+          "lanes": "|S",
+          "partner": 9,
+          "joined": false,
+          "path": "api.md",
+          "line": 8,
+          "header": "ClaudeCode · billing-api",
+          "body": [
+            "Iné sedenie."
+          ],
+          "fold": null
+        },
+        {
+          "time": "10:05",
+          "kind": "TurnEnd",
+          "lanes": "|E",
+          "partner": 8,
+          "joined": true,
+          "path": "api.md",
+          "line": 12,
+          "header": "billing-api · finished · 20 s",
+          "body": [],
+          "fold": null
+        },
+        {
+          "time": "10:07",
+          "kind": "TurnEnd",
+          "lanes": "E.",
+          "partner": 7,
+          "joined": false,
+          "path": "wm.md",
+          "line": 30,
+          "header": "WolfMark · finished · 2 min",
+          "body": [],
+          "fold": null
+        }
+      ],
+      "laneCount": 2,
+      "noteCount": 1,
+      "turnCount": 5,
+      "workedSeconds": 193,
+      "bands": [
+        "Turn 604-605 r0 e0",
+        "Note 605-605 r0 e2",
+        "Turn 605-605 r0 e3",
+        "Turn 605-605 r0 e5",
+        "Turn 605-607 r0 e7",
+        "Turn 605-605 r1 e8"
+      ],
+      "noteRows": 1,
+      "turnRows": 2
+    },
+    {
       "name": "two notes of the same minute get a row each",
       "now": null,
       "notes": [
