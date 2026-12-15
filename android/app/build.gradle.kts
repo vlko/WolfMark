@@ -42,7 +42,7 @@ val msalSignatureHash = setting("wolfmark.msalSignatureHash").ifEmpty {
     }.orEmpty()
 }
 
-// 0.12.0 or 0.12.0-rc.1 (the release tag) -> versionName as given, versionCode 1200.
+// 0.13.0 or 0.13.0-rc.1 (the release tag) -> versionName as given, versionCode 1300.
 val appVersion = setting("wolfmark.version").ifEmpty { "0.1.0" }
 val appVersionCode = appVersion.substringBefore('-').substringBefore('+').split('.').map { it.toIntOrNull() ?: 0 }
     .let { (it.getOrElse(0) { 0 } * 10000) + (it.getOrElse(1) { 0 } * 100) + it.getOrElse(2) { 0 } }

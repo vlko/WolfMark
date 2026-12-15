@@ -52,7 +52,9 @@ notebook unless I ask.
   window over whatever you are doing; `Esc` saves it into today and gets out of the way.
 - **"What did we decide last month?"** `Ctrl+K`, a few words, `#tag` or `@2026-10`.
 - **Evening.** The week strip says what the week was about – `■ WORK 6  ■ MEETING 5  ■ WOLFMARK 4`, Claude Code
-  sessions counted per project. `F11` hides everything but the note for a last calm read.
+  sessions counted per project. `Ctrl+Shift+D` lays the day out as one timeline: what you wrote, what you asked
+  Claude and how long each turn took, and the hours it all happened in. `F11` hides everything but the note for a
+  last calm read.
 
 ## Features at a glance
 
@@ -64,13 +66,14 @@ notebook unless I ask.
 | **Tags** | One tag per note, in the file name (`work_1403.md`); add, rename, merge, recolour or remove tags in Settings; colours travel with the notes |
 | **Changed elsewhere** | A note open here and changed on the phone or by another program is loaded again where you were reading; with unsaved edits you see the difference line by line and keep yours, take the newer, save yours as a new note, or put both together by hand |
 | **History** | All notes ordered by last edit, filter by tag or day; right-click to change the tag, open the folder, copy a link or move to trash; Markdown files opened from elsewhere appear there too |
+| **Day page** | `Ctrl+Shift+D`: a day as one timeline to read – your notes, where you came back to them, every Claude Code prompt and the end of its turn, sessions that ran side by side in lanes – under a strip of the 24 hours that shows what was done when, and what outside your working hours |
 | **Open tasks** | One click turns the history into the list of what is left to do: every unfinished `- [ ]` across all days, under its note; tick it off right there or click it to open the note at that line; the calendar shows how many each day still has |
 | **Search** | `Ctrl+K` command palette, SQLite FTS5 full-text with `#tag` and `@2026-10` filters; `Ctrl+F` / `Ctrl+H` find and replace within the note |
 | **Links between notes** | `[[2026/11/16/work_1403]]`, `[[work_1403]]` or `[[2026-11-16]]` – `Ctrl`+click follows them, and a note shows which notes link to it |
 | **Trash** | Deleted notes go to a trash folder next to the notes on every system; Settings → *Trash* lists them, restores them to where they were, and empties it |
 | **Quick note** | A small window for a new note of today without the main window: a global shortcut on Windows, `--quick-note` for a shortcut of the system elsewhere |
 | **Links** | `wolfmark://today`, `day/…`, `note/…`, `new`, `search?q=…` open the app where you point them; New note / Today / Search in the taskbar jump list, the Dock menu and Linux launcher actions |
-| **Android companion** | Share a link, a text or pictures from the phone into a note tagged `Share`, read and edit your notes there, tick tasks off, add photos and open `.md` files from other apps, for notes kept in OneDrive ([below](#android-share-read-and-edit-your-notes)) |
+| **Android companion** | Share a link, a text or pictures from the phone into a note tagged `Share`, read and edit your notes there, tick tasks off, add photos, see a day as one timeline and open `.md` files from other apps, for notes kept in OneDrive ([below](#android-share-read-and-edit-your-notes)) |
 | **Claude Code sync** | Your prompts from `~/.claude/projects` become notes, per session and day – with how long Claude worked, what it touched and what it answered; secrets redacted |
 | **Markdown files anywhere** | WolfMark can open every `.md` file: notes switch the main window, other files open in their own window with *Save*, a status bar and *Copy to my notes*, which keeps the file's name |
 | **Full view** | `F11` (macOS `Ctrl+Cmd+F`): only the formatting buttons and the note |
@@ -121,6 +124,12 @@ WolfMark reads the transcripts Claude Code keeps on your machine
   note, on the phone as well. The file keeps every line.
 - **One note per session and day** – `YYYY/MM/DD/ClaudeCode_HHmm.md`, titled with the project name. Each prompt is
   a `### 14:03` section with its text; sessions that run past midnight continue in the next day's note.
+- **Each prompt once.** When Claude Code carries a session on in a new transcript, the new file brings the whole
+  history along. WolfMark imports a prompt only once: one that another session's note of that day already has is
+  left out, and a note left with nothing of its own goes to the trash – not deleted.
+- **On the day's timeline.** The [day page](#search-editor-and-the-rest) puts every prompt at its own time and the
+  end of its turn at its own: what you did while Claude worked stands between them, sessions that ran at once get
+  a lane each, and a turn you stopped is marked as such.
 - **Idempotent.** Importing the same transcript again gives the same note, also after the index is deleted – the
   session is written in the note itself. A session note you move to the trash comes back with the next import: it is
   a backup of your prompts, and *Copy to my note* is the way to a version of your own.
@@ -473,6 +482,11 @@ There is a small Android app in the [`android/`](android/README.md) folder. This
 <td><img src="docs/screenshots/android/external-file.png" alt="Android: a Markdown file from another app, with Copy to my notes" width="230"></td>
 <td><img src="docs/screenshots/android/conflict-copy.png" alt="Android: a conflict copy beside its note, and the ways out" width="230"></td>
 </tr>
+<tr>
+<td><img src="docs/screenshots/android/day-page.png" alt="Android: the day page – the 24 hours and the day as one timeline" width="230"></td>
+<td></td>
+<td></td>
+</tr>
 </table>
 
 Two things to know before you try it:
@@ -496,7 +510,7 @@ signing key and a Microsoft app registration of your own – the steps are in [`
 
 ## Roadmap
 
-Next on the list: a daily view of all of a day's notes, templates per tag, export,
+Next on the list: templates per tag, export,
 semantic search with a local embedding model, a local MCP server so Claude can search your notebook, signed packages
 (MSIX/winget, notarised macOS app) and automatic updates.
 See [`BACKLOG.md`](BACKLOG.md).

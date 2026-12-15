@@ -77,6 +77,22 @@ A share target, a viewer and a careful editor for the notes WolfMark keeps in On
 </tr>
 </table>
 
+**The day page.** The button in the top bar shows the selected day as one timeline to read, as on the desktop:
+notes in full where they were written, a short entry where one was changed later, every Claude Code prompt at its
+own time with the end of its turn as an entry of its own, sessions that ran at once in lanes, long notes folded.
+Above it the 24 hours as a strip: what was done when, in the tags' colours, and – striped – the time outside your
+working hours (Settings → Working hours, a setting of the phone). `‹ ›` move between days that have notes; *Open*
+on an entry opens its note.
+
+<table>
+<tr>
+<td><img src="../docs/screenshots/android/day-page.png" alt="The day page: the strip of the 24 hours and the day's timeline with two Claude Code sessions in lanes" width="210"></td>
+</tr>
+<tr>
+<td align="center">The day page</td>
+</tr>
+</table>
+
 <table>
 <tr>
 <td><img src="../docs/screenshots/android/conflict-by-hand.png" alt="Both versions in the editor, the differences between the marks" width="210"></td>
@@ -178,7 +194,7 @@ cd android
 ./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintDebug        # warnings are errors
 ./gradlew :app:testDebugUnitTest -Pscreenshots   # draws the screens to app/build/outputs/roborazzi (no device)
-./gradlew :app:assembleRelease -Pwolfmark.version=0.12.0  # signed only with a key of your own (below)
+./gradlew :app:assembleRelease -Pwolfmark.version=0.13.0  # signed only with a key of your own (below)
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

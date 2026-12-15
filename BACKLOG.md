@@ -1024,6 +1024,9 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   je nestabilný – pri príprave vydania 0.12.0 spadol 2× zo 4 behov na 10-sekundovom limite (čakanie na počet
   časovačov falošných hodín sa zrejme minie s tým, kedy plánovač časovač vytvorí). Kód plánovača sa v 0.12.0
   nemenil. **Otvorené:** spevniť test (alebo nájsť preteky v plánovači).
+  Pri príprave 0.13.0 (2026-12-15) padali striedavo aj ďalšie testy tej triedy (`Runs_at_start_and_after_each_interval`)
+  a raz za deň po jednom teste z `WolfMark.Presentation.Tests` (`OpenTasksTests`, `CalendarModeTests`, `WeekStripTests` –
+  „Destination array was not long enough“, zrejme zdieľaný stav medzi súbežnými triedami testov); v opakovaní prešli.
 - ⬜ **M13-10 – ⚪ Názov sedenia v titulku poznámky.** *Treba premyslieť – zatiaľ sa nerobí* (autor, 2026-12-10).
   Zámer: titulok ostáva meno projektu a len sa rozšíri o názov sedenia (`# WolfMark – Projekt a backlog 13`), aby
   sa sedenia jedného projektu dali v histórii rozlíšiť.
