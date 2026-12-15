@@ -260,7 +260,7 @@ class DayPage private constructor(
                 val session = entry.second ?: continue
                 for ((t, turn) in session.turns.withIndex()) {
                     val key = (listOf(session.project ?: "", turn.start.toString()) + lines.subList(turn.promptLine, turn.promptLine + turn.promptCount)).joinToString("\n")
-                    val rank = if (turn.end != null) 2 else if (turn.isOpen) 1 else 0
+                    val rank = turn.completeness
                     val known = best[key]
                     if (known == null || rank > known.third) best[key] = Triple(n, t, rank)
                 }

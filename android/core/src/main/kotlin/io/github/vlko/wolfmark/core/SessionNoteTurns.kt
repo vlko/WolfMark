@@ -34,6 +34,19 @@ data class SessionTurn(
     /** The turn was stopped by the user: its mark is the word the import writes for that. The day page shows such a turn as its prompt alone. */
     val isInterrupted get() = end != null && mark != null && SessionNoteTurns.INTERRUPTED_WORDS.any { it.equals(mark, ignoreCase = true) }
 
+    /**
+     * How much the note knows of the turn: 0 a prompt nothing followed, 1 a turn still open, 2 one that has an end
+     * but never finished (its transcript stopped in it), 3 a turn that ended. Of two copies of a prompt the one that
+     * knows more is the one shown.
+     */
+    val completeness
+        get() = when {
+            quoteLine < 0 -> 0
+            end == null -> 1
+            mark != null && SessionNoteTurns.UNFINISHED_WORDS.any { it.equals(mark, ignoreCase = true) } -> 2
+            else -> 3
+        }
+
     /** How long Claude worked, in seconds, read back from [duration]; 0 when it cannot be read. */
     val workedSeconds get() = SessionNoteTurns.parseDuration(duration)
 }
@@ -50,6 +63,9 @@ data class SessionNote(val project: String?, val turns: List<SessionTurn>)
 object SessionNoteTurns {
     /** "interrupted" in the languages of the app, as the desktop's import writes it after a turn's duration. */
     val INTERRUPTED_WORDS = listOf("interrupted", "prerušené")
+
+    /** "unfinished" likewise: a turn that has an end but never finished. */
+    val UNFINISHED_WORDS = listOf("unfinished", "nedokončené")
 
     private const val DASH = " – "
     private const val DOT = " · "

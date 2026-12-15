@@ -87,7 +87,8 @@ viac naraz a kým Claude pracuje, autor píše iné poznámky – jeden blok „
   na osi boli tie isté prompty dva- až trikrát, každý vo vlastnej dráhe. `DayPage` preto z ťahov toho istého
   projektu, tej istej minúty a toho istého textu promptu ukáže jeden: ten, ktorý vie najviac (s koncom pred
   otvoreným pred promptom bez ťahu – starší transkript často končí uprostred ťahu, ktorý novší dokončil), pri
-  rovnosti prvý. Je to obídenie na strane zobrazenia; poznámky ostávajú, ako sú.
+  rovnosti prvý. Je to obídenie na strane zobrazenia; poznámky ostávajú, ako sú. Príčinu rieši import (M13-13, 2026-12-15) –
+  obídenie ostáva pre poznámky, ktorých transkripty už neexistujú a import ich nemá z čoho spraviť znova.
 - **Obnova:** zmena indexu načíta zobrazený deň znova a pohľad drží miesto (ADR 0020). Súbory len v cloude sa
   nesťahujú – ukážu sa titulkom. Na Windows vzniká pohľad až pri prvom otvorení (ADR 0011).
 

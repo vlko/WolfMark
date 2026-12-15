@@ -46,6 +46,14 @@ public sealed record SyncResult(int FilesParsed, int NotesCreated, int NotesUpda
 /// lost, existing notes are found again via the <c>session:</c> front matter in the day directory.
 /// When the notes' form changes (<see cref="RenderVersion"/>, the labels), unchanged transcripts are read once more
 /// and their notes rewritten – only those that still exist: a note the user removed is not brought back.
+/// <para>
+/// A prompt is imported once (M13-13). When Claude Code carries a session on in a new transcript, the new file
+/// takes the whole history along under a new session id; each transcript is a session here, so the history would be
+/// imported again. What tells is the notes themselves, not the index: a prompt that another session's note of that
+/// day already has – the same minute, the same text – is left out, unless this transcript knows more of its turn
+/// (the older one often stops in the middle of a turn the newer one finished); then it is kept here and the other
+/// session's note is made again without it. A note left without a single prompt goes to the trash.
+/// </para>
 /// </summary>
 public sealed partial class ClaudeCodeSync
 {
@@ -53,8 +61,9 @@ public sealed partial class ClaudeCodeSync
     /// 3: prompts sent during the work, M13-09, and the warning of a transcript not understood, M13-07;
     /// 4: the trace of the tool calls, M13-02, and the final answer, M13-03;
     /// 5: the counts in the turn's first line, trace and answer in one quote;
-    /// 6: the summary of a compaction, M13-04, and a slash command written twice imported once).</summary>
-    private const string RenderVersion = "6";
+    /// 6: the summary of a compaction, M13-04, and a slash command written twice imported once;
+    /// 7: a prompt that another session's note of the day already has is not imported again, M13-13).</summary>
+    private const string RenderVersion = "7";
 
     private const string RenderStampKey = "claude_sync_render";
 
@@ -262,8 +271,13 @@ public sealed partial class ClaudeCodeSync
     }
 
     /// <summary>One transcript: read when it changed (or when every note is being rewritten), its notes written.</summary>
-    private async Task ImportAsync(FileInfo file, Dictionary<string, (long Size, long Mtime)> known, bool rerender, Counts counts, CancellationToken ct)
+    /// <param name="again">
+    /// Sessions whose notes hold a prompt this transcript knows more of: their transcripts are read once more, so that
+    /// their notes lose it. Null while that is being done – it goes no further.
+    /// </param>
+    private async Task ImportAsync(FileInfo file, Dictionary<string, (long Size, long Mtime)> known, bool rerender, Counts counts, CancellationToken ct, HashSet<string>? again = null, bool cascade = true)
     {
+        again ??= new HashSet<string>(StringComparer.Ordinal);
         var key = file.FullName;
         var unchanged = known.TryGetValue(key, out var state) && state.Size == file.Length && state.Mtime == file.LastWriteTimeUtc.Ticks;
         if (unchanged && !rerender)
@@ -310,9 +324,21 @@ public sealed partial class ClaudeCodeSync
             .Select(p => (Local: TimeZoneInfo.ConvertTime(p.Timestamp, tz).DateTime, Prompt: p))
             .GroupBy(p => (p.Prompt.SessionId, Day: DateOnly.FromDateTime(p.Local)));
 
+        var behind = new HashSet<string>(StringComparer.Ordinal);
         foreach (var group in groups)
         {
-            var items = group.ToList();
+            var items = await WithoutPromptsOfOtherNotesAsync(group.Key.SessionId, group.Key.Day, group.ToList(), behind, ct).ConfigureAwait(false);
+            if (items.Count == 0)
+            {
+                // Every prompt of that day is in another session's note: this one would say nothing of its own.
+                if (await RemoveSessionNoteAsync(group.Key.SessionId, group.Key.Day, ct).ConfigureAwait(false))
+                {
+                    counts.Updated++;
+                }
+
+                continue;
+            }
+
             var content = SessionNoteRenderer.Render(group.Key.SessionId, items, tz, _options.Labels, problems, health.Version, _options.ImportAnswers, _options.ImportCompactSummaries);
             // The note's modification time is its last prompt, not the time the sync ran.
             var lastPromptUtc = items[^1].Prompt.Timestamp.UtcDateTime;
@@ -328,6 +354,178 @@ public sealed partial class ClaudeCodeSync
         }
 
         await _db.WriteAsync(c => SaveFileState(c, key, file.Length, file.LastWriteTimeUtc.Ticks), ct).ConfigureAwait(false);
+
+        // Notes of other sessions that hold a prompt of which this transcript knows more: made again without it.
+        // (Only where the session's transcript is still there – a transcript is named by its session.)
+        if (cascade)
+        {
+            foreach (var session in behind)
+            {
+                if (again.Add(session) && FindTranscript(session) is { } other && !string.Equals(other.FullName, file.FullName, StringComparison.OrdinalIgnoreCase))
+                {
+                    await ImportAsync(other, known, rerender: true, counts, ct, again, cascade: false).ConfigureAwait(false);
+                }
+            }
+        }
+    }
+
+    private FileInfo? FindTranscript(string sessionId)
+    {
+        try
+        {
+            var name = sessionId + ".jsonl";
+            return Directory.EnumerateDirectories(ProjectsDirectory)
+                .Select(d => new FileInfo(Path.Combine(d, name)))
+                .Append(new FileInfo(Path.Combine(ProjectsDirectory, name)))
+                .FirstOrDefault(f => f.Exists);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The prompts of a session's day that are this session's to tell: without those another session's note of the
+    /// day already has (the same minute, the same text) knowing as much of the turn or more.
+    /// <paramref name="behind"/> gets the sessions whose note has such a prompt but knows less of it.
+    /// </summary>
+    private async Task<List<(DateTime Local, ClaudePrompt Prompt)>> WithoutPromptsOfOtherNotesAsync(string sessionId, DateOnly day, List<(DateTime Local, ClaudePrompt Prompt)> items, HashSet<string> behind, CancellationToken ct)
+    {
+        var others = await OtherSessionNotesAsync(day, sessionId, ct).ConfigureAwait(false);
+        if (others.Count == 0)
+        {
+            return items;
+        }
+
+        var kept = new List<(DateTime Local, ClaudePrompt Prompt)>(items.Count);
+        foreach (var item in items)
+        {
+            var key = PromptKey((item.Local.Hour * 60) + item.Local.Minute, item.Prompt.Text);
+            var mine = item.Prompt.Turn?.Outcome switch
+            {
+                null => 0,
+                TurnOutcome.Open => 1,
+                TurnOutcome.Unfinished => 2,
+                _ => 3,
+            };
+            var told = false;
+            foreach (var (session, prompts) in others)
+            {
+                if (!prompts.TryGetValue(key, out var theirs))
+                {
+                    continue;
+                }
+
+                if (theirs >= mine)
+                {
+                    told = true;
+                }
+                else
+                {
+                    behind.Add(session);
+                }
+            }
+
+            if (!told)
+            {
+                kept.Add(item);
+            }
+        }
+
+        return kept;
+    }
+
+    /// <summary>What a prompt is known by across notes: the minute it was written at and its text as a note holds it.</summary>
+    private static string PromptKey(int minute, string text) =>
+        minute.ToString(CultureInfo.InvariantCulture) + "\n" + text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+
+    /// <summary>
+    /// The prompts in the other sessions' notes of a day, read from the notes themselves (the files are the truth:
+    /// this works after the index is lost, and for notes whose transcript Claude Code has removed): for each note
+    /// its session and, by <see cref="PromptKey"/>, how much it knows of each turn.
+    /// </summary>
+    private async Task<List<(string Session, Dictionary<string, int> Prompts)>> OtherSessionNotesAsync(DateOnly day, string sessionId, CancellationToken ct)
+    {
+        var result = new List<(string, Dictionary<string, int>)>();
+        await foreach (var file in _engine.EnumerateDirectoryAsync(NotePath.FormatDirectory(day), recursive: false, ct).ConfigureAwait(false))
+        {
+            if (file.Path.Tag is not { } tag || !TagName.Comparer.Equals(tag, TagName.ClaudeCode) || file.IsCloudPlaceholder)
+            {
+                continue;
+            }
+
+            string text;
+            try
+            {
+                text = await _engine.ReadAsync(file.Path, ct).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                continue; // gone or locked meanwhile: nothing to go by
+            }
+
+            var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+            var session = FrontMatter.Parse(lines).Get("session");
+            if (string.IsNullOrEmpty(session) || string.Equals(session, sessionId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var prompts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var turn in SessionNoteTurns.Parse(lines).Turns)
+            {
+                var count = turn.PromptCount;
+                if (turn.QuoteLine < 0)
+                {
+                    // A prompt nothing followed has no turn's line to end it: what the note has under it – the quote
+                    // of a compaction (/compact) – reads as part of it. The prompt ends before that quote.
+                    for (var i = 1; i < turn.PromptCount; i++)
+                    {
+                        if (lines[turn.PromptLine + i].StartsWith('>') && string.IsNullOrWhiteSpace(lines[turn.PromptLine + i - 1]))
+                        {
+                            count = i - 1;
+                            break;
+                        }
+                    }
+                }
+
+                var key = PromptKey(turn.Start, string.Join('\n', lines.Skip(turn.PromptLine).Take(count)));
+                prompts[key] = Math.Max(turn.Completeness, prompts.GetValueOrDefault(key));
+            }
+
+            if (prompts.Count > 0)
+            {
+                result.Add((session, prompts));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The session's note of a day has nothing of its own left to say: to the trash (never deleted – it can be
+    /// brought back from Settings → Trash). False when there was no such note.
+    /// </summary>
+    private async Task<bool> RemoveSessionNoteAsync(string sessionId, DateOnly day, CancellationToken ct)
+    {
+        var dayText = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var mapped = await _db.ReadAsync(c => LoadNoteMapping(c, sessionId, dayText), ct).ConfigureAwait(false);
+        NotePath? existing = null;
+        if (mapped is not null && NotePath.TryParse(mapped, out var mappedPath) && File.Exists(_engine.GetFullPath(mappedPath)))
+        {
+            existing = mappedPath;
+        }
+
+        existing ??= await FindBySessionAsync(day, sessionId, ct).ConfigureAwait(false);
+        if (existing is null)
+        {
+            return false;
+        }
+
+        await _engine.DeleteAsync(existing, ct).ConfigureAwait(false);
+        LogDuplicateRemoved(existing.RelativePath);
+        return true;
     }
 
     private bool IsExcluded(string? cwd) => cwd is not null && _options.ExcludedProjects.Any(p => IsSameOrUnder(cwd, p));
@@ -520,6 +718,9 @@ public sealed partial class ClaudeCodeSync
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Transcript {Path} (Claude Code {Version}) is not understood: {Problems}")]
     private partial void LogNotUnderstood(string path, string version, string problems);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Session note {Path} moved to the trash: every prompt in it is in another session's note of that day")]
+    private partial void LogDuplicateRemoved(string path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read transcript {Path}")]
     private partial void LogReadFailed(Exception ex, string path);

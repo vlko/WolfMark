@@ -420,7 +420,7 @@ public sealed class DayPage
             {
                 var turn = session.Turns[t];
                 var key = string.Join('\n', [session.Project ?? string.Empty, turn.Start.ToString(CultureInfo.InvariantCulture), .. lines.Skip(turn.PromptLine).Take(turn.PromptCount)]);
-                var rank = turn.End is not null ? 2 : turn.IsOpen ? 1 : 0;
+                var rank = turn.Completeness;
                 if (!best.TryGetValue(key, out var known) || rank > known.Rank)
                 {
                     best[key] = (n, t, rank);

@@ -985,17 +985,27 @@ sa do poznámky neprepisujú; záznamy podagentov (`isSidechain`) nie sú ťahy 
   nespustí. Poznámka načítaná znova drží posun, kurzor a rozbalené citáty (`LoadRequest.KeepView`, oba editory) a
   stavový riadok na 4 s povie „Načítaná novšia verzia“. ADR 0020. Testy `ExternalChangeTests`; Desktop overený
   pod Xvfb (posun aj rozbalený citát po prepísaní ostali). **Otvorené:** overiť vo Windows aplikácii.
-- ⬜ **M13-13 – 🟡 Pokračovanie sedenia v novom transkripte sa importuje dvakrát.** Keď Claude Code pokračuje
-  v sedení v novom súbore (`--resume`, pokračovanie po čase), nový transkript si nesie **celú históriu starého pod
-  novým ID sedenia** – záznamy majú tie isté `uuid`. Import (M7) berie každý súbor ako samostatné sedenie, takže
-  ten istý prompt skončí vo dvoch poznámkach `ClaudeCode_HHmm.md` (videné 2026-11-22: dva transkripty WolfMark
-  so 766 zo 769 spoločnými záznamami, pri WolfDeck tri kópie). Dôsledok: zdvojené poznámky v histórii a nadsadené
-  počty Claude Code v týždennom páse. Stránka dňa to od 2026-12-15 obchádza (ten istý prompt toho istého projektu
-  v tej istej minúte ukáže raz, ADR 0022), príčina ostáva.
-  Na premyslenie: komu prompt patrí (prvému transkriptu, v ktorom bol? poslednému, ktorý pokračuje?), aby import
-  ostal idempotentný aj po zmazaní staršieho transkriptu (`cleanupPeriodDays`) a existujúce poznámky sa
-  neprepisovali zbytočne; čo s poznámkami, ktoré už dvojmo sú (import nikdy nemaže – nanajvýš do koša na pokyn).
+- 🟨 **M13-13 – 🟡 Pokračovanie sedenia v novom transkripte sa importuje raz.** Keď Claude Code pokračuje
+  v sedení v novom súbore, nový transkript si nesie **celú históriu starého pod novým ID sedenia** (tie isté
+  `uuid`; videné 2026-11-22: dva transkripty WolfMark so 766 zo 769 spoločnými záznamami, pri WolfDeck tri kópie).
+  Import bral každý súbor ako sedenie, takže ten istý prompt skončil vo dvoch-troch poznámkach `ClaudeCode_HHmm.md`.
+  **Pravidlo:** prompt, ktorý už má poznámka iného sedenia toho dňa (tá istá minúta, ten istý text), sa znova
+  neimportuje. Rozhodujú poznámky na disku, nie index – funguje po zmazaní `index.db` aj pre poznámky, ktorých
+  transkript už Claude Code zmazal. Ak tento transkript vie o ťahu viac (starší často končí uprostred ťahu, ktorý
+  novší dokončil – `SessionTurn.Completeness`), prompt ostane tu a poznámka druhého sedenia sa spraví znova bez
+  neho (ak jeho transkript ešte existuje). Poznámka, v ktorej neostane ani jeden prompt, ide **do koša**
+  (`.wolfmark/trash`, dá sa obnoviť) – nikdy sa nemaže. `RenderVersion` 7: po aktualizácii sa všetko raz prejde a
+  existujúce duplicity sa upracú. Logika: `ClaudeCodeSync.WithoutPromptsOfOtherNotesAsync`,
+  `OtherSessionNotesAsync`, `RemoveSessionNoteAsync`.
   *AK:* sedenie pokračované v novom súbore dá pre každý prompt jednu poznámku; opakovaný import nič nezmení.
+  *Stav (2026-12-15):* testy `ContinuedSessionTests` (pokračovanie, oba súbory od začiatku, ťah dokončený v novšom,
+  upratanie existujúcich duplicít s košom, `/compact`, tie isté slová v inej minúte); 933 testov prešlo. Na kópii
+  autorových transkriptov (61 súborov, 1 256 promptov): po importe starou verziou 152 poznámok, po novej 143 – 9
+  úplných duplikátov v koši, žiadny prompt vo dvoch poznámkach, druhý beh bez zmeny. **Na Windows nad skutočnými
+  poznámkami nevyskúšané.** Známe: ak používateľ poznámku staršieho sedenia zmazal, pokračovanie pri ďalšej zmene
+  jej prompty dovezie pod svojím menom; ten istý prompt napísaný dvakrát v tej istej minúte v jednom sedení
+  ostáva dvakrát (sú to dva prompty). Stránka dňa si svoje obídenie (ADR 0022) necháva pre poznámky, ktorých
+  transkripty už neexistujú.
 - ✅ **M13-12 – Najnovšie sedenia prvé a ľahká kontrola živých sedení.** Autor (2026-12-10): najnovšie sedenia
   majú prednosť a posledných pár sa má sledovať častejšie – bez prechádzania všetkých súborov.
   *Stav:* celý prechod (`ClaudeCodeSync.SyncAsync`) radí transkripty od najnovšieho – pri prvom importe a pri

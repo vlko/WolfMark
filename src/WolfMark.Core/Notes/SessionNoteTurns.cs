@@ -41,6 +41,17 @@ public sealed record SessionTurn(
     /// </summary>
     public bool IsInterrupted => End is not null && Mark is not null && SessionNoteTurns.InterruptedWords.Contains(Mark, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// How much the note knows of the turn: 0 a prompt nothing followed, 1 a turn still open, 2 one that has an end
+    /// but never finished (its transcript stopped in it), 3 a turn that ended – finished or stopped by the user.
+    /// Of two copies of a prompt the one that knows more is the one to keep (the import, the day page).
+    /// </summary>
+    public int Completeness =>
+        QuoteLine < 0 ? 0
+        : End is null ? 1
+        : Mark is not null && SessionNoteTurns.UnfinishedWords.Contains(Mark, StringComparer.OrdinalIgnoreCase) ? 2
+        : 3;
+
     /// <summary>How long Claude worked, in seconds, read back from <see cref="Duration"/>; 0 when it cannot be read.</summary>
     public int WorkedSeconds => SessionNoteTurns.ParseDuration(Duration);
 }
@@ -62,6 +73,9 @@ public static class SessionNoteTurns
     /// <c>Claude_TurnInterrupted</c>). A note keeps the word of the language it was imported in, so all are known here.
     /// </summary>
     public static readonly IReadOnlyList<string> InterruptedWords = ["interrupted", "prerušené"];
+
+    /// <summary>"unfinished" likewise (<c>Claude_TurnUnfinished</c>): a turn that has an end but never finished – the transcript stopped in it.</summary>
+    public static readonly IReadOnlyList<string> UnfinishedWords = ["unfinished", "nedokončené"];
 
     private const string Dash = " – ";
     private const string Dot = " · ";
