@@ -1202,6 +1202,90 @@ Aplikácia sa potom reštartuje.</value>
   <data name="Settings_TagsMergeWarning" xml:space="preserve">
     <value>#{1} už existuje ({3}). Poznámky s #{0} ({2}) sa k nemu pridajú a dostanú jeho farbu; #{0} zmizne. Ak sa niektorý súbor nedá premenovať, už premenované poznámky sa vrátia späť.</value>
   </data>
+  <data name="Settings_TagsTemplates" xml:space="preserve">
+    <value>Šablóny</value>
+  </data>
+  <data name="Settings_TagsTemplatesCount" xml:space="preserve">
+    <value>Šablóny ({0})</value>
+  </data>
+  <data name="Template_Offer" xml:space="preserve">
+    <value>Šablóna:</value>
+  </data>
+  <data name="Template_None" xml:space="preserve">
+    <value>Bez šablóny</value>
+  </data>
+  <data name="Template_ListTitle" xml:space="preserve">
+    <value>Šablóny tagu #{0}</value>
+  </data>
+  <data name="Template_ListEmpty" xml:space="preserve">
+    <value>Zatiaľ žiadne šablóny – nová poznámka s týmto tagom začína prázdna.</value>
+  </data>
+  <data name="Template_ListHint" xml:space="preserve">
+    <value>Jedinú šablónu dostane nová poznámka hneď; z viacerých si vyberieš. Rozpísanej poznámke sa šablóny len ponúknu.</value>
+  </data>
+  <data name="Template_New" xml:space="preserve">
+    <value>Nová šablóna</value>
+  </data>
+  <data name="Template_Edit" xml:space="preserve">
+    <value>Upraviť</value>
+  </data>
+  <data name="Template_Delete" xml:space="preserve">
+    <value>Zmazať</value>
+  </data>
+  <data name="Template_Deleted" xml:space="preserve">
+    <value>Šablóna {0} je v koši.</value>
+  </data>
+  <data name="Template_DefaultName" xml:space="preserve">
+    <value>Šablóna</value>
+  </data>
+  <data name="Template_NamePlaceholder" xml:space="preserve">
+    <value>Názov šablóny</value>
+  </data>
+  <data name="Template_NameEmpty" xml:space="preserve">
+    <value>Daj šablóne názov.</value>
+  </data>
+  <data name="Template_NameInvalid" xml:space="preserve">
+    <value>Toto nemôže byť názov súboru.</value>
+  </data>
+  <data name="Template_NameExists" xml:space="preserve">
+    <value>#{0} už má šablónu {1}.</value>
+  </data>
+  <data name="Template_EditorTitle" xml:space="preserve">
+    <value>{0} – šablóna tagu #{1}</value>
+  </data>
+  <data name="Template_SaveFailed" xml:space="preserve">
+    <value>Uloženie zlyhalo: {0}</value>
+  </data>
+  <data name="Template_Variables" xml:space="preserve">
+    <value>Premenné – klik vloží na miesto kurzora</value>
+  </data>
+  <data name="Template_VariablesHint" xml:space="preserve">
+    <value>Dátumy berú posun v dňoch, formát a odkaz: {{date+7}}, {{date:dd.MM.yyyy}}, {{friday:dddd d. MMMM}}, {{tomorrow.link}}.</value>
+  </data>
+  <data name="Template_Group_date" xml:space="preserve">
+    <value>Dátum</value>
+  </data>
+  <data name="Template_Group_week" xml:space="preserve">
+    <value>Týždeň</value>
+  </data>
+  <data name="Template_Group_other" xml:space="preserve">
+    <value>Ostatné</value>
+  </data>
+  <data name="Template_Group_notes" xml:space="preserve">
+    <value>Z predošlých poznámok tagu</value>
+  </data>
+  <data name="Template_Sample_previous" xml:space="preserve">
+    <value>odkaz na predošlú poznámku tagu</value>
+  </data>
+  <data name="Template_Sample_number" xml:space="preserve">
+    <value>číslo z tohto miesta v predošlej poznámke, plus 1</value>
+  </data>
+  <data name="Template_Sample_openTasks" xml:space="preserve">
+    <value>nedokončené úlohy predošlej poznámky</value>
+  </data>
+  <data name="Template_Sample_cursor" xml:space="preserve">
+    <value>kam sa postaví kurzor</value>
+  </data>
   <data name="Settings_TagsNewPlaceholder" xml:space="preserve">
     <value>Nový tag</value>
   </data>
