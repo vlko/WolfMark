@@ -809,6 +809,15 @@ internal sealed partial class MainViewModel : ObservableObject
         await Task.Run(() => newTag is null
             ? _host.Tags.RemoveAsync(oldTag, CancellationToken.None)
             : _host.Tags.RenameAsync(oldTag, newTag, CancellationToken.None));
+        try
+        {
+            await _host.Templates.MoveTagAsync(oldTag, newTag, CancellationToken.None); // the tag's templates follow it
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogTagRenameFailed(ex, oldTag, newTag ?? "-", 0); // the notes are renamed; the templates stay under the old name
+        }
+
         Editor.OnTagRenamed(oldTag, newTag);
         if (ActiveTag is { } active && TagName.Comparer.Equals(active, oldTag))
         {

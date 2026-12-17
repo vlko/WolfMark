@@ -135,6 +135,27 @@ public sealed class HistoryService(IndexDatabase db)
             },
             ct);
 
+    /// <summary>
+    /// The notes of a tag written before <paramref name="before"/>, the newest first – what a template is filled in
+    /// from (M9-05: the previous note of the tag, its open tasks, the number to go on from). Conflict copies and
+    /// files not downloaded are left out.
+    /// </summary>
+    public Task<IReadOnlyList<NoteSummary>> GetOlderByTagAsync(string tag, DateTime before, int limit, CancellationToken ct) =>
+        db.ReadAsync<IReadOnlyList<NoteSummary>>(
+            c =>
+            {
+                using var cmd = c.Command($"""
+                    SELECT {NoteSummaryReader.Columns} FROM notes n
+                    WHERE n.created_at < $before AND n.is_conflict = 0 AND n.is_placeholder = 0{TagFilter(tag)}
+                    ORDER BY n.created_at DESC, n.id DESC LIMIT $limit;
+                    """)
+                    .With("$before", SqliteExtensions.FormatTimestamp(before))
+                    .With("$limit", limit);
+                WithTag(cmd, tag);
+                return NoteSummaryReader.ReadAll(cmd);
+            },
+            ct);
+
     private static string TagFilter(string? tag) =>
         tag is null ? string.Empty : " AND EXISTS (SELECT 1 FROM note_tags t WHERE t.note_id = n.id AND t.tag_key = $tag)";
 

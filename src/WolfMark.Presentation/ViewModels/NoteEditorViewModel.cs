@@ -73,6 +73,21 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
     /// </summary>
     public event EventHandler<TextEdit>? EditRequested;
 
+    /// <summary>
+    /// A template chosen for a note that already has text (M9-05): the view puts it in at the caret, as one undo
+    /// step. Without a view (tests) it is added at the end.
+    /// </summary>
+    public event EventHandler<TemplateInsert>? InsertRequested;
+
+    /// <summary>
+    /// The templates the note's tag offers right now – the strip above the editor lists them (M9-05). Empty when
+    /// there is nothing to choose: no templates, one that went in at once, a choice made, or the first typed character.
+    /// </summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> TemplateChoices { get; private set; } = [];
+
+    private string? _templateText; // the template the note started with, while nothing else was typed
+
     [ObservableProperty]
     public partial NotePath? Path { get; private set; }
 
@@ -159,6 +174,11 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
     public async Task OpenAsync(NotePath path, bool caretToEnd = true, int? line = null, bool keepView = false)
     {
         await FlushAsync(leaving: true);
+        if (!keepView)
+        {
+            ClearTemplates(); // another note: the question about a template went with the one before
+        }
+
         string text;
         string hash;
         try
@@ -246,13 +266,122 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
         _dirty = initialText.Length > 0;
         SaveState = SaveState.New;
         TrackCloud();
+        ClearTemplates();
         LoadRequested?.Invoke(this, new LoadRequest(initialText, true));
         PathChanged?.Invoke(this, EventArgs.Empty);
         if (_dirty)
         {
             await SaveAsync(CancellationToken.None);
         }
+        else
+        {
+            await OfferTemplatesAsync();
+        }
     }
+
+    // ------------------------------------------------------------------ templates (M9-05, ADR 0024)
+
+    /// <summary>Nothing of the user's own in the note yet: no text, or only the template it started with.</summary>
+    private bool IsBlank => Text.Length == 0 || (!IsPersisted && _templateText is not null && Text == _templateText);
+
+    private void ClearTemplates()
+    {
+        _templateText = null;
+        TemplateChoices = [];
+    }
+
+    /// <summary>
+    /// After a new note or a change of the tag: a blank note takes the tag's only template at once, otherwise the
+    /// templates are offered. A written note is never changed without a choice.
+    /// </summary>
+    private async Task OfferTemplatesAsync()
+    {
+        var (path, tag) = (Path, Tag);
+        TemplateChoices = [];
+        if (IsReadOnly || IsMerging || path is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<string> names = [];
+        if (tag is not null)
+        {
+            try
+            {
+                names = await _host.Templates.ListAsync(tag, _host.ShutdownToken);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                names = [];
+            }
+        }
+
+        if (!Equals(Path, path) || Tag != tag)
+        {
+            return; // another note by now
+        }
+
+        if (names.Count == 1 && IsBlank)
+        {
+            await ApplyTemplateAsync(names[0]);
+        }
+        else if (names.Count > 0)
+        {
+            TemplateChoices = names;
+        }
+        else if (_templateText is not null && IsBlank)
+        {
+            // The template of the tag the note had before, untouched: the new tag has none, the note is empty again.
+            _templateText = null;
+            Text = string.Empty;
+            LoadRequested?.Invoke(this, new LoadRequest(string.Empty, true));
+        }
+    }
+
+    /// <summary>Fills the template in and puts it into the note: as its text when the note is blank, at the caret otherwise.</summary>
+    public async Task ApplyTemplateAsync(string name)
+    {
+        var (path, tag) = (Path, Tag);
+        TemplateChoices = [];
+        if (tag is null || path is null || IsReadOnly)
+        {
+            return;
+        }
+
+        ExpandedTemplate? filled;
+        try
+        {
+            filled = await TemplateFiller.FillAsync(_host, tag, name, CreatedAt, _host.ShutdownToken);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            filled = null;
+        }
+
+        if (filled is not { } template || !Equals(Path, path) || Tag != tag)
+        {
+            return; // the template is gone, or the editor shows another note by now
+        }
+
+        if (IsBlank && !IsPersisted)
+        {
+            // Not an edit: a note that is only its template is not written – the file comes with the first typed character.
+            Text = template.Text;
+            _templateText = template.Text;
+            LoadRequested?.Invoke(this, new LoadRequest(template.Text, CaretToEnd: false, template.Caret));
+        }
+        else if (InsertRequested is { } insert)
+        {
+            insert(this, new TemplateInsert(template.Text, template.Caret));
+        }
+        else
+        {
+            OnTextEdited(Text + template.Text);
+        }
+    }
+
+    /// <summary>"No template", Esc.</summary>
+    public void DismissTemplates() => TemplateChoices = [];
 
     public void OnTextEdited(string text)
     {
@@ -264,6 +393,11 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
         Text = text;
         _dirty = true;
         SaveState = SaveState.Pending;
+        if (TemplateChoices.Count > 0)
+        {
+            TemplateChoices = []; // typing answers the question
+        }
+
         _autosave.Schedule(SaveAsync);
     }
 
@@ -463,10 +597,16 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
             return;
         }
 
+        var changed = !TagName.Comparer.Equals(Tag ?? string.Empty, tag ?? string.Empty);
         if (!IsPersisted)
         {
             Tag = tag;
             Path = _host.Engine.ProposeNewPath(CreatedAt, tag);
+            if (changed)
+            {
+                await OfferTemplatesAsync();
+            }
+
             return;
         }
 
@@ -486,10 +626,16 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
         catch (IOException ex)
         {
             LogSaveFailed(ex, Path.RelativePath);
+            changed = false;
         }
         finally
         {
             _saveLock.Release();
+        }
+
+        if (changed)
+        {
+            await OfferTemplatesAsync();
         }
     }
 
@@ -882,6 +1028,9 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
 /// <param name="CaretOffset">Where to put the caret (and scroll to) when the note opens at a given line.</param>
 /// <param name="KeepView">The same note with another text (reloaded from disk): scroll position and opened folds stay.</param>
 internal sealed record LoadRequest(string Text, bool CaretToEnd, int? CaretOffset = null, bool KeepView = false);
+
+/// <summary>A filled-in template for the caret of a note that has text: the text and where in it the caret goes.</summary>
+internal sealed record TemplateInsert(string Text, int Caret);
 
 /// <summary>The answers to a conflict of the open note (ADR 0020) – the same four the phone offers (ADR 0018).</summary>
 internal enum ConflictChoice
