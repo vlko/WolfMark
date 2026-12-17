@@ -41,6 +41,9 @@ param(
     # "startup,files" or startup, files – run as a script file (pwsh tools/smoke-windows.ps1 …) a list arrives as one string.
     [string[]] $Checks = @('deps', 'screenshots', 'instance', 'files', 'quicknote', 'links', 'external', 'recovery', 'editor', 'startup'),
     [int] $StartupBudgetMs = 600,
+    # Measured starts (per variant with -StartupExperiment). 3 tells "within the budget"; a difference of 20 ms
+    # between two variants needs 15 or more – single starts differ by more than that.
+    [int] $StartupRuns = 3,
     # editorperf: how much later (median key to frame, ms) a key may show with a UI Automation client than without.
     [double] $AutomationBudgetMs = 8,
     # A/B: alternate 3 starts with WOLFMARK_EXPERIMENT=<name> and 3 without (StartupExperiment in the app).
@@ -949,7 +952,7 @@ function Test-Startup {
     $demo = Join-Path $WorkDir 'demo-startup'
     $times = [System.Collections.Generic.List[object]]::new()
     $withExperiment = [System.Collections.Generic.List[object]]::new()
-    $runs = if ($StartupExperiment) { 6 } else { 3 }
+    $runs = if ($StartupExperiment) { 2 * $StartupRuns } else { $StartupRuns }
     # Start 0 creates the demo notes and the index – not measured; then starts on existing data
     # (with -StartupExperiment every second one with the experiment on).
     for ($run = 0; $run -le $runs; $run++) {
@@ -978,14 +981,14 @@ function Test-Startup {
         Start-Sleep -Milliseconds 500 # let the killed process release its files
     }
 
-    $median = ($times | Sort-Object Ready)[1]
+    $median = ($times | Sort-Object Ready)[[math]::Floor(($times.Count - 1) / 2)]
     $list = ($times | ForEach-Object { "$($_.Ready) ms (first frame $($_.FirstFrame) ms)" }) -join ', '
     # Where the time goes (logged since 2026-11-16): Main, OnLaunched, data and index open, window built, activated, first frame.
-    $phases = @([regex]::Matches((Get-Log $demo), 'Startup \(ms since the process started\): ([^\r\n]+)') | Select-Object -Last 3 |
+    $phases = @([regex]::Matches((Get-Log $demo), 'Startup \(ms since the process started\): ([^\r\n]+)') | Select-Object -Last ([math]::Min(3, $StartupRuns)) |
         ForEach-Object { $_.Groups[1].Value })
     Report 'startup: ready to type' ($median.Ready -le $StartupBudgetMs) "median $($median.Ready) ms, budget $StartupBudgetMs ms – $list$(if ($phases -and -not $StartupExperiment) { "`n" + ($phases -join "`n") })"
     if ($StartupExperiment) {
-        $exMedian = ($withExperiment | Sort-Object Ready)[1]
+        $exMedian = ($withExperiment | Sort-Object Ready)[[math]::Floor(($withExperiment.Count - 1) / 2)]
         $exList = ($withExperiment | ForEach-Object { "$($_.Ready) ms (first frame $($_.FirstFrame) ms)" }) -join ', '
         $delta = $exMedian.Ready - $median.Ready
         Report "startup: experiment $StartupExperiment" ($delta -lt 0) "median $($exMedian.Ready) ms vs $($median.Ready) ms without ($(if ($delta -le 0) { $delta } else { "+$delta" }) ms) – $exList"
