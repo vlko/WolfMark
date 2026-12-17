@@ -31,6 +31,7 @@ internal static class R
     public const string Save_CloudPending = nameof(Save_CloudPending);
     public const string Save_CloudSynced = nameof(Save_CloudSynced);
     public const string Editor_Placeholder = nameof(Editor_Placeholder);
+    public const string Editor_AutomationName = nameof(Editor_AutomationName);
     public const string ReadOnly_ClaudeTitle = nameof(ReadOnly_ClaudeTitle);
     public const string ReadOnly_ClaudeMessage = nameof(ReadOnly_ClaudeMessage);
     public const string ReadOnly_CopyButton = nameof(ReadOnly_CopyButton);

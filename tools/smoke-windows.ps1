@@ -18,6 +18,13 @@
                        the app does not write its own version back
     recovery    M11-04/05 a damaged settings.json is kept as a copy and the app starts on defaults; an index that
                        cannot be opened is logged and the window still comes up
+    editor      M4-12  the editor through UI Automation, as a screen reader meets it: found by its id, its text is
+                       the text of the file, moving by lines, selecting, rectangles inside the editor, and text set
+                       by the client is saved like typed text (the one check that "types")
+    editorperf  M4-12  NOT run by default – it sends real key presses to the app's window, so leave the keyboard
+                       alone meanwhile: typing latency (--trace-editor, key to frame) in a 5 000-line note without
+                       any UI Automation client and with one that listens and asks after every key, against
+                       -AutomationBudgetMs
     startup     M4-09  process start to typing (last note loaded, editor focused), median of 3 warm starts on
                        existing demo data, against -StartupBudgetMs (600 = the acceptance criterion, ADR 0011)
 
@@ -32,14 +39,19 @@ param(
     [Parameter(Mandatory)] [string] $PublishDir,
     [string] $WorkDir = (Join-Path ([IO.Path]::GetTempPath()) "wolfmark-smoke"),
     # "startup,files" or startup, files – run as a script file (pwsh tools/smoke-windows.ps1 …) a list arrives as one string.
-    [string[]] $Checks = @('deps', 'screenshots', 'instance', 'files', 'quicknote', 'links', 'external', 'recovery', 'startup'),
+    [string[]] $Checks = @('deps', 'screenshots', 'instance', 'files', 'quicknote', 'links', 'external', 'recovery', 'editor', 'startup'),
     [int] $StartupBudgetMs = 600,
+    # Measured starts (per variant with -StartupExperiment). 3 tells "within the budget"; a difference of 20 ms
+    # between two variants needs 15 or more – single starts differ by more than that.
+    [int] $StartupRuns = 3,
+    # editorperf: how much later (median key to frame, ms) a key may show with a UI Automation client than without.
+    [double] $AutomationBudgetMs = 8,
     # A/B: alternate 3 starts with WOLFMARK_EXPERIMENT=<name> and 3 without (StartupExperiment in the app).
     [string] $StartupExperiment
 )
 
 $ErrorActionPreference = 'Stop'
-$known = 'deps', 'screenshots', 'instance', 'files', 'quicknote', 'links', 'external', 'recovery', 'startup'
+$known = 'deps', 'screenshots', 'instance', 'files', 'quicknote', 'links', 'external', 'recovery', 'editor', 'editorperf', 'startup'
 $Checks = @($Checks | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $unknown = @($Checks | Where-Object { $known -notcontains $_ })
 if ($unknown) { throw "Unknown check(s): $($unknown -join ', '). Known: $($known -join ', ')" }
@@ -464,14 +476,13 @@ function Test-External {
             return
         }
 
-        # The note the demo starts on (settings.json, written before the window shows).
-        $settings = Get-Content (Join-Path $demo 'local\settings.json') -Raw
-        $rel = if ($settings -match '"lastNotePath":\s*"([^"]+)"') { $Matches[1] } else { $null }
-        $note = if ($rel) { Join-Path (Join-Path $demo 'notes') $rel.Replace('/', '\') } else { $null }
-        if (-not $note -or -not (Test-Path $note)) {
-            Report 'external: a change by another program is loaded' $false "no open note in settings.json (lastNotePath: '$rel')"
+        $note = Get-OpenNote $demo
+        if (-not $note) {
+            Report 'external: a change by another program is loaded' $false 'no open note in settings.json'
             return
         }
+
+        $rel = [IO.Path]::GetRelativePath((Join-Path $demo 'notes'), $note)
 
         Start-Sleep -Seconds 2 # the first index scan and the watcher are up after the window
         Set-Content $note "# Changed outside`n`nby another program, 1" -Encoding utf8 -NoNewline
@@ -546,6 +557,392 @@ function Test-Recovery {
     }
 }
 
+# ---------------------------------------------------------------------------------------------------------------
+# editor (M4-12, ADR 0023): the editor draws its text itself; UI Automation is how a screen reader – and this
+# test – reads it. The client here is the managed one (System.Windows.Automation), which PowerShell on Windows has.
+# ---------------------------------------------------------------------------------------------------------------
+$script:uiaError = $null
+$script:uiaListener = $false
+
+function Initialize-Uia {
+    if ('System.Windows.Automation.AutomationElement' -as [type]) { return $true }
+    try {
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    }
+    catch {
+        $script:uiaError = $_.Exception.Message
+        return $false
+    }
+
+    # Events arrive on a thread without a runspace, so the handler cannot be a script block.
+    try {
+        $refs = @(
+            [System.Windows.Automation.AutomationElement].Assembly.Location,
+            [System.Windows.Automation.AutomationEventArgs].Assembly.Location,
+            [System.Windows.Rect].Assembly.Location) | Select-Object -Unique
+        Add-Type -ReferencedAssemblies $refs -TypeDefinition @'
+using System.Windows.Automation;
+
+public static class WolfMarkSmokeUia
+{
+    private static int _events;
+    private static AutomationEventHandler _handler;
+
+    public static int Events { get { return _events; } }
+
+    public static void Listen(AutomationElement element)
+    {
+        // A plain count: only "did any arrive" matters (and with -ReferencedAssemblies Interlocked is not in reach).
+        _handler = (sender, args) => { _events++; };
+        Automation.AddAutomationEventHandler(TextPattern.TextChangedEvent, element, TreeScope.Element, _handler);
+        Automation.AddAutomationEventHandler(TextPattern.TextSelectionChangedEvent, element, TreeScope.Element, _handler);
+    }
+
+    public static void Stop()
+    {
+        Automation.RemoveAllEventHandlers();
+        _events = 0;
+    }
+}
+'@
+        $script:uiaListener = $true
+    }
+    catch {
+        $script:uiaError = "no event listener: $($_.Exception.Message)"
+    }
+
+    return $true
+}
+
+function Get-UiaEditor([System.Diagnostics.Process] $process, [string] $id, [int] $seconds) {
+    $deadline = (Get-Date).AddSeconds($seconds)
+    $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
+    while ((Get-Date) -lt $deadline -and -not $process.HasExited) {
+        $process.Refresh()
+        if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+            $found = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($found) { return $found }
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    return $null
+}
+
+# The note the demo starts on (settings.json, written before the window shows).
+function Get-OpenNote([string] $demoDir) {
+    $settings = Get-Content (Join-Path $demoDir 'local\settings.json') -Raw
+    if ($settings -notmatch '"lastNotePath":\s*"([^"]+)"') { return $null }
+    $note = Join-Path (Join-Path $demoDir 'notes') $Matches[1].Replace('/', '\')
+    if (Test-Path $note) { $note } else { $null }
+}
+
+function Test-Editor {
+    $demo = Join-Path $WorkDir 'demo-editor'
+    $main = $null
+    try {
+        if (-not (Initialize-Uia)) {
+            Report 'editor: found by UI Automation' $false "this PowerShell has no UI Automation client: $script:uiaError"
+            return
+        }
+
+        $main = Start-WolfMark @('--demo', $demo)
+        if (-not ((Wait-Window $main 90) -and (Wait-Log $demo 'Ready to type' 90))) {
+            Report 'editor: found by UI Automation' $false "not ready within 90 s (exited: $($main.HasExited))`n$(Get-Problems (Get-Log $demo))"
+            return
+        }
+
+        $note = Get-OpenNote $demo
+        if (-not $note) {
+            Report 'editor: found by UI Automation' $false 'no open note in settings.json'
+            return
+        }
+
+        Start-Sleep -Seconds 2 # the first index scan and the watcher are up after the window
+        $text = "# Smoke`n`nfirst line of text`nsecond line, **bold** and a [link](https://example.com)`n"
+        Set-Content $note $text -Encoding utf8 -NoNewline
+        if (-not (Wait-Reloads $demo 1 20)) {
+            Report 'editor: found by UI Automation' $false 'the note written for the test was not loaded'
+            return
+        }
+
+        $editor = Get-UiaEditor $main 'NoteEditor' 20
+        if (-not $editor) {
+            Report 'editor: found by UI Automation' $false "no element with the automation id NoteEditor in the main window"
+            return
+        }
+
+        $type = $editor.Current.ControlType.ProgrammaticName
+        Report 'editor: found by UI Automation' ($type -eq 'ControlType.Edit' -and $editor.Current.Name) `
+            "$type, name '$($editor.Current.Name)', class $($editor.Current.ClassName), keyboard focus: $($editor.Current.HasKeyboardFocus)"
+
+        $tp = $null; $vp = $null
+        $hasText = $editor.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref] $tp)
+        $hasValue = $editor.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref] $vp)
+        Report 'editor: offers the Text and Value patterns' ($hasText -and $hasValue) "text: $hasText, value: $hasValue"
+        if (-not ($hasText -and $hasValue)) { return }
+
+        $read = $tp.DocumentRange.GetText(-1)
+        Report 'editor: the text read is the text of the file' (($read -ceq $text) -and ($vp.Current.Value -ceq $text)) `
+            "read: $($read.Replace("`n", '~'))"
+
+        # By lines, as a screen reader reads: the heading, then two lines on.
+        $line = [System.Windows.Automation.Text.TextUnit]::Line
+        $range = $tp.DocumentRange.Clone()
+        $range.ExpandToEnclosingUnit($line)
+        $first = $range.GetText(-1)
+        $moved = $range.Move($line, 2)
+        $third = $range.GetText(-1)
+        Report 'editor: moving by lines' (($first -ceq "# Smoke`n") -and ($moved -eq 2) -and ($third -ceq "first line of text`n")) `
+            "first: '$($first.Replace("`n", '~'))', moved: $moved, then: '$($third.Replace("`n", '~'))'"
+
+        $range.Select()
+        Start-Sleep -Milliseconds 300
+        $selected = $tp.GetSelection()[0].GetText(-1)
+        Report 'editor: a range selected by the client is the selection' ($selected -ceq $third) "selection: '$($selected.Replace("`n", '~'))'"
+
+        # Rectangles must be on screen where the editor is – this is what a magnifier and a caret tracker follow.
+        $box = $editor.Current.BoundingRectangle
+        $rects = @($range.GetBoundingRectangles())
+        $inside = $rects.Count -gt 0
+        foreach ($r in $rects) {
+            if ($r.Width -le 0 -or $r.Height -le 0 -or $r.Left -lt $box.Left - 2 -or $r.Top -lt $box.Top - 2 -or $r.Right -gt $box.Right + 2 -or $r.Bottom -gt $box.Bottom + 2) { $inside = $false }
+        }
+        Report 'editor: rectangles of the text are inside the editor' $inside `
+            "editor: $([int]$box.Left),$([int]$box.Top) $([int]$box.Width)x$([int]$box.Height); text: $(($rects | ForEach-Object { "$([int]$_.Left),$([int]$_.Top) $([int]$_.Width)x$([int]$_.Height)" }) -join ' | ')"
+
+        # "Typing": the client sets the text; the app must treat it as the user's – autosave writes it.
+        if ($vp.Current.IsReadOnly) {
+            Report 'editor: text set by a client is saved like typed text' $false 'the open note is read-only'
+        }
+        else {
+            if ($script:uiaListener) { [WolfMarkSmokeUia]::Listen($editor) }
+            $typed = "# Typed by the smoke test`n`n- [ ] through UI Automation`n"
+            $vp.SetValue($typed)
+            $deadline = (Get-Date).AddSeconds(15)
+            $onDisk = ''
+            while ((Get-Date) -lt $deadline) {
+                $onDisk = (Get-Content $note -Raw).Replace("`r`n", "`n")
+                if ($onDisk.TrimEnd("`n") -ceq $typed.TrimEnd("`n")) { break }
+                Start-Sleep -Milliseconds 300
+            }
+            $after = $tp.DocumentRange.GetText(-1)
+            Report 'editor: text set by a client is saved like typed text' (($onDisk.TrimEnd("`n") -ceq $typed.TrimEnd("`n")) -and ($after -ceq $typed)) `
+                "file: $($onDisk.Replace("`n", '~')); editor: $($after.Replace("`n", '~'))"
+            if ($script:uiaListener) {
+                Start-Sleep -Milliseconds 500
+                $events = [WolfMarkSmokeUia]::Events
+                [WolfMarkSmokeUia]::Stop()
+                Report 'editor: a listening client hears about the change' ($events -gt 0) "events: $events"
+            }
+        }
+
+        $problems = Get-Problems (Get-Log $demo)
+        Report 'editor: no errors logged' (-not $problems -and -not $main.HasExited) $(if ($problems) { $problems } else { "clean log, app running: $(-not $main.HasExited)" })
+    }
+    finally {
+        Stop-WolfMark @($main)
+    }
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# editorperf (M4-12): does UI Automation cost the one who does not use it, and what does it cost with a client?
+# The app measures itself (--trace-editor: key down to the frame that shows it); here the same keys are pressed
+# twice – once with no client at all, once with one that listens to the editor's events and, like a screen reader,
+# asks for the text and the rectangle at the caret after every key.
+# ---------------------------------------------------------------------------------------------------------------
+if (-not ('WolfMarkSmokeInput' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class WolfMarkSmokeInput
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct INPUT { public uint type; public InputUnion u; }
+
+    [DllImport("user32.dll")] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code, uint mapType);
+
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr processId);
+    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach, uint attachTo, bool on);
+    [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int command);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+
+    // Windows lets only the foreground program hand the foreground over (a later launch of the script's is not
+    // it any more): for the call this thread shares the input state of the window that is in front.
+    public static bool Foreground(IntPtr hwnd)
+    {
+        for (var attempt = 0; attempt < 3 && GetForegroundWindow() != hwnd; attempt++)
+        {
+            if (IsIconic(hwnd))
+            {
+                ShowWindow(hwnd, 9); // SW_RESTORE
+            }
+
+            var front = GetForegroundWindow();
+            var frontThread = front == IntPtr.Zero ? 0 : GetWindowThreadProcessId(front, IntPtr.Zero);
+            var self = GetCurrentThreadId();
+            var attached = frontThread != 0 && frontThread != self && AttachThreadInput(self, frontThread, true);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+            if (attached)
+            {
+                AttachThreadInput(self, frontThread, false);
+            }
+
+            System.Threading.Thread.Sleep(300);
+        }
+
+        return GetForegroundWindow() == hwnd;
+    }
+
+    // One key press – only while the app's window is in front: the keys must never land in another program.
+    public static bool Key(IntPtr hwnd, ushort virtualKey)
+    {
+        if (GetForegroundWindow() != hwnd)
+        {
+            return false;
+        }
+
+        var scan = (ushort)MapVirtualKey(virtualKey, 0);
+        var inputs = new INPUT[2];
+        inputs[0].type = 1;
+        inputs[0].u.ki.wVk = virtualKey;
+        inputs[0].u.ki.wScan = scan;
+        inputs[1].type = 1;
+        inputs[1].u.ki.wVk = virtualKey;
+        inputs[1].u.ki.wScan = scan;
+        inputs[1].u.ki.dwFlags = 2; // KEYEVENTF_KEYUP
+        return SendInput(2, inputs, Marshal.SizeOf(typeof(INPUT))) == 2;
+    }
+}
+'@
+}
+
+# Rows of logs\editor-trace.txt by phase: n, mean, p50, p95, p99, max (ms).
+function Get-TracePhases([string] $demoDir) {
+    $phases = @{}
+    $file = Join-Path $demoDir 'local\logs\editor-trace.txt'
+    if (Test-Path $file) {
+        foreach ($row in Get-Content $file) {
+            if ($row -match '^(\w+)\s+(\d+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*$') {
+                $phases[$Matches[1]] = [pscustomobject]@{
+                    N = [int]$Matches[2]; Mean = [double]$Matches[3]; P50 = [double]$Matches[4]; P95 = [double]$Matches[5]; Max = [double]$Matches[7]
+                }
+            }
+        }
+    }
+    return $phases
+}
+
+function Format-Phase($phase) {
+    if ($phase) { "p50 $($phase.P50) / p95 $($phase.P95) / max $($phase.Max) ms (n $($phase.N))" } else { 'none recorded' }
+}
+
+# Types into a 5 000-line note and returns the app's own trace; a string when it could not be done.
+function Measure-Typing([string] $name, [bool] $withClient) {
+    $demo = Join-Path $WorkDir $name
+    $main = $null
+    try {
+        $main = Start-WolfMark @('--demo', $demo, '--trace-editor')
+        if (-not ((Wait-Window $main 90) -and (Wait-Log $demo 'Ready to type' 90))) { return "not ready within 90 s (exited: $($main.HasExited))" }
+        $note = Get-OpenNote $demo
+        if (-not $note) { return 'no open note in settings.json' }
+
+        Start-Sleep -Seconds 2
+        $lines = foreach ($i in 0..4999) {
+            if ($i % 25 -eq 0) { "## Section $i" } else { "- [ ] task $i with **bold**, *italic*, ``code``, [link](https://example.com) and #tag" }
+        }
+        Set-Content $note ($lines -join "`n") -Encoding utf8 -NoNewline
+        if (-not (Wait-Reloads $demo 1 30)) { return 'the long note was not loaded' }
+        Start-Sleep -Seconds 3 # line heights are measured in the background after the load
+
+        $main.Refresh()
+        $window = $main.MainWindowHandle
+        if (-not [WolfMarkSmokeInput]::Foreground($window)) { return 'skipped: the window could not be brought to the front, so no keys were sent' }
+
+        $tp = $null
+        if ($withClient) {
+            if (-not (Initialize-Uia)) { return "no UI Automation client: $script:uiaError" }
+            $editor = Get-UiaEditor $main 'NoteEditor' 20
+            if (-not $editor) { return 'no element with the automation id NoteEditor' }
+            if (-not $editor.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref] $tp)) { return 'the editor has no Text pattern' }
+            if ($script:uiaListener) { [WolfMarkSmokeUia]::Listen($editor) }
+        }
+
+        $character = if ($withClient) { [System.Windows.Automation.Text.TextUnit]::Character } else { $null }
+        $sent = 0
+        foreach ($i in 1..200) {
+            $key = if ($i % 40 -eq 0) { 0x0D } else { 0x41 + ($i % 26) } # Enter now and then, letters otherwise
+            if (-not [WolfMarkSmokeInput]::Key($window, [uint16]$key)) { break }
+            $sent++
+            Start-Sleep -Milliseconds 40
+            if ($withClient) {
+                # What a screen reader does after a key: where is the caret, what is there, where on screen.
+                $caret = $tp.GetSelection()[0]
+                $caret.ExpandToEnclosingUnit($character)
+                $null = $caret.GetText(64)
+                $null = $caret.GetBoundingRectangles()
+            }
+        }
+
+        $events = if ($withClient -and $script:uiaListener) { [WolfMarkSmokeUia]::Events } else { 0 }
+        if ($withClient -and $script:uiaListener) { [WolfMarkSmokeUia]::Stop() }
+        if ($sent -lt 200) { return "skipped: the window lost the foreground after $sent keys" }
+
+        Start-Sleep -Seconds 7 # the trace is written every 5 s
+        $phases = Get-TracePhases $demo
+        if (-not $phases['KeyToFrame']) { return "no KeyToFrame in editor-trace.txt after $sent keys" }
+        return [pscustomobject]@{ Phases = $phases; Events = $events; Problems = (Get-Problems (Get-Log $demo)) }
+    }
+    finally {
+        Stop-WolfMark @($main)
+    }
+}
+
+function Test-EditorPerf {
+    $check = 'editorperf: typing with a UI Automation client'
+    $plain = Measure-Typing 'demo-editorperf-plain' $false
+    if ($plain -is [string]) {
+        Report $check ($plain.StartsWith('skipped')) "without a client: $plain"
+        return
+    }
+
+    $client = Measure-Typing 'demo-editorperf-client' $true
+    if ($client -is [string]) {
+        Report $check ($client.StartsWith('skipped')) "with a client: $client"
+        return
+    }
+
+    $a = $plain.Phases['KeyToFrame']; $b = $client.Phases['KeyToFrame']
+    $delta = [math]::Round($b.P50 - $a.P50, 2)
+    $detail = @(
+        "key to frame without a client: $(Format-Phase $a)"
+        "key to frame with a client:    $(Format-Phase $b) – median $(if ($delta -le 0) { $delta } else { "+$delta" }) ms, budget $AutomationBudgetMs ms"
+        "edit (model, layout): $(Format-Phase $plain.Phases['Edit']) without, $(Format-Phase $client.Phases['Edit']) with"
+        "events raised for the client: $(Format-Phase $client.Phases['AutomationEvent']); received: $($client.Events)$(if (-not $script:uiaListener) { " ($script:uiaError)" })"
+        "client's questions answered on the UI thread: $(Format-Phase $client.Phases['AutomationQuery'])"
+        "without a client the editor raised and answered: $(Format-Phase $plain.Phases['AutomationEvent']) / $(Format-Phase $plain.Phases['AutomationQuery'])"
+    ) -join "`n"
+    Report $check ($delta -le $AutomationBudgetMs) $detail
+    $problems = @($plain.Problems, $client.Problems | Where-Object { $_ }) -join "`n"
+    Report 'editorperf: no errors logged' (-not $problems) $(if ($problems) { $problems } else { 'clean log' })
+}
+
 function Get-ReadyTimes([string] $demoDir) {
     [regex]::Matches((Get-Log $demoDir), 'Ready to type (\d+) ms after the process started \(first frame (\d+) ms\)') |
         ForEach-Object { [pscustomobject]@{ Ready = [int]$_.Groups[1].Value; FirstFrame = [int]$_.Groups[2].Value } }
@@ -555,11 +952,12 @@ function Test-Startup {
     $demo = Join-Path $WorkDir 'demo-startup'
     $times = [System.Collections.Generic.List[object]]::new()
     $withExperiment = [System.Collections.Generic.List[object]]::new()
-    $runs = if ($StartupExperiment) { 6 } else { 3 }
+    $runs = if ($StartupExperiment) { 2 * $StartupRuns } else { $StartupRuns }
     # Start 0 creates the demo notes and the index – not measured; then starts on existing data
     # (with -StartupExperiment every second one with the experiment on).
     for ($run = 0; $run -le $runs; $run++) {
         $before = @(Get-ReadyTimes $demo).Count
+        $marksBefore = [regex]::Matches((Get-Log $demo), 'Startup marks').Count
         $experiment = $StartupExperiment -and $run -gt 0 -and $run % 2 -eq 0
         $env:WOLFMARK_EXPERIMENT = if ($experiment) { $StartupExperiment } else { $null }
         $p = Start-WolfMark @('--demo', $demo)
@@ -567,6 +965,13 @@ function Test-Startup {
         try {
             $deadline = (Get-Date).AddSeconds(90)
             while (@(Get-ReadyTimes $demo).Count -le $before -and -not $p.HasExited -and (Get-Date) -lt $deadline) {
+                Start-Sleep -Milliseconds 100
+            }
+
+            # The step-by-step marks are logged a moment after "Ready to type" (when the panels are loaded): wait for
+            # them, or the log of a start killed at once cannot tell where its time went.
+            $deadline = (Get-Date).AddSeconds(3)
+            while ([regex]::Matches((Get-Log $demo), 'Startup marks').Count -le $marksBefore -and -not $p.HasExited -and (Get-Date) -lt $deadline) {
                 Start-Sleep -Milliseconds 100
             }
         }
@@ -584,14 +989,14 @@ function Test-Startup {
         Start-Sleep -Milliseconds 500 # let the killed process release its files
     }
 
-    $median = ($times | Sort-Object Ready)[1]
+    $median = ($times | Sort-Object Ready)[[math]::Floor(($times.Count - 1) / 2)]
     $list = ($times | ForEach-Object { "$($_.Ready) ms (first frame $($_.FirstFrame) ms)" }) -join ', '
     # Where the time goes (logged since 2026-11-16): Main, OnLaunched, data and index open, window built, activated, first frame.
-    $phases = @([regex]::Matches((Get-Log $demo), 'Startup \(ms since the process started\): ([^\r\n]+)') | Select-Object -Last 3 |
+    $phases = @([regex]::Matches((Get-Log $demo), 'Startup \(ms since the process started\): ([^\r\n]+)') | Select-Object -Last ([math]::Min(3, $StartupRuns)) |
         ForEach-Object { $_.Groups[1].Value })
     Report 'startup: ready to type' ($median.Ready -le $StartupBudgetMs) "median $($median.Ready) ms, budget $StartupBudgetMs ms – $list$(if ($phases -and -not $StartupExperiment) { "`n" + ($phases -join "`n") })"
     if ($StartupExperiment) {
-        $exMedian = ($withExperiment | Sort-Object Ready)[1]
+        $exMedian = ($withExperiment | Sort-Object Ready)[[math]::Floor(($withExperiment.Count - 1) / 2)]
         $exList = ($withExperiment | ForEach-Object { "$($_.Ready) ms (first frame $($_.FirstFrame) ms)" }) -join ', '
         $delta = $exMedian.Ready - $median.Ready
         Report "startup: experiment $StartupExperiment" ($delta -lt 0) "median $($exMedian.Ready) ms vs $($median.Ready) ms without ($(if ($delta -le 0) { $delta } else { "+$delta" }) ms) – $exList"
@@ -606,6 +1011,8 @@ if ($Checks -contains 'quicknote') { Test-QuickNote }
 if ($Checks -contains 'links') { Test-Links }
 if ($Checks -contains 'external') { Test-External }
 if ($Checks -contains 'recovery') { Test-Recovery }
+if ($Checks -contains 'editor') { Test-Editor }
+if ($Checks -contains 'editorperf') { Test-EditorPerf }
 if ($Checks -contains 'startup') { Test-Startup }
 
 $failed = @($script:results | Where-Object { -not $_.Ok })

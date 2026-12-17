@@ -346,6 +346,7 @@ internal sealed partial class MainWindow : Window
         _editor.FoldMoreText = Strings.Get(R.Editor_FoldMore);
         _editor.FoldLessText = Strings.Get(R.Editor_FoldLess);
         _editor.PlaceholderText = Strings.Get(R.Editor_Placeholder);
+        _editor.SetAutomation(AutomationIds.NoteEditor, Strings.Get(R.Editor_AutomationName));
         UpdateEditorTheme();
         Palette.Changed += (_, _) => UpdateEditorTheme();
 

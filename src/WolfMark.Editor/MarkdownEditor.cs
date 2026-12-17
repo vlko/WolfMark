@@ -13,11 +13,12 @@ namespace WolfMark.Editor;
 /// Markdown editor drawn with Win2D (SPEC §4.4, docs/adr/0007-canvas-editor.md): one
 /// <see cref="MarkdownDocumentModel"/> is both the text and its tokens, every line has its own DirectWrite layout,
 /// and only the lines in view are drawn – nothing scales with the note: an edit retokenizes and re-lays out the
-/// lines it touched. No accessibility (UI Automation) yet.
+/// lines it touched. Screen readers and UI tests read it through UI Automation (MarkdownEditor.Automation.cs, ADR 0023).
 /// </summary>
 public sealed partial class MarkdownEditor : UserControl
 {
     private readonly CanvasVirtualControl _canvas;
+    private readonly EditorSurface _surface; // holds the keyboard focus and is what UI Automation sees (MarkdownEditor.Automation.cs)
     private readonly ScrollViewer _scroll;
     private readonly DispatcherQueue _dispatcher;
     private readonly UndoHistory _undo = new();
@@ -46,8 +47,7 @@ public sealed partial class MarkdownEditor : UserControl
             VerticalAlignment = VerticalAlignment.Top,
             ClearColor = Microsoft.UI.Colors.Transparent,
             UseSharedDevice = true, // the layouts come from the shared device too
-            IsTabStop = true,
-            UseSystemFocusVisuals = false,
+            IsTabStop = false, // the surface around it has the focus
         };
         _canvas.RegionsInvalidated += OnRegionsInvalidated;
         _canvas.CreateResources += (_, _) =>
@@ -58,9 +58,10 @@ public sealed partial class MarkdownEditor : UserControl
             _canvas.Invalidate();
         };
 
+        _surface = new EditorSurface(this, _canvas);
         _scroll = new ScrollViewer
         {
-            Content = _canvas,
+            Content = _surface,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             ZoomMode = ZoomMode.Disabled,
@@ -268,9 +269,10 @@ public sealed partial class MarkdownEditor : UserControl
         EditorTrace.Current?.RecordSince(EditorPhase.Load, started, _doc.LineCount, () => $"canvas, {_doc.Length} chars, {_doc.LineCount} lines, {_mode}");
         EditorTrace.Current?.Mark($"editor: canvas loaded ({_doc.Length} chars)");
         RefreshActiveFormats();
+        NotifyAutomation(textChanged: true);
     }
 
-    public void FocusEditor() => _canvas.Focus(FocusState.Programmatic);
+    public void FocusEditor() => _surface.Focus(FocusState.Programmatic);
 
     public void ScrollToStart()
     {
@@ -428,6 +430,7 @@ public sealed partial class MarkdownEditor : UserControl
         _anchor = Math.Clamp(edit.SelectionStart, 0, _doc.Length);
         _caret = Math.Clamp(edit.SelectionStart + edit.SelectionLength, 0, _doc.Length);
         _preferredX = -1;
+        _automationTextChanged = true;
         AfterChange();
         EditorTrace.Current?.RecordSince(EditorPhase.Edit, started, update.LineCount);
         TraceArmFrame();
@@ -462,6 +465,7 @@ public sealed partial class MarkdownEditor : UserControl
         EnsureCaretVisible();
         RefreshActiveFormats();
         SyncIme();
+        NotifyAutomation(textChanged: false);
     }
 
     private void SetCaret(int offset, bool extend)

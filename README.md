@@ -385,9 +385,12 @@ parsing: `dotnet run -c Release --project benchmarks/WolfMark.Benchmarks -- --fi
 
 Smoke tests run the published apps on isolated demo data (CI runs both): `pwsh tools/smoke-windows.ps1 -PublishDir
 publish/win-x64` checks the AOT build's dependencies, single instance, `.md` files as arguments, the quick note, links,
-a note changed by another program, starts with damaged settings or an unusable index, the screenshots and the startup
-time ([ADR 0011](docs/adr/0011-startup-time.md)); `tools/smoke-linux.sh <WolfMark.Desktop>` does the same for
-the macOS/Linux app on Linux (under Xvfb).
+a note changed by another program, starts with damaged settings or an unusable index, the editor through UI
+Automation (its text read, moved over, selected and set as a screen reader or a UI test would –
+[ADR 0023](docs/adr/0023-editor-ui-automation.md)), the screenshots and the startup time
+([ADR 0011](docs/adr/0011-startup-time.md)); `-Checks editorperf` types into a long note with and without a UI
+Automation client and compares the latency; `tools/smoke-linux.sh <WolfMark.Desktop>` checks the
+macOS/Linux app the same way on Linux (under Xvfb, without the UI Automation checks).
 
 The macOS/Linux app needs `clang` and `zlib1g-dev` (Linux) or Xcode command line tools (macOS) for Native AOT, and
 publishes in two steps – a direct `dotnet publish` loses the compiled XAML ([ADR 0005](docs/adr/0005-avalonia-port.md)):

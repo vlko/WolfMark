@@ -18,6 +18,10 @@ public enum EditorPhase
     Draw,
     /// <summary>Measuring line heights: the view at once, the rest in the background (count = lines).</summary>
     Measure,
+    /// <summary>Telling UI Automation clients (a screen reader, a UI test) that the text or the selection changed – part of the keystroke.</summary>
+    AutomationEvent,
+    /// <summary>Answering a UI Automation client: text, ranges, rectangles. On the UI thread, between keystrokes.</summary>
+    AutomationQuery,
 }
 
 /// <summary>

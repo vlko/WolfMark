@@ -59,7 +59,8 @@ poznámky a fázami merania, ktoré patrili len jemu.
 - **Meranie**: `--trace-editor` – `KeyToFrame`, `CanvasEdit`, `CanvasDraw`, `CanvasMeasure`.
 
 ## Zatiaľ chýba
-Formátovacie príkazy v kontextovom menu, prístupnosť (UIA text pattern), automatický posun pri ťahaní výberu.
+Formátovacie príkazy v kontextovom menu, automatický posun pri ťahaní výberu. Prístupnosť (UIA text pattern) rieši
+ADR 0023.
 
 ## Merania (Windows, 5 000 riadkov / 255 k znakov, prvý prototyp)
 

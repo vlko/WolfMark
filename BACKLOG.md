@@ -143,7 +143,21 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   *Stav:* Windows aj Avalonia (v0.3.2). Rýchly zoom kolieskom padal (natívny pád WinUI); obídené – zoom sa sčíta na jeden relayout, chyby kreslenia sa logujú („Editor drawing failed“). Skutočná príčina neznáma, čaká na záznam v logu.
 - ✅ **M4-11 – Celé okno** (`F11`, na macOS `Ctrl+Cmd+F`, tlačidlo pred `+`): riadok s časmi a `×`, formátovanie a editor (dátum od M6-07 nie).
   *Stav:* Windows overené; Avalonia skompilované, na Macu neoverené.
-- ⬜ **M4-12 – Prístupnosť editora** (UI Automation text pattern pre čítačky obrazovky) – nový Win2D editor ju zatiaľ nemá (známe obmedzenie v0.3.1).
+- 🟨 **M4-12 – Prístupnosť editora** (UI Automation text pattern pre čítačky obrazovky; známe obmedzenie od v0.3.1). ADR 0023.
+  *Stav (2026-12-17, vetva `m4-12-editor-accessibility`):* editor ponúka vzory Text a Value –
+  text súboru v oboch režimoch, pohyb po znakoch, slovách a riadkoch (`TextUnits`, testy), výber, obdĺžniky len
+  z riadkov na obrazovke, nadpisy/citáty/zoznamy ako štýly. Fokus a klávesnicu drží obal plátna (`EditorSurface`).
+  Editory majú `AutomationId` (`AutomationIds`) a meno – aj na Desktope (tam len meno a id; čítanie je vec AvaloniaEditu).
+  Smoke test: `editor` (text = súbor, pohyb, výber, obdĺžniky, `SetValue` → autosave – prvá kontrola, ktorá do
+  editora „píše“), `editorperf` (latencia písania s klientom UIA a bez neho, nie predvolene).
+  *Výkon:* bez klienta stojí kláves jedno porovnanie s `null`; s klientom fázy `AutomationEvent`/`AutomationQuery`
+  v `--trace-editor`. Benchmark `TextUnitsBenchmarks`.
+  *Windows 2026-12-17:* AOT build beží, `editor` 9/9, štart medián 443 ms, kláves → snímka p50 4,67 ms bez klienta
+  a 5,11 ms s počúvajúcim klientom (udalosti 0,45 ms na kláves; bez klienta žiadna práca navyše) – ADR 0023.
+  Štart: obal plátna nestojí nič merateľné (435 vs 432 ms bez neho, 15 striedavých štartov). Písanie, diakritika,
+  AltGr, skratky, Tab v zozname a fokus prešli ručne.
+  *Otvorené:* Narrator naživo (AK), IME s kompozíciou.
+  *AK:* Narrator prečíta text poznámky, kurzor a výber; písanie bez klienta nie je pomalšie (kláves → snímka).
 - 🟨 **M4-13 – Prepínač RAW/FORMÁT, na ktorom vidno, čo je zapnuté.** Dve tlačidlá sa líšili len odtieňom výplne
   (`#E5E2D9` vs `#EFEDE6`). Teraz jeden spojený prepínač na spoločnej koľajnici, zapnutý režim je plný blok
   (`TodayFill`/`TodayInk`, ADR 0004). WinUI: klik na už zapnutý segment ho vypol a ostali vypnuté oba
@@ -379,7 +393,11 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   Patrí sem aj **voľba embedding modelu v Nastaveniach → Index** (SPEC §4.6, presunuté z M8-04) – má zmysel až s prvým modelom.
   *AK:* Indexovanie embeddingov nezvýši latenciu UI (merať); AOT build bez trim warningov. Ak ONNX pod AOT zlyhá, zdokumentovať a navrhnúť alternatívu.
   *Postup:* najprv spike – AOT publish s `Microsoft.ML.OnnxRuntime` (win-x64/arm64, linux-x64, osx-arm64), tokenizér bez reflexie, model (napr. `multilingual-e5-small`) → ADR.
-- ⬜ **M9-03 – 🟡 Podobné poznámky** pod editorom (vektory). *Závisí od M2-05.*
+- ⬜ **M9-03 – 🟡 Podobné poznámky** pod editorom (vektory) – „k tejto téme si písal 3. 9.“ (SPEC §8).
+  *Závisí od:* **M2-05** – bez ONNX providera a modelu nie sú vektory, z ktorých by sa dalo vyberať; najprv teda
+  spike ONNX pod Native AOT. **M2-04** – `sqlite-vec` nemá win-arm64, na ARM64 panel nebude. Len počítač
+  (telefón vektory nemá). Samotná položka je malá: panel a dotaz na najbližšie vektory; M2-05 zároveň zapne
+  sémantické hľadanie v Ctrl+K (M2-06).
 - 🟨 **M9-04 – 🟡 Wiki odkazy a spätné odkazy.** `[[2026/11/16/praca_1403]]` (píše „Kopírovať odkaz“),
   `[[praca_1403]]` (najnovšia poznámka toho mena) a `[[2026-11-16]]` (deň); `[[cieľ|popis]]`. Ctrl+klik alebo
   „Otvoriť odkazovanú poznámku“ v ponuke editora; odkaz, ktorý nikam nevedie, sa ohlási. Index má tabuľku

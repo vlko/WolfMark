@@ -165,7 +165,7 @@ internal sealed partial class QuickNoteWindow : Window
 
     private void WireEditor()
     {
-        EditorSetup.ConfigureTexts(_editor);
+        EditorSetup.ConfigureTexts(_editor, AutomationIds.QuickNoteEditor);
         _editor.AlignLeft = true;
         _editor.PreviewCacheDirectory = _host.Paths.PreviewCacheDirectory;
         _editor.IsSpellCheckEnabled = _host.Settings.Current.SpellCheckEnabled;

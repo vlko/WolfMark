@@ -32,6 +32,7 @@ internal static partial class Strings
         [R.Save_CloudPending] = "Saved · waiting for OneDrive",
         [R.Save_CloudSynced] = "Saved · in OneDrive",
         [R.Editor_Placeholder] = "Start writing…",
+        [R.Editor_AutomationName] = "Note text",
         [R.ReadOnly_ClaudeTitle] = "Imported from Claude Code",
         [R.ReadOnly_ClaudeMessage] = "The sync regenerates this note, so it is read-only.",
         [R.ReadOnly_CopyButton] = "Copy to my note",
