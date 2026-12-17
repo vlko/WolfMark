@@ -772,11 +772,35 @@ public static class WolfMarkSmokeInput
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code, uint mapType);
 
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, IntPtr processId);
+    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach, uint attachTo, bool on);
+    [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int command);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+
+    // Windows lets only the foreground program hand the foreground over (a later launch of the script's is not
+    // it any more): for the call this thread shares the input state of the window that is in front.
     public static bool Foreground(IntPtr hwnd)
     {
-        if (GetForegroundWindow() != hwnd)
+        for (var attempt = 0; attempt < 3 && GetForegroundWindow() != hwnd; attempt++)
         {
+            if (IsIconic(hwnd))
+            {
+                ShowWindow(hwnd, 9); // SW_RESTORE
+            }
+
+            var front = GetForegroundWindow();
+            var frontThread = front == IntPtr.Zero ? 0 : GetWindowThreadProcessId(front, IntPtr.Zero);
+            var self = GetCurrentThreadId();
+            var attached = frontThread != 0 && frontThread != self && AttachThreadInput(self, frontThread, true);
+            BringWindowToTop(hwnd);
             SetForegroundWindow(hwnd);
+            if (attached)
+            {
+                AttachThreadInput(self, frontThread, false);
+            }
+
             System.Threading.Thread.Sleep(300);
         }
 
