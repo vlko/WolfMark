@@ -254,4 +254,62 @@ class NoteMirrorTest {
         assertEquals(0x2F6FEB, TagColors.parse(old.tagsJson()).of("work"))
         assertTrue(drive.requests.none { it.contains("work_0900") }) // the note itself is not fetched again
     }
+
+    @Test
+    fun templatesOfTagsAreKeptAndFollowTheDesktop() {
+        seed()
+        drive.put("WolfMark/.wolfmark/templates/praca/Plan.md", "# Plan {{date}}\r\n")
+        drive.put("WolfMark/.wolfmark/templates/praca/Agenda.md", "# Agenda")
+        drive.put("WolfMark/.wolfmark/templates/Share/Link.md", "link")
+        drive.put("WolfMark/.wolfmark/templates/praca/notes.txt", "not a template")
+        val mirror = NoteMirror(temp.root)
+
+        assertEquals(4, mirror.sync(drive.client(), "WolfMark")) // templates are no notes
+
+        assertEquals(listOf("Agenda", "Plan"), mirror.templates("PRACA"))
+        assertEquals("# Plan {{date}}\n", mirror.template("praca", "plan"))
+        assertEquals(listOf("Link"), mirror.templates("share"))
+        assertEquals(emptyList<String>(), mirror.templates("none"))
+        assertNull(mirror.template("praca", "missing"))
+        assertTrue(mirror.notes().none { ".wolfmark" in it.path.relativePath })
+
+        // Nothing changed: the templates are not asked for again.
+        drive.requests.clear()
+        mirror.sync(drive.client(), "WolfMark")
+        assertTrue(drive.requests.none { "templates" in it })
+
+        // Changed, added, renamed and deleted on the desktop.
+        drive.put("WolfMark/.wolfmark/templates/praca/Plan.md", "# New plan")
+        drive.put("WolfMark/.wolfmark/templates/praca/Retro.md", "# Retro")
+        drive.rename("WolfMark/.wolfmark/templates/praca/Agenda.md", "WolfMark/.wolfmark/templates/praca/Meeting.md")
+        drive.delete("WolfMark/.wolfmark/templates/Share/Link.md")
+        mirror.sync(drive.client(), "WolfMark")
+
+        assertEquals(listOf("Meeting", "Plan", "Retro"), mirror.templates("praca"))
+        assertEquals("# New plan", mirror.template("praca", "Plan"))
+        assertEquals("# Agenda", mirror.template("praca", "Meeting"))
+        assertEquals(emptyList<String>(), mirror.templates("Share"))
+
+        // A copy opened again knows them without the network.
+        assertEquals(listOf("Meeting", "Plan", "Retro"), NoteMirror(temp.root).templates("praca"))
+    }
+
+    @Test
+    fun aTemplateIsFilledInFromTheNotesOfTheTag() {
+        drive.put("WolfMark/2026/11/15/praca_0900.md", "# Plan 6 – nedeľa\n- [ ] older")
+        drive.put("WolfMark/2026/11/16/praca_0900.md", "# Plan 7 – pondelok, skrátený\n- [x] done\n- [ ] carry me over")
+        drive.put("WolfMark/2026/11/16/doma_1000.md", "# Plan 99 – pondelok\n- [ ] not mine")
+        drive.put("WolfMark/2026/11/18/praca_0900.md", "# Plan 50 – written later")
+        drive.put("WolfMark/.wolfmark/templates/praca/Plan.md", "# Plan {{number}} – {{day}}\nBefore: {{previous}}\n{{open.tasks}}\n- [ ] {{cursor}}")
+        drive.put("WolfMark/.wolfmark/templates/praca/Simple.md", "{{date}} {{tag}}")
+        val mirror = NoteMirror(temp.root)
+        mirror.sync(drive.client(), "WolfMark")
+        val now = java.time.LocalDateTime.of(2026, 11, 17, 8, 30)
+
+        val plan = TemplateFill.fill(mirror, "praca", "Plan", now, TemplateLanguage.SLOVAK)!!
+        assertEquals("# Plan 8 – utorok\nBefore: [[2026/11/16/praca_0900]]\n- [ ] carry me over\n- [ ] ", plan.text)
+        assertEquals(plan.text.length, plan.caret)
+        assertEquals("2026-11-17 praca", TemplateFill.fill(mirror, "praca", "Simple", now, TemplateLanguage.ENGLISH)!!.text)
+        assertNull(TemplateFill.fill(mirror, "praca", "Missing", now, TemplateLanguage.ENGLISH))
+    }
 }
