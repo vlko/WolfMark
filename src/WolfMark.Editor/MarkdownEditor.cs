@@ -18,7 +18,7 @@ namespace WolfMark.Editor;
 public sealed partial class MarkdownEditor : UserControl
 {
     private readonly CanvasVirtualControl _canvas;
-    private readonly EditorSurface _surface; // holds the keyboard focus and is what UI Automation sees (MarkdownEditor.Automation.cs)
+    private readonly Control _surface; // holds the keyboard focus and is what UI Automation sees (MarkdownEditor.Automation.cs)
     private readonly ScrollViewer _scroll;
     private readonly DispatcherQueue _dispatcher;
     private readonly UndoHistory _undo = new();
@@ -58,7 +58,19 @@ public sealed partial class MarkdownEditor : UserControl
             _canvas.Invalidate();
         };
 
-        _surface = new EditorSurface(this, _canvas);
+        if (AutomationExperiment.Is("no-editor-surface"))
+        {
+            // A/B for the startup cost of M4-12 (ADR 0023): the wiring before it – the canvas has the focus, no peer.
+            _canvas.IsTabStop = true;
+            _canvas.UseSystemFocusVisuals = false;
+            _surface = _canvas;
+        }
+        else
+        {
+            _surface = new EditorSurface(this, _canvas);
+        }
+
+        StartupTimeline.Mark("editor: focus surface");
         _scroll = new ScrollViewer
         {
             Content = _surface,

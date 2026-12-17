@@ -34,14 +34,26 @@ public sealed partial class MarkdownEditor
     public string AutomationName
     {
         get => AutomationProperties.GetName(_surface);
-        set => AutomationProperties.SetName(_surface, value);
+        set
+        {
+            if (!AutomationExperiment.Is("no-automation-props"))
+            {
+                AutomationProperties.SetName(_surface, value);
+            }
+        }
     }
 
     /// <summary>Stable id UI tests find the editor by; the same in every language.</summary>
     public string AutomationId
     {
         get => AutomationProperties.GetAutomationId(_surface);
-        set => AutomationProperties.SetAutomationId(_surface, value);
+        set
+        {
+            if (!AutomationExperiment.Is("no-automation-props"))
+            {
+                AutomationProperties.SetAutomationId(_surface, value);
+            }
+        }
     }
 
     internal MarkdownDocumentModel AutomationDocument => _doc;
@@ -256,6 +268,20 @@ public sealed partial class MarkdownEditor
         _keyDownStamp = 0; // no key's latency
         ApplyEdit(new TextEdit(0, _doc.Length, text, text.Length, 0));
     }
+}
+
+/// <summary>
+/// Temporary A/B switches for measuring what M4-12 costs at startup (<c>WOLFMARK_EXPERIMENT</c>, the same variable
+/// as the app's StartupExperiment; tools/smoke-windows.ps1 <c>-StartupExperiment name</c>): "no-editor-surface",
+/// "no-automation-props". To be removed with the measurement written down in ADR 0023.
+/// </summary>
+internal static class AutomationExperiment
+{
+    private static readonly string[] s_active =
+        (Environment.GetEnvironmentVariable("WOLFMARK_EXPERIMENT") ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    public static bool Is(string name) => s_active.Contains(name, StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>
