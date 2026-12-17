@@ -379,7 +379,11 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   Patrí sem aj **voľba embedding modelu v Nastaveniach → Index** (SPEC §4.6, presunuté z M8-04) – má zmysel až s prvým modelom.
   *AK:* Indexovanie embeddingov nezvýši latenciu UI (merať); AOT build bez trim warningov. Ak ONNX pod AOT zlyhá, zdokumentovať a navrhnúť alternatívu.
   *Postup:* najprv spike – AOT publish s `Microsoft.ML.OnnxRuntime` (win-x64/arm64, linux-x64, osx-arm64), tokenizér bez reflexie, model (napr. `multilingual-e5-small`) → ADR.
-- ⬜ **M9-03 – 🟡 Podobné poznámky** pod editorom (vektory). *Závisí od M2-05.*
+- ⬜ **M9-03 – 🟡 Podobné poznámky** pod editorom (vektory) – „k tejto téme si písal 3. 9.“ (SPEC §8).
+  *Závisí od:* **M2-05** – bez ONNX providera a modelu nie sú vektory, z ktorých by sa dalo vyberať; najprv teda
+  spike ONNX pod Native AOT. **M2-04** – `sqlite-vec` nemá win-arm64, na ARM64 panel nebude. Len počítač
+  (telefón vektory nemá). Samotná položka je malá: panel a dotaz na najbližšie vektory; M2-05 zároveň zapne
+  sémantické hľadanie v Ctrl+K (M2-06).
 - 🟨 **M9-04 – 🟡 Wiki odkazy a spätné odkazy.** `[[2026/11/16/praca_1403]]` (píše „Kopírovať odkaz“),
   `[[praca_1403]]` (najnovšia poznámka toho mena) a `[[2026-11-16]]` (deň); `[[cieľ|popis]]`. Ctrl+klik alebo
   „Otvoriť odkazovanú poznámku“ v ponuke editora; odkaz, ktorý nikam nevedie, sa ohlási. Index má tabuľku
