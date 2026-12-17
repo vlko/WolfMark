@@ -549,6 +549,13 @@ internal sealed partial class MainWindow : Window
             var (start, length) = _editor.SelectedRange;
             _editor.ApplyEdit(edit with { SelectionStart = start, SelectionLength = length });
         };
+        // A template chosen for a note with text (M9-05): at the caret, over the selection, one undo step.
+        editorVm.InsertRequested += (_, insert) =>
+        {
+            var (start, length) = _editor.SelectedRange;
+            _editor.ApplyEdit(new WolfMark.Core.Markdown.TextEdit(start, length, insert.Text, start + insert.Caret, 0));
+            _editor.FocusEditor();
+        };
         _editor.TextEdited += (_, text) => editorVm.OnTextEdited(text);
         _editor.NoteLinkRequested += (_, link) => _ = _vm.OpenWikiLinkAsync(link);
         _editor.FontZoomRequested += (_, step) => ZoomEditor(step);

@@ -32,6 +32,9 @@ internal sealed partial class TemplateEditorWindow : Window
     private readonly Button _save;
     private IReadOnlyList<string> _existing = [];
 
+    /// <summary>For <see cref="Infrastructure.ScreenshotRunner"/>: the window content.</summary>
+    internal Grid RootElement => _root;
+
     /// <param name="name">The template to edit; null for a new one.</param>
     /// <param name="saved">Called after a save – the list in Settings shows the new state.</param>
     public TemplateEditorWindow(AppHost host, WindowId owner, ElementTheme theme, string tag, string? name, Action saved)
@@ -173,14 +176,25 @@ internal sealed partial class TemplateEditorWindow : Window
         panel.Children.Add(Typo.Caps(Strings.Get(R.Template_Variables)));
         foreach (var group in _model.Chips(_tag))
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            // WinUI has no wrapping panel for items of different widths: the chips go into rows of about a line's length.
+            var rows = new StackPanel { Spacing = 4 };
+            StackPanel? row = null;
+            var length = 0;
             foreach (var chip in group.Chips)
             {
                 var insert = chip.Insert;
+                if (row is null || length + insert.Length > 84)
+                {
+                    row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+                    rows.Children.Add(row);
+                    length = 0;
+                }
+
+                length += insert.Length + 2;
                 var button = Ui.Ui.TextButton(insert, () =>
                 {
-                    var (start, length) = _editor.SelectedRange;
-                    _editor.ApplyEdit(new TextEdit(start, length, insert, start + insert.Length, 0));
+                    var (start, selected) = _editor.SelectedRange;
+                    _editor.ApplyEdit(new TextEdit(start, selected, insert, start + insert.Length, 0));
                     _editor.FocusEditor();
                 });
                 button.FontFamily = new FontFamily("Cascadia Mono, Consolas");
@@ -193,16 +207,8 @@ internal sealed partial class TemplateEditorWindow : Window
             var title = Typo.Body(group.Title, 12.5, Palette.InkSecondary);
             title.Width = 190;
             title.TextWrapping = TextWrapping.Wrap;
-            title.VerticalAlignment = VerticalAlignment.Center;
-            var scroll = new ScrollViewer
-            {
-                Content = row,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                HorizontalScrollMode = ScrollMode.Auto,
-                VerticalScrollMode = ScrollMode.Disabled,
-            };
-            panel.Children.Add(Ui.Ui.Columns((Ui.Ui.Auto, title), (Ui.Ui.Star, scroll)));
+            title.Margin = new Thickness(0, 4, 0, 0);
+            panel.Children.Add(Ui.Ui.Columns((Ui.Ui.Auto, title), (Ui.Ui.Star, rows)));
         }
 
         var hint = Typo.Body(Strings.Get(R.Template_VariablesHint), 12, Palette.InkTertiary);

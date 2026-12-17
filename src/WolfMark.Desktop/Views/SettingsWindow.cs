@@ -680,6 +680,7 @@ internal sealed class SettingsWindow : Window
     private static StackPanel TagsPage(MainViewModel vm, Action showNotes)
     {
         var model = new TagManagerModel(vm);
+        var templates = new TagTemplatesModel(vm.Host);
         var intro = Typo.Body(Strings.Get(R.Settings_TagsIntro), 13, Palette.InkSecondary);
         intro.TextWrapping = TextWrapping.Wrap;
         var mergeNote = Typo.Body(Strings.Get(R.Settings_TagsMergeNote), 12.5, Palette.InkTertiary);
@@ -748,7 +749,7 @@ internal sealed class SettingsWindow : Window
             list.Children.Clear();
             foreach (var t in model.Tags)
             {
-                list.Children.Add(TagRow(model, t, RunAsync, showNotes));
+                list.Children.Add(TagRow(model, templates, vm.Host, t, RunAsync, showNotes));
             }
 
             if (model.Tags.Count == 0)
@@ -769,7 +770,7 @@ internal sealed class SettingsWindow : Window
     }
 
     /// <summary>One tag: colour square, name, count and the arrow that opens its flyout.</summary>
-    private static Grid TagRow(TagManagerModel model, TagUsage t, Func<Func<IProgress<int>, Task<string>>, Task> run, Action showNotes)
+    private static Grid TagRow(TagManagerModel model, TagTemplatesModel templates, WolfMark.App.AppHost host, TagUsage t, Func<Func<IProgress<int>, Task<string>>, Task> run, Action showNotes)
     {
         var square = new Border
         {
@@ -782,7 +783,7 @@ internal sealed class SettingsWindow : Window
         var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         var arrow = Ui.IconButton(Icons.Create(Icons.ChevronDown, 16, Palette.InkSecondary), Strings.Get(R.Settings_TagsMenu), () => { });
         arrow.Flyout = flyout;
-        flyout.Opening += (_, _) => flyout.Content = TagFlyout(model, t, flyout, square, run, showNotes);
+        flyout.Opening += (_, _) => flyout.Content = TagFlyout(model, templates, host, t, flyout, square, run, showNotes);
         var name = Typo.Body("#" + t.Tag, 13.5);
         name.VerticalAlignment = VerticalAlignment.Center;
         var count = Typo.Body(model.CountText(t), 12.5, Palette.InkTertiary);
@@ -794,7 +795,7 @@ internal sealed class SettingsWindow : Window
     }
 
     /// <summary>The tag's flyout: colour, calendar labels, show notes, rename, remove (the last two confirm inside).</summary>
-    private static StackPanel TagFlyout(TagManagerModel model, TagUsage t, Flyout flyout, Border square, Func<Func<IProgress<int>, Task<string>>, Task> run, Action showNotes)
+    private static StackPanel TagFlyout(TagManagerModel model, TagTemplatesModel templates, WolfMark.App.AppHost host, TagUsage t, Flyout flyout, Border square, Func<Func<IProgress<int>, Task<string>>, Task> run, Action showNotes)
     {
         var panel = new StackPanel { Spacing = 8, Width = 280 };
         panel.Children.Add(Typo.Caps(Strings.Get(R.Tag_Color) + " · #" + t.Tag));
@@ -865,6 +866,60 @@ internal sealed class SettingsWindow : Window
             _ = model.ShowNotesAsync(t);
             showNotes();
         }));
+        // Templates of the tag (M9-05): the list opens below like the confirmations; a template opens in its own window.
+        Button templatesAction = null!;
+        templatesAction = Action(Strings.Get(R.Settings_TagsTemplates), () => _ = ShowTemplatesAsync());
+        actions.Children.Add(templatesAction);
+        _ = LabelTemplatesAsync();
+
+        async Task LabelTemplatesAsync() =>
+            templatesAction.Content = TagTemplatesModel.ButtonText((await templates.ListAsync(t.Tag)).Count);
+
+        async Task ShowTemplatesAsync()
+        {
+            var names = await templates.ListAsync(t.Tag);
+            var rows = new StackPanel { Spacing = 2 };
+            void Open(string? name)
+            {
+                if (TopLevel.GetTopLevel(square) is not Window owner)
+                {
+                    return;
+                }
+
+                flyout.Hide();
+                new TemplateEditorWindow(host, owner, t.Tag, name, () => { }).Show(owner);
+            }
+
+            foreach (var name in names)
+            {
+                var template = name;
+                var edit = Action(template, () => Open(template));
+                var delete = Ui.FlatButton("✕", Palette.Transparent);
+                ToolTip.SetTip(delete, Strings.Get(R.Template_Delete) + " " + template);
+                Avalonia.Automation.AutomationProperties.SetName(delete, Strings.Get(R.Template_Delete) + " " + template);
+                delete.Click += async (_, _) =>
+                {
+                    await templates.DeleteAsync(t.Tag, template);
+                    await ShowTemplatesAsync();
+                    await LabelTemplatesAsync();
+                };
+                rows.Children.Add(Ui.Columns((Ui.Star, edit), (Ui.Auto, delete)));
+            }
+
+            if (names.Count == 0)
+            {
+                var empty = Typo.Body(Strings.Get(R.Template_ListEmpty), 12.5, Palette.InkSecondary);
+                empty.TextWrapping = TextWrapping.Wrap;
+                rows.Children.Add(empty);
+            }
+
+            var hint = Typo.Body(Strings.Get(R.Template_ListHint), 12, Palette.InkTertiary);
+            hint.TextWrapping = TextWrapping.Wrap;
+            var create = Ui.FlatButton(Strings.Get(R.Template_New));
+            create.Click += (_, _) => Open(null);
+            ShowConfirm([Typo.Caps(Strings.Format(R.Template_ListTitle, t.Tag)), rows, hint], create);
+        }
+
         if (!TagManagerModel.IsReserved(t))
         {
             actions.Children.Add(Action(Strings.Get(R.Settings_TagsRenameAction), () =>
