@@ -154,7 +154,9 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   v `--trace-editor`. Benchmark `TextUnitsBenchmarks`.
   *Windows 2026-12-17:* AOT build beží, `editor` 9/9, štart medián 443 ms, kláves → snímka p50 4,67 ms bez klienta
   a 5,11 ms s počúvajúcim klientom (udalosti 0,45 ms na kláves; bez klienta žiadna práca navyše) – ADR 0023.
-  *Otvorené pred zlúčením:* štart proti `main`, písanie/IME/AltGr/Tab cez obal ručne, Narrator naživo.
+  Štart: obal plátna nestojí nič merateľné (435 vs 432 ms bez neho, 15 striedavých štartov). Písanie, diakritika,
+  AltGr, skratky, Tab v zozname a fokus prešli ručne.
+  *Otvorené:* Narrator naživo (AK), IME s kompozíciou.
   *AK:* Narrator prečíta text poznámky, kurzor a výber; písanie bez klienta nie je pomalšie (kláves → snímka).
 - 🟨 **M4-13 – Prepínač RAW/FORMÁT, na ktorom vidno, čo je zapnuté.** Dve tlačidlá sa líšili len odtieňom výplne
   (`#E5E2D9` vs `#EFEDE6`). Teraz jeden spojený prepínač na spoločnej koľajnici, zapnutý režim je plný blok

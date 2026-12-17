@@ -7,6 +7,9 @@ namespace WolfMark.App.Infrastructure;
 /// the title bar and Activate (contention), net −17 ms = noise; removed 2026-11-16.
 /// "editor-defer-layout" (no layout in the editor's constructor) – −30 ms: the first Direct3D initialisation (~100 ms)
 /// moves to WinUI's title bar, Win2D's device then costs ~35 ms instead of ~119 ms; made the default 2026-11-16.
+/// "no-editor-surface" (M4-12: the canvas keeps the focus, no control around it and no automation peer) – −3 ms
+/// over 15 alternating starts each (432 vs 435 ms), no step of the startup marks differs: the surface costs
+/// nothing; removed 2026-12-17 (ADR 0023).
 /// </summary>
 internal static class StartupExperiment
 {

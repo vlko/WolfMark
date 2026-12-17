@@ -49,7 +49,7 @@ Zásada: **kto UIA nepoužíva, neplatí nič merateľné; kto ho používa, nep
 
 | Kedy | Čo sa deje | Cena |
 |---|---|---|
-| Vytvorenie editora | jeden `UserControl` navyše, dve vlastnosti (`AutomationId`, `Name`) | raz na editor, pri štarte – merať `startup` |
+| Vytvorenie editora | jeden `UserControl` navyše, dve vlastnosti (`AutomationId`, `Name`) | raz na editor; pri štarte nemerateľné (Merania) |
 | Kláves, žiadny klient | `NotifyAutomation`: peer neexistuje → návrat | jedno porovnanie s `null` |
 | Kláves, klient bez odberu udalostí | `AutomationPeer.ListenerExists` ×2 | dve volania WinRT, bez udalosti |
 | Kláves, klient počúva | `RaiseAutomationEvent` (text, výber) | fáza `AutomationEvent` v `--trace-editor` |
@@ -98,8 +98,12 @@ a 13 µs (5 000 riadkov).
 - **Funkcia** (`-Checks editor`): nájdený ako `ControlType.Edit` „Note text“ s fokusom, text = súbor, pohyb po
   riadkoch, výber, obdĺžnik textu vnútri editora, `SetValue` uložený autosave, počúvajúci klient dostal udalosti,
   čistý log (9/9).
-- **Štart** (`-Checks startup`): medián **443 ms** (433 / 443 / 462; rozpočet 600). Porovnanie s `main` na tom istom
-  stroji zatiaľ chýba.
+- **Štart** (`-Checks startup`, rozpočet 600 ms): obal plátna **nestojí nič merateľné**. Striedavo v jednom behu,
+  15 štartov na variant (`-StartupExperiment no-editor-surface -StartupRuns 15`): medián **435 ms** s obalom,
+  **432 ms** bez neho (plátno drží fokus samo, bez peera); žiadny krok značiek štartu sa nelíši o viac než 3 ms.
+  Build proti buildu vyšla vetva najprv horšie (medián 450 vs 422 ms na `main`, po 9 štartoch v rôznom čase) – tri
+  štarty na beh sa pritom líšili až o 60 ms, takže to bol šum merania, nie vetva. Poučenie: dva varianty porovnávať
+  len striedavo a s `-StartupRuns 15`; skript pred ukončením aplikácie čaká na značky štartu.
 - **Písanie** (`-Checks editorperf`, 200 klávesov, 5 000 riadkov; klient počúva udalosti textu a výberu a po každom
   klávese sa pýta na text a obdĺžnik pri kurzore):
 
