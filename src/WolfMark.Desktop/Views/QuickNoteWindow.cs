@@ -122,6 +122,7 @@ internal sealed class QuickNoteWindow : Window
         _editor.FoldMoreText = Strings.Get(R.Editor_FoldMore);
         _editor.FoldLessText = Strings.Get(R.Editor_FoldLess);
         _editor.PlaceholderText = Strings.Get(R.Editor_Placeholder);
+        _editor.SetAutomation(AutomationIds.QuickNoteEditor, Strings.Get(R.Editor_AutomationName));
         _editor.Mode = _note.Mode;
         Ui.Bind(_note, nameof(NoteEditorViewModel.Mode), () => _editor.Mode = _note.Mode);
         _editor.ModeToggleRequested += (_, _) => _note.Mode = _note.Mode == EditorMode.Raw ? EditorMode.Formatted : EditorMode.Raw;

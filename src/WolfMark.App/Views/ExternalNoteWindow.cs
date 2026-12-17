@@ -309,7 +309,7 @@ internal sealed partial class ExternalNoteWindow : Window
 
     private void WireEditor()
     {
-        EditorSetup.ConfigureTexts(_editor);
+        EditorSetup.ConfigureTexts(_editor, AutomationIds.ExternalNoteEditor);
         _editor.AlignLeft = true;
         _editor.PreviewCacheDirectory = _host.Paths.PreviewCacheDirectory;
         // Relative images and links resolve next to the file; nothing is pasted into a folder that is not ours.

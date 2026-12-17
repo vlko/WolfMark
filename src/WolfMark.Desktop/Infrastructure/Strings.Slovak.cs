@@ -34,6 +34,7 @@ internal static partial class DesktopStrings
         [R.Save_CloudPending] = "Uložené · čaká na OneDrive",
         [R.Save_CloudSynced] = "Uložené · v OneDrive",
         [R.Editor_Placeholder] = "Začni písať…",
+        [R.Editor_AutomationName] = "Text poznámky",
         [R.ReadOnly_ClaudeTitle] = "Importované z Claude Code",
         [R.ReadOnly_ClaudeMessage] = "Poznámku prepisuje synchronizácia, preto je len na čítanie.",
         [R.ReadOnly_CopyButton] = "Skopírovať do vlastnej poznámky",

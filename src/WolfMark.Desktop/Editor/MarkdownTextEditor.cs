@@ -135,6 +135,16 @@ internal sealed class MarkdownTextEditor : UserControl
     }
 
     /// <summary>Shown in an empty, editable note ("Start writing…"), where the first character will be.</summary>
+    /// <summary>
+    /// Name and id of the text area for assistive technology and UI tests – the same as on Windows (M4-12,
+    /// <c>AutomationIds</c>). What a screen reader can read inside is up to AvaloniaEdit.
+    /// </summary>
+    public void SetAutomation(string id, string name)
+    {
+        Avalonia.Automation.AutomationProperties.SetAutomationId(_editor.TextArea, id);
+        Avalonia.Automation.AutomationProperties.SetName(_editor.TextArea, name);
+    }
+
     public string PlaceholderText
     {
         get => _placeholder.Text ?? string.Empty;

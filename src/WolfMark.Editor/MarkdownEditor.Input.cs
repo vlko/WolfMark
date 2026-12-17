@@ -28,22 +28,23 @@ public sealed partial class MarkdownEditor
 
     private void InitInput()
     {
-        _canvas.KeyDown += OnKeyDown;
-        _canvas.PreviewKeyDown += OnPreviewKeyDown;
-        _canvas.CharacterReceived += OnCharacterReceived;
+        // The keyboard goes to the surface: it has the focus (and the automation peer), the canvas only draws.
+        _surface.KeyDown += OnKeyDown;
+        _surface.PreviewKeyDown += OnPreviewKeyDown;
+        _surface.CharacterReceived += OnCharacterReceived;
         _canvas.PointerPressed += OnPointerPressed;
         _canvas.PointerMoved += OnPointerMoved;
         _canvas.PointerReleased += OnPointerReleased;
         _canvas.DoubleTapped += OnDoubleTapped;
         _canvas.RightTapped += OnRightTapped;
-        _canvas.GotFocus += (_, _) =>
+        _surface.GotFocus += (_, _) =>
         {
             _hasFocus = true;
             ImeFocusEnter();
             RestartBlink();
             _canvas.Invalidate();
         };
-        _canvas.LostFocus += (_, _) =>
+        _surface.LostFocus += (_, _) =>
         {
             _hasFocus = false;
             ImeFocusLeave();
@@ -629,7 +630,7 @@ public sealed partial class MarkdownEditor
         _followCaret = false;
         _keyDownStamp = 0; // an edit by click (task box, drop) is no key's latency; a stamp of an earlier arrow key stays out
 
-        _canvas.Focus(FocusState.Pointer);
+        _surface.Focus(FocusState.Pointer);
         var point = e.GetCurrentPoint(_canvas);
         if (!point.Properties.IsLeftButtonPressed)
         {

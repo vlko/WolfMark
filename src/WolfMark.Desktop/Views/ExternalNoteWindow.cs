@@ -235,6 +235,7 @@ internal sealed class ExternalNoteWindow : Window
         Editor.FoldMoreText = Strings.Get(R.Editor_FoldMore);
         Editor.FoldLessText = Strings.Get(R.Editor_FoldLess);
         Editor.PlaceholderText = Strings.Get(R.Editor_Placeholder);
+        Editor.SetAutomation(AutomationIds.ExternalNoteEditor, Strings.Get(R.Editor_AutomationName));
         // Relative images and links resolve next to the file; nothing is pasted into a folder that is not ours.
         Editor.NotesRoot = _doc.DirectoryName;
         Editor.NoteDirectory = _doc.DirectoryName;

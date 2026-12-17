@@ -96,6 +96,9 @@
   <data name="Editor_Placeholder" xml:space="preserve">
     <value>Start writing…</value>
   </data>
+  <data name="Editor_AutomationName" xml:space="preserve">
+    <value>Note text</value>
+  </data>
   <data name="ReadOnly_ClaudeTitle" xml:space="preserve">
     <value>Imported from Claude Code</value>
   </data>

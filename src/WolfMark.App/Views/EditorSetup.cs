@@ -8,8 +8,11 @@ namespace WolfMark.App.Views;
 /// <summary>What every editor of the app shares – the main window's and the external files' – texts and theme.</summary>
 internal static class EditorSetup
 {
-    public static void ConfigureTexts(MarkdownEditor editor)
+    /// <param name="automationId">What UI Automation clients find this editor by (<see cref="AutomationIds"/>).</param>
+    public static void ConfigureTexts(MarkdownEditor editor, string automationId)
     {
+        editor.AutomationId = automationId;
+        editor.AutomationName = Strings.Get(R.Editor_AutomationName);
         editor.PlaceholderText = Strings.Get(R.Editor_Placeholder);
         editor.MenuTexts = new EditorMenuTexts(
             Strings.Get(R.Menu_Cut),

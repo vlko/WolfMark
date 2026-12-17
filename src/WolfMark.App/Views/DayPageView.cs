@@ -27,7 +27,7 @@ internal sealed class DayPageView
     {
         _vm = vm;
         var host = vm.Host;
-        EditorSetup.ConfigureTexts(_editor);
+        EditorSetup.ConfigureTexts(_editor, AutomationIds.DayPageEditor);
         _editor.PlaceholderText = string.Empty;
         _editor.AlignLeft = true;
         _editor.Mode = MarkdownEditorMode.Formatted;

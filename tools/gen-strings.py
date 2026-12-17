@@ -31,6 +31,7 @@ S = {
  "Save_CloudPending": ("Saved · waiting for OneDrive", "Uložené · čaká na OneDrive"),
  "Save_CloudSynced": ("Saved · in OneDrive", "Uložené · v OneDrive"),
  "Editor_Placeholder": ("Start writing…", "Začni písať…"),
+ "Editor_AutomationName": ("Note text", "Text poznámky"),
  "ReadOnly_ClaudeTitle": ("Imported from Claude Code", "Importované z Claude Code"),
  "ReadOnly_ClaudeMessage": ("The sync regenerates this note, so it is read-only.", "Poznámku prepisuje synchronizácia, preto je len na čítanie."),
  "ReadOnly_CopyButton": ("Copy to my note", "Skopírovať do vlastnej poznámky"),

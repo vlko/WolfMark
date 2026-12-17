@@ -632,7 +632,7 @@ internal sealed partial class MainWindow : Window
     private void WireEditor()
     {
         var editorVm = _vm.Editor;
-        EditorSetup.ConfigureTexts(_editor);
+        EditorSetup.ConfigureTexts(_editor, AutomationIds.NoteEditor);
         _editor.Mode = editorVm.Mode == EditorMode.Raw ? MarkdownEditorMode.Raw : MarkdownEditorMode.Formatted;
         _editor.TextEdited += (_, text) => editorVm.OnTextEdited(text);
         _editor.NoteLinkRequested += (_, link) => _ = _vm.OpenWikiLinkAsync(link);
