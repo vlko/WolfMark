@@ -1,7 +1,7 @@
 # ADR 0023 – Editor pre UI Automation: čítačky obrazovky a testy
 
-- Stav: navrhnuté (2026-12-17) – vo vetve `m4-12-editor-accessibility`, **na Windows neoverené**; o zlúčení
-  rozhodne autor podľa meraní nižšie
+- Stav: navrhnuté (2026-12-17) – vo vetve `m4-12-editor-accessibility`, na Windows overené čiastočne (Merania);
+  o zlúčení rozhodne autor
 - Backlog: M4-12
 - Súvisí: ADR 0007 (kreslený editor), ADR 0011 (čas štartu), ADR 0014 (zmeny zvonka)
 
@@ -94,9 +94,27 @@ a 13 µs (5 000 riadkov).
 4. **Narrator** – naživo: či fokus do editora ohlási text poznámky ako upraviteľné pole, či šípky čítajú
    znak/slovo/riadok, či sa ozýva písanie a či povie nadpis.
 
-Výsledky doplniť sem pred zlúčením.
+### Windows, 2026-12-17 (stroj autora, win-x64 AOT publish vetvy)
+- **Funkcia** (`-Checks editor`): 8/8 – nájdený ako `ControlType.Edit` „Note text“ s fokusom, text = súbor, pohyb po
+  riadkoch, výber, obdĺžnik textu vnútri editora, `SetValue` uložený autosave, čistý log.
+- **Štart** (`-Checks startup`): medián **443 ms** (433 / 443 / 462; rozpočet 600). Porovnanie s `main` na tom istom
+  stroji zatiaľ chýba.
+- **Písanie** (`-Checks editorperf`, 200 klávesov, 5 000 riadkov):
+
+| | bez klienta | s klientom |
+|---|---:|---:|
+| kláves → snímka p50 / p95 / max | 4,58 / 9,9 / 12,33 ms | 4,59 / 10,88 / 12,18 ms |
+| úprava (model, layout) p50 / p95 / max | 1,16 / 1,44 / 1,74 ms | 1,16 / 1,40 / 1,60 ms |
+| odpovede klientovi na UI vlákne (761 otázok) | – | p50 0,01 / p95 0,19 / max 0,30 ms |
+
+  Medián s klientom je o 0,01 ms horší (rozpočet 8 ms); bez klienta editor nezaznamenal žiadnu udalosť ani otázku.
+  **Tento beh bol bez poslucháča udalostí** – pomocná trieda skriptu sa neskompilovala (opravené), klient sa len
+  pýtal. Cena `RaiseAutomationEvent` pre skutočného poslucháča a kontrola „a listening client hears about the
+  change“ teda ešte zmerané nie sú; zaznamenaných 0,01 ms je len `ListenerExists`.
 
 ## Čo sa môže ukázať na Windows inak
+Prvé dve položky sa 2026-12-17 potvrdili (obdĺžnik textu 1518,958 99×19 vnútri editora 1463,946 756×120; AOT
+build beží), tretia ostáva.
 - **Súradnice.** `GetBoundingRectangles` a `RangeFromPoint` rátajú so súradnicami obsahu okna (ako
   `GetBoundingRectangleCore`); ak ich XAML neprevádza na obrazovku sám, obdĺžniky budú posunuté – kontrola
   „rectangles of the text are inside the editor“ to ukáže.

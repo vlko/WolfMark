@@ -578,7 +578,6 @@ function Initialize-Uia {
             [System.Windows.Automation.AutomationEventArgs].Assembly.Location,
             [System.Windows.Rect].Assembly.Location) | Select-Object -Unique
         Add-Type -ReferencedAssemblies $refs -TypeDefinition @'
-using System.Threading;
 using System.Windows.Automation;
 
 public static class WolfMarkSmokeUia
@@ -590,7 +589,8 @@ public static class WolfMarkSmokeUia
 
     public static void Listen(AutomationElement element)
     {
-        _handler = (sender, args) => Interlocked.Increment(ref _events);
+        // A plain count: only "did any arrive" matters (and with -ReferencedAssemblies Interlocked is not in reach).
+        _handler = (sender, args) => { _events++; };
         Automation.AddAutomationEventHandler(TextPattern.TextChangedEvent, element, TreeScope.Element, _handler);
         Automation.AddAutomationEventHandler(TextPattern.TextSelectionChangedEvent, element, TreeScope.Element, _handler);
     }

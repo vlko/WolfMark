@@ -144,7 +144,7 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
 - ✅ **M4-11 – Celé okno** (`F11`, na macOS `Ctrl+Cmd+F`, tlačidlo pred `+`): riadok s časmi a `×`, formátovanie a editor (dátum od M6-07 nie).
   *Stav:* Windows overené; Avalonia skompilované, na Macu neoverené.
 - 🟨 **M4-12 – Prístupnosť editora** (UI Automation text pattern pre čítačky obrazovky; známe obmedzenie od v0.3.1). ADR 0023.
-  *Stav (2026-12-17, vetva `m4-12-editor-accessibility`, na Windows neoverené):* editor ponúka vzory Text a Value –
+  *Stav (2026-12-17, vetva `m4-12-editor-accessibility`):* editor ponúka vzory Text a Value –
   text súboru v oboch režimoch, pohyb po znakoch, slovách a riadkoch (`TextUnits`, testy), výber, obdĺžniky len
   z riadkov na obrazovke, nadpisy/citáty/zoznamy ako štýly. Fokus a klávesnicu drží obal plátna (`EditorSurface`).
   Editory majú `AutomationId` (`AutomationIds`) a meno – aj na Desktope (tam len meno a id; čítanie je vec AvaloniaEditu).
@@ -152,8 +152,10 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   editora „píše“), `editorperf` (latencia písania s klientom UIA a bez neho, nie predvolene).
   *Výkon:* bez klienta stojí kláves jedno porovnanie s `null`; s klientom fázy `AutomationEvent`/`AutomationQuery`
   v `--trace-editor`. Benchmark `TextUnitsBenchmarks`.
-  *Otvorené pred zlúčením:* AOT publish, `-Checks editor,editorperf,startup` na Windows (čísla do ADR 0023),
-  písanie/IME/AltGr/Tab cez obal ručne, Narrator naživo.
+  *Windows 2026-12-17:* AOT build beží, `editor` 8/8, štart medián 443 ms, kláves → snímka p50 4,58 ms bez klienta
+  a 4,59 ms s klientom (ADR 0023).
+  *Otvorené pred zlúčením:* `editorperf` a `editor` znova s poslucháčom udalostí (v prvom behu sa neskompiloval),
+  štart proti `main`, písanie/IME/AltGr/Tab cez obal ručne, Narrator naživo.
   *AK:* Narrator prečíta text poznámky, kurzor a výber; písanie bez klienta nie je pomalšie (kláves → snímka).
 - 🟨 **M4-13 – Prepínač RAW/FORMÁT, na ktorom vidno, čo je zapnuté.** Dve tlačidlá sa líšili len odtieňom výplne
   (`#E5E2D9` vs `#EFEDE6`). Teraz jeden spojený prepínač na spoločnej koľajnici, zapnutý režim je plný blok
