@@ -364,7 +364,7 @@ Rozdelené podľa priority; zaradené do backlogu ako samostatné míľniky aleb
 **Vysoká hodnota**
 - **Úlohy:** `- [ ]` v poznámkach sa počítajú, kalendár ukazuje otvorené úlohy, pohľad „Nedokončené“ (ako „Outstanding“ v referencii) naprieč dňami.
 - **Wiki odkazy** `[[2026-10-15]]` a `[[praca_1403]]`, spätné odkazy pod poznámkou.
-- **Šablóny** pre nový deň/tag (napr. tag `meeting` → predvyplnená štruktúra).
+- **Šablóny** pre nový deň/tag (napr. tag `meeting` → predvyplnená štruktúra). *Hotové pre tagy: viac šablón na tag, premenné, editor v Nastaveniach, aj v telefóne – ADR 0024.*
 - **Denný prehľad:** pohľad na celý deň – všetky poznámky dňa za sebou ako jedna stránka (Journal štýl). *Hotové ako „stránka dňa“ – §4.5, ADR 0022.*
 - **Export** dňa/týždňa/tagu do jedného `.md` alebo PDF (napr. pre týždenný report).
 - **Podobné poznámky** pod editorom – využitie vektorového indexu („k tejto téme si písal 3. 9.“).

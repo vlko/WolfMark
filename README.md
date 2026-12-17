@@ -258,6 +258,15 @@ it had before, without the changes made while portable. Details are in
   `Ctrl` `+` / `Ctrl` `−` (or `Ctrl`+wheel); colour emoji; Settings → *Editor* → *Text width* keeps lines to about
   60–120 characters in a wide window. `Ctrl+K` with text selected makes it a Markdown link. Links are not clickable – a click places the caret – but
   right-click on a web link offers *Open link in browser* (only `http`, `https` and `mailto`).
+- **Templates**: a tag can have templates – Settings → *Tags* → the tag's arrow → *Templates*. A new note of the
+  tag (and a blank note given the tag) starts with its only template; with several you pick one from a strip, and a
+  note that already has text is only offered them – the chosen one goes in at the caret. A note that is just its
+  template is not saved until you type. Templates are Markdown files in `.wolfmark/templates/<tag>/` with
+  variables: `{{date}}`, `{{day}}`, `{{week}}`, `{{month}}`, `{{year}}`, `{{time}}`, `{{tag}}`, `{{cursor}}`; dates
+  take an offset, a format and a link (`{{date+7}}`, `{{date:dd.MM.yyyy}}`, `{{friday:dddd d MMMM}}`,
+  `{{tomorrow.link}}`); `{{previous}}` links the tag's previous note, `{{open.tasks}}` carries its unfinished tasks
+  over, and `{{number}}` continues the number written at that place in an earlier note (`# Standup #{{number}}`).
+  The phone uses the same templates ([ADR 0024](docs/adr/0024-sablony.md)).
 - **Tables**: GFM pipe tables show as a grid – bold header, columns sized to their text and aligned as the
   delimiter row says, cells wrapped when the table is wider than the note. Step into it with the arrows and it is
   its Markdown source again; the line numbers show how many lines it spans.
@@ -513,7 +522,7 @@ signing key and a Microsoft app registration of your own – the steps are in [`
 
 ## Roadmap
 
-Next on the list: templates per tag, export,
+Next on the list: export,
 semantic search with a local embedding model, a local MCP server so Claude can search your notebook, signed packages
 (MSIX/winget, notarised macOS app) and automatic updates.
 See [`BACKLOG.md`](BACKLOG.md).
