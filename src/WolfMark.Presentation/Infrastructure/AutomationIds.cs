@@ -10,4 +10,12 @@ internal static class AutomationIds
     public const string QuickNoteEditor = "QuickNoteEditor";
     public const string ExternalNoteEditor = "ExternalNoteEditor";
     public const string DayPageEditor = "DayPageEditor";
+
+    /// <summary>The editor, the name field and Save of a template's window (M9-05).</summary>
+    public const string TemplateEditor = "TemplateEditor";
+    public const string TemplateName = "TemplateName";
+    public const string TemplateSave = "TemplateSave";
+
+    /// <summary>The strip above the note that offers the tag's templates.</summary>
+    public const string TemplateOffer = "TemplateOffer";
 }
