@@ -957,6 +957,7 @@ function Test-Startup {
     # (with -StartupExperiment every second one with the experiment on).
     for ($run = 0; $run -le $runs; $run++) {
         $before = @(Get-ReadyTimes $demo).Count
+        $marksBefore = [regex]::Matches((Get-Log $demo), 'Startup marks').Count
         $experiment = $StartupExperiment -and $run -gt 0 -and $run % 2 -eq 0
         $env:WOLFMARK_EXPERIMENT = if ($experiment) { $StartupExperiment } else { $null }
         $p = Start-WolfMark @('--demo', $demo)
@@ -964,6 +965,13 @@ function Test-Startup {
         try {
             $deadline = (Get-Date).AddSeconds(90)
             while (@(Get-ReadyTimes $demo).Count -le $before -and -not $p.HasExited -and (Get-Date) -lt $deadline) {
+                Start-Sleep -Milliseconds 100
+            }
+
+            # The step-by-step marks are logged a moment after "Ready to type" (when the panels are loaded): wait for
+            # them, or the log of a start killed at once cannot tell where its time went.
+            $deadline = (Get-Date).AddSeconds(3)
+            while ([regex]::Matches((Get-Log $demo), 'Startup marks').Count -le $marksBefore -and -not $p.HasExited -and (Get-Date) -lt $deadline) {
                 Start-Sleep -Milliseconds 100
             }
         }
