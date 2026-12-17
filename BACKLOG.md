@@ -152,10 +152,9 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   editora „píše“), `editorperf` (latencia písania s klientom UIA a bez neho, nie predvolene).
   *Výkon:* bez klienta stojí kláves jedno porovnanie s `null`; s klientom fázy `AutomationEvent`/`AutomationQuery`
   v `--trace-editor`. Benchmark `TextUnitsBenchmarks`.
-  *Windows 2026-12-17:* AOT build beží, `editor` 8/8, štart medián 443 ms, kláves → snímka p50 4,58 ms bez klienta
-  a 4,59 ms s klientom (ADR 0023).
-  *Otvorené pred zlúčením:* `editorperf` a `editor` znova s poslucháčom udalostí (v prvom behu sa neskompiloval),
-  štart proti `main`, písanie/IME/AltGr/Tab cez obal ručne, Narrator naživo.
+  *Windows 2026-12-17:* AOT build beží, `editor` 9/9, štart medián 443 ms, kláves → snímka p50 4,67 ms bez klienta
+  a 5,11 ms s počúvajúcim klientom (udalosti 0,45 ms na kláves; bez klienta žiadna práca navyše) – ADR 0023.
+  *Otvorené pred zlúčením:* štart proti `main`, písanie/IME/AltGr/Tab cez obal ručne, Narrator naživo.
   *AK:* Narrator prečíta text poznámky, kurzor a výber; písanie bez klienta nie je pomalšie (kláves → snímka).
 - 🟨 **M4-13 – Prepínač RAW/FORMÁT, na ktorom vidno, čo je zapnuté.** Dve tlačidlá sa líšili len odtieňom výplne
   (`#E5E2D9` vs `#EFEDE6`). Teraz jeden spojený prepínač na spoločnej koľajnici, zapnutý režim je plný blok
