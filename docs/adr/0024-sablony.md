@@ -82,5 +82,5 @@ Nič sa necachuje a neindexuje: `TemplateStore` číta z disku, keď poznámka v
   nakreslil aj `templates.png` a `template-editor.png` (pruh aj okno editora šablón sa pod AOT vytvoria), čisté logy.
   Štart: medián 462 ms z 3 štartov (rozpočet 600); proti stavu pred šablónami nemerané striedavo (ADR 0023: tri
   štarty na rozdiel 20 ms nestačia).
-- **Neoverené:** ručné prejdenie na Windows (výber v pruhu, vloženie na kurzor, Nastavenia → Tagy → Šablóny, uloženie
-  a premenovanie v okne editora), telefón na zariadení.
+- Autor vyskúšal na Windows ručne (2026-12-18): funguje podľa dohody.
+- **Neoverené:** telefón na zariadení.

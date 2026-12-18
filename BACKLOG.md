@@ -426,7 +426,9 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   Windows, Desktop aj Android (telefón len číta). Logika dvakrát (C#, Kotlin) nad `testdata/note-templates.json`.
   Linux: testy, build, smoke so snímkami `templates.png` a `template-editor.png`.
   Windows 2026-12-18: AOT publish, smoke 39/39 vrátane oboch snímok.
-  *Otvorené:* prejsť ručne na Windows (pruh, Nastavenia, okno editora) a na telefóne; Esc pruh nezatvára.
+  Autor vyskúšal na Windows (2026-12-18): funguje podľa dohody; stav „Šablóna – uloží sa prvým znakom“ s tromi
+  bodkami a nápovedou.
+  *Otvorené:* telefón na zariadení; Esc pruh nezatvára.
   *AK:* tag s jednou šablónou – Ctrl+N dá vyplnenú poznámku s kurzorom na `{{cursor}}`; s dvoma – výber; bez písania
   po poznámke neostane súbor.
 - ⬜ **M9-06 – 🟡 Export** dňa/týždňa/tagu do `.md`/PDF.
