@@ -60,6 +60,7 @@ internal sealed partial class AppHost : IAsyncDisposable
         CloudSync = OneDrive is not null && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 16299) ? new WindowsCloudSyncProbe(loggers.CreateLogger<WindowsCloudSyncProbe>()) : null;
         Engine = new DirectoryEngine(Root, Trash, Hub, SelfWrites, loggers.CreateLogger<DirectoryEngine>());
         Tags = new TagStore(Root, SelfWrites, loggers.CreateLogger<TagStore>());
+        Templates = new TemplateStore(Root, Trash);
         Db = new IndexDatabase(paths.IndexDatabase, loggers.CreateLogger<IndexDatabase>());
         Indexer = new NoteIndexer(Db, Engine, loggers.CreateLogger<NoteIndexer>());
         Calendar = new CalendarService(Db);
@@ -106,6 +107,9 @@ internal sealed partial class AppHost : IAsyncDisposable
     public IRecycleBin? SystemBin { get; }
 
     public TagStore Tags { get; }
+
+    /// <summary>Templates of notes by tag (M9-05): files in the notes folder, read when a note is started.</summary>
+    public TemplateStore Templates { get; }
 
     public IndexDatabase Db { get; }
 

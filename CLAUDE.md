@@ -50,7 +50,7 @@ typovo skontroluje aj WinUI projekty (PRI/manifest kroky sú mimo Windows vypnut
 ## Android (`android/`, ADR 0017, 0018)
 - Kotlin + Compose; logika bez Androidu patrí do modulu `core` (čistá JVM, unit testy), v `app` ostáva UI, MSAL a WorkManager.
 - Pravidlá názvov súborov, protokol zdieľania, formátovacie príkazy editora (`MarkdownEditing`), lexer Markdownu
-  (`MarkdownLineLexer`), skladanie dlhých citátov (`QuoteFold`, ADR 0019), rozdiel dvoch verzií (`LineDiff`, ADR 0020), meno kópie súboru spoza poznámok (`ExternalName`, ADR 0021) a stránka dňa (`SessionNoteTurns`, `DayPage`, `DayStrip`, `WorkHours`, ADR 0022) existujú dvakrát (C# a Kotlin). Držia ich pri sebe `testdata/*.json`:
+  (`MarkdownLineLexer`), skladanie dlhých citátov (`QuoteFold`, ADR 0019), rozdiel dvoch verzií (`LineDiff`, ADR 0020), meno kópie súboru spoza poznámok (`ExternalName`, ADR 0021), stránka dňa (`SessionNoteTurns`, `DayPage`, `DayStrip`, `WorkHours`, ADR 0022) a šablóny poznámok (`NoteTemplate`, ADR 0024) existujú dvakrát (C# a Kotlin). Držia ich pri sebe `testdata/*.json`:
   zmena pravidla = zmena oboch implementácií aj vektorov v tej istej zmene.
 - Aplikácia poznámky číta, pridáva nové (`Share_HHmm.md`, obrázky do `assets`) a upravuje existujúce (ADR 0018).
   Existujúcu poznámku prepíše **len cez verziu, z ktorej úprava vyšla** (`GraphClient.replace` s `cTag`); pri zmene
@@ -59,6 +59,8 @@ typovo skontroluje aj WinUI projekty (PRI/manifest kroky sú mimo Windows vypnut
   Jediná výnimka: **konfliktnú kópiu** (`meno-POČÍTAČ.md`) smie na výslovný pokyn používateľa **presunúť do koša
   poznámok** (`.wolfmark/trash`, ADR 0016) alebo **premenovať na bežnú poznámku** (`ConflictCopies`, ADR 0018) –
   presun a premenovanie, nie zmazanie; nič iné sa presunúť nedá a žiadny súbor sa tým neprepíše.
+- Šablóny tagov (`.wolfmark/templates`, ADR 0024) telefón **len číta** (kópia v `NoteMirror`, vyplnenie `TemplateFill`);
+  píšu sa na počítači. Poznámka, v ktorej je len šablóna, sa neukladá ani neposiela.
 - Súbor `.md` z inej aplikácie (ADR 0021) len číta (`OpenFileActivity`, iba `content:`); medzi poznámky ho dostane
   len kópia cez `EditStore`. Jeho meno ani obsah nie sú dôveryhodné: meno ide vždy cez `ExternalName`, obrázky sa neotvárajú.
 - Rozpísaný text patrí do `EditStore`, nie do kópie poznámok (`NoteMirror` je obraz OneDrive a prepisuje sa).

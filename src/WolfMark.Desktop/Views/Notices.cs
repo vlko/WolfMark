@@ -50,6 +50,36 @@ internal sealed class Notices : StackPanel
         var nonStandard = Notice(Strings.Get(R.NonStandard_Title), Strings.Get(R.NonStandard_Message), warning: false);
         Bind(nonStandard, editor, nameof(NoteEditorViewModel.IsNonStandard), () => editor.IsNonStandard);
 
+        // The tag has templates to choose from (M9-05): one button each; typing or closing the notice is "none".
+        var templates = Notice(Strings.Get(R.Template_Offer), string.Empty, warning: false);
+        Avalonia.Automation.AutomationProperties.SetAutomationId(templates.Root, AutomationIds.TemplateOffer);
+        templates.Closed = editor.DismissTemplates;
+        var choices = Ui.HStack(6);
+        choices.Margin = new Thickness(0, 4, 0, 0);
+        ((StackPanel)templates.Message.Parent!).Children.Add(new ScrollViewer
+        {
+            Content = choices,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        });
+        templates.Message.IsVisible = false;
+        Bind(templates, editor, nameof(NoteEditorViewModel.TemplateChoices), () =>
+        {
+            choices.Children.Clear();
+            foreach (var name in editor.TemplateChoices)
+            {
+                var chosen = name;
+                var button = Ui.FlatButton(chosen);
+                button.Click += (_, _) => _ = editor.ApplyTemplateAsync(chosen);
+                choices.Children.Add(button);
+            }
+
+            var none = Ui.FlatButton(Strings.Get(R.Template_None), Palette.Transparent);
+            none.Click += (_, _) => editor.DismissTemplates();
+            choices.Children.Add(none);
+            return editor.TemplateChoices.Count > 0;
+        });
+
         var cleanup = Notice(Strings.Get(R.Claude_CleanupTitle), string.Empty, warning: true,
             (Strings.Get(R.Claude_CleanupFix), () => _ = vm.FixClaudeCleanupAsync()));
         Bind(cleanup, vm, nameof(MainViewModel.CleanupWarning), () =>
@@ -85,7 +115,7 @@ internal sealed class Notices : StackPanel
             return vm.ErrorNotice is not null;
         });
 
-        Children.AddRange([error.Root, share.Root, external.Root, merging.Root, deleted.Root, conflict.Root, nonStandard.Root, cleanup.Root, format.Root]);
+        Children.AddRange([error.Root, share.Root, external.Root, merging.Root, deleted.Root, conflict.Root, nonStandard.Root, templates.Root, cleanup.Root, format.Root]);
         Margin = new Thickness(24, 0, 24, 6);
     }
 

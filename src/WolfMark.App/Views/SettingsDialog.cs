@@ -442,7 +442,7 @@ internal static class SettingsDialog
                 Field(Strings.Get(R.Settings_TextWidth), textWidth),
                 textWidthHint,
                 Field(Strings.Get(R.Settings_DefaultMode), mode))),
-            (Glyphs.Tag, Strings.Get(R.Settings_Tags), TagsPage(vm, () => { showNotesClose = true; dialogRef?.Hide(); })),
+            (Glyphs.Tag, Strings.Get(R.Settings_Tags), TagsPage(vm, windowId, () => { showNotesClose = true; dialogRef?.Hide(); })),
             (Glyphs.Delete, Strings.Get(R.Settings_Trash), TrashPage(vm)),
             (Glyphs.Cloud, Strings.Get(R.Settings_OneDrive), oneDrivePage),
             (Glyphs.Code, Strings.Get(R.Settings_ClaudeCode), Ui.Ui.VStack(
@@ -728,9 +728,10 @@ internal static class SettingsDialog
     /// notes folder. The checks, texts and the work are in <see cref="TagManagerModel"/>.
     /// </summary>
     /// <param name="showNotes">Closes Settings as OK, so the main window shows the filtered history.</param>
-    private static StackPanel TagsPage(MainViewModel vm, Action showNotes)
+    private static StackPanel TagsPage(MainViewModel vm, Microsoft.UI.WindowId windowId, Action showNotes)
     {
         var model = new TagManagerModel(vm);
+        var templates = new TagTemplatesModel(vm.Host);
         var intro = Typo.Body(Strings.Get(R.Settings_TagsIntro), 13, Palette.InkSecondary);
         intro.TextWrapping = TextWrapping.Wrap;
         var mergeNote = Typo.Body(Strings.Get(R.Settings_TagsMergeNote), 12.5, Palette.InkTertiary);
@@ -801,7 +802,7 @@ internal static class SettingsDialog
             list.Children.Clear();
             foreach (var t in model.Tags)
             {
-                list.Children.Add(TagRow(model, t, RunAsync, showNotes));
+                list.Children.Add(TagRow(model, templates, vm.Host, windowId, t, RunAsync, showNotes));
             }
 
             if (model.Tags.Count == 0)
@@ -829,7 +830,7 @@ internal static class SettingsDialog
     }
 
     /// <summary>One tag: colour square, name, count and the arrow that opens its flyout.</summary>
-    private static Grid TagRow(TagManagerModel model, TagUsage t, Func<Func<IProgress<int>, Task<string>>, Task> run, Action showNotes)
+    private static Grid TagRow(TagManagerModel model, TagTemplatesModel templates, AppHost host, Microsoft.UI.WindowId windowId, TagUsage t, Func<Func<IProgress<int>, Task<string>>, Task> run, Action showNotes)
     {
         var square = new Microsoft.UI.Xaml.Shapes.Rectangle
         {
@@ -842,7 +843,7 @@ internal static class SettingsDialog
         var flyout = new Flyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
         var arrow = Ui.Ui.IconButton(Glyphs.ChevronDown, Strings.Get(R.Settings_TagsMenu), () => { }, 12);
         arrow.Flyout = flyout;
-        flyout.Opening += (_, _) => flyout.Content = TagFlyout(model, t, flyout, square, run, showNotes);
+        flyout.Opening += (_, _) => flyout.Content = TagFlyout(model, templates, host, windowId, t, flyout, square, run, showNotes);
         var row = Ui.Ui.Columns(
             (Ui.Ui.Auto, square),
             (Ui.Ui.Star, Typo.Body("#" + t.Tag, 13.5)),
@@ -856,7 +857,7 @@ internal static class SettingsDialog
     }
 
     /// <summary>The tag's flyout: colour, calendar labels, show notes, rename, remove (the last two confirm inside).</summary>
-    private static StackPanel TagFlyout(TagManagerModel model, TagUsage t, Flyout flyout, Microsoft.UI.Xaml.Shapes.Rectangle square, Func<Func<IProgress<int>, Task<string>>, Task> run, Action showNotes)
+    private static StackPanel TagFlyout(TagManagerModel model, TagTemplatesModel templates, AppHost host, Microsoft.UI.WindowId windowId, TagUsage t, Flyout flyout, Microsoft.UI.Xaml.Shapes.Rectangle square, Func<Func<IProgress<int>, Task<string>>, Task> run, Action showNotes)
     {
         var red = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.IndianRed);
         var panel = new StackPanel { Spacing = 8, Width = 280 };
@@ -913,6 +914,52 @@ internal static class SettingsDialog
             _ = model.ShowNotesAsync(t);
             showNotes();
         }));
+        // Templates of the tag (M9-05): the list opens below like the confirmations; a template opens in its own window.
+        var templatesAction = Action(Strings.Get(R.Settings_TagsTemplates), () => { });
+        templatesAction.Click += (_, _) => _ = ShowTemplatesAsync();
+        actions.Children.Add(templatesAction);
+        _ = LabelTemplatesAsync();
+
+        async Task LabelTemplatesAsync() =>
+            templatesAction.Content = TagTemplatesModel.ButtonText((await templates.ListAsync(t.Tag)).Count);
+
+        async Task ShowTemplatesAsync()
+        {
+            var names = await templates.ListAsync(t.Tag);
+            var rows = new StackPanel { Spacing = 2 };
+            var theme = panel.ActualTheme;
+            void Open(string? name)
+            {
+                flyout.Hide();
+                new TemplateEditorWindow(host, windowId, theme, t.Tag, name, () => { }).Activate();
+            }
+
+            foreach (var name in names)
+            {
+                var template = name;
+                var edit = Action(template, () => Open(template));
+                var delete = Ui.Ui.IconButton(Glyphs.Delete, Strings.Get(R.Template_Delete) + " " + template, () => { }, 12);
+                delete.Click += async (_, _) =>
+                {
+                    await templates.DeleteAsync(t.Tag, template);
+                    await ShowTemplatesAsync();
+                    await LabelTemplatesAsync();
+                };
+                rows.Children.Add(Ui.Ui.Columns((Ui.Ui.Star, edit), (Ui.Ui.Px(40), delete)));
+            }
+
+            if (names.Count == 0)
+            {
+                var empty = Typo.Body(Strings.Get(R.Template_ListEmpty), 12.5, Palette.InkSecondary);
+                empty.TextWrapping = TextWrapping.Wrap;
+                rows.Children.Add(empty);
+            }
+
+            var hint = Typo.Body(Strings.Get(R.Template_ListHint), 12, Palette.InkTertiary);
+            hint.TextWrapping = TextWrapping.Wrap;
+            ShowConfirm(Typo.Caps(Strings.Format(R.Template_ListTitle, t.Tag)), rows, hint, Ui.Ui.TextButton(Strings.Get(R.Template_New), () => Open(null)));
+        }
+
         if (!TagManagerModel.IsReserved(t))
         {
             actions.Children.Add(Action(Strings.Get(R.Settings_TagsRenameAction), () =>

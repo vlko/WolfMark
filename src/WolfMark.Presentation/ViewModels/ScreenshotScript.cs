@@ -12,6 +12,9 @@ internal interface IScreenshotStage
     /// <summary>Opens <paramref name="fullPath"/> in its own window, saves that window as <paramref name="name"/> and closes it.</summary>
     Task ShotExternalAsync(string fullPath, string name);
 
+    /// <summary>Opens the template of the tag in the template editor's window, saves that window as <paramref name="file"/> and closes it.</summary>
+    Task ShotTemplateEditorAsync(string tag, string name, string file);
+
     void SetTheme(AppTheme theme);
 
     /// <summary>The note from its title – opening one puts the caret at the end.</summary>
@@ -89,6 +92,14 @@ internal sealed partial class ScreenshotScript(MainViewModel vm, IScreenshotStag
             await stage.ShotAsync("full-view.png");
             vm.IsFullView = false;
 
+            // Templates (M9-05): a new note of a tag that has two is asked which one, and the editor of one of them.
+            await SeedTemplatesAsync();
+            await vm.Editor.NewAsync(TemplateTag);
+            await stage.ShotAsync("templates.png");
+            await stage.ShotTemplateEditorAsync(TemplateTag, TemplateName, "template-editor.png");
+            vm.Editor.DismissTemplates();
+            await OpenAsync(main);
+
             // A README outside the notes in its own window – the demo has it in the history.
             if (_host.Settings.Current.ExternalFiles.FirstOrDefault()?.Path is { } external)
             {
@@ -107,6 +118,38 @@ internal sealed partial class ScreenshotScript(MainViewModel vm, IScreenshotStag
         {
             await stage.ExitAsync();
         }
+    }
+
+    private const string TemplateTag = "work";
+    private const string TemplateName = "Daily plan";
+
+    /// <summary>Two templates for the demo's "work" tag (written again on every run: the files are the demo's own).</summary>
+    private async Task SeedTemplatesAsync()
+    {
+        await _host.Templates.SaveAsync(TemplateTag, TemplateName, """
+            # Plan {{number}} – {{day}} {{date:d MMMM}}
+
+            Yesterday: {{previous}}
+
+            ## Tasks
+            {{open.tasks}}
+            - [ ] {{cursor}}
+
+            ## Week {{week}} ({{monday:d.M.}} – {{friday:d.M.}})
+
+            """, CancellationToken.None);
+        await _host.Templates.SaveAsync(TemplateTag, "Meeting", """
+            # {{cursor}}
+
+            **When:** {{date.long}}, {{time}}
+            **Who:**
+
+            ## Notes
+
+            ## Actions
+            - [ ] 
+
+            """, CancellationToken.None);
     }
 
     /// <summary>Called by the stage for each image written (the smoke tests read it in the log).</summary>

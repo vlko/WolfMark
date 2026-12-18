@@ -1,5 +1,8 @@
 package io.github.vlko.wolfmark.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.Color
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -234,6 +237,24 @@ private fun NoteAndHistory(state: UiState, a: Actions, modifier: Modifier = Modi
     }
 }
 
+/**
+ * The templates the note's tag has (M9-05), above the editor: one tap puts a template in – as the note's text when
+ * nothing was typed, at the caret otherwise. They are written on the desktop; the phone only uses them.
+ */
+@Composable
+private fun TemplateOffer(names: List<String>, a: Actions) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Caps(stringResource(R.string.template_offer), 12.5f, p.inkSecondary)
+        names.forEach { name -> FlatBtn(name, { a.applyTemplate(name) }) }
+        FlatBtn(stringResource(R.string.template_none), a::dismissTemplates, fill = Color.Transparent, ink = p.inkSecondary)
+    }
+}
+
 /** The open note: to read, or – after the pencil – to type in. */
 @Composable
 private fun NoteBody(open: OpenNote, state: UiState, a: Actions, modifier: Modifier = Modifier) {
@@ -241,7 +262,10 @@ private fun NoteBody(open: OpenNote, state: UiState, a: Actions, modifier: Modif
     val preview = state.editPreview
     when {
         edit != null && preview != null -> NoteView(open.copy(markdown = preview), state.textScale, a::setTextScale, modifier, a::openImage)
-        edit != null -> NoteEditor(edit, state.textScale, modifier)
+        edit != null -> Column(modifier) {
+            if (state.templateOffer.isNotEmpty()) TemplateOffer(state.templateOffer, a)
+            NoteEditor(edit, state.textScale, Modifier.weight(1f))
+        }
         else -> {
             // A task is ticked where it is read – in a note that can be edited and has nothing waiting to be decided.
             // (Remembered: a new function on every pass would make the reader lay the note out again each time.)

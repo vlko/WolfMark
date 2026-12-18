@@ -54,6 +54,17 @@ internal sealed class ScreenshotRunner : IScreenshotStage
         }
     }
 
+    public async Task ShotTemplateEditorAsync(string tag, string name, string file)
+    {
+        var window = new TemplateEditorWindow(_host, _window.AppWindow.Id, _window.RootElement.ActualTheme, tag, name, () => { });
+        window.Activate();
+        await Task.Delay(600);
+        var scale = window.Content.XamlRoot?.RasterizationScale ?? 1.0;
+        window.AppWindow.Resize(new SizeInt32((int)(ScreenshotScript.ExternalWidth * scale), (int)(ScreenshotScript.ExternalHeight * scale)));
+        await ShotAsync(file, window.RootElement, window.Content.XamlRoot);
+        window.Close();
+    }
+
     public void SetTheme(AppTheme theme)
     {
         _host.Settings.Current.Theme = theme;

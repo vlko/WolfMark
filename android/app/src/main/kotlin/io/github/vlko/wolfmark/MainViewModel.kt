@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.ui.text.TextRange
 import androidx.compose.runtime.snapshotFlow
 import io.github.vlko.wolfmark.core.CalendarModel
 import io.github.vlko.wolfmark.core.DayNote
@@ -26,6 +27,8 @@ import io.github.vlko.wolfmark.core.EditStore
 import io.github.vlko.wolfmark.core.NoteContent
 import io.github.vlko.wolfmark.core.NotePath
 import io.github.vlko.wolfmark.core.NoteRetag
+import io.github.vlko.wolfmark.core.TemplateFill
+import io.github.vlko.wolfmark.core.TemplateLanguage
 import io.github.vlko.wolfmark.core.NoteText
 import io.github.vlko.wolfmark.core.PendingEdit
 import io.github.vlko.wolfmark.core.TagColors
@@ -82,7 +85,16 @@ class EditSession(
     val field: TextFieldState,
     /** A note written on the phone that OneDrive does not have yet: [itemId] is the phone's own, nothing is based on. */
     val isNew: Boolean = false,
-)
+) {
+    /**
+     * The template a new note started with (M9-05), while nothing else was typed: such a note is still blank – it is
+     * not kept as a draft and never becomes a file.
+     */
+    @Volatile var templateText: String? = null
+
+    /** Nothing of the user's own in it yet: no text, or only the template it started with. */
+    val isBlank: Boolean get() = this.field.text.isEmpty() || (isNew && this.field.text.toString() == templateText)
+}
 
 /**
  * An edit made on the phone that met another version of the note in OneDrive, laid out for a decision.
@@ -212,6 +224,8 @@ data class FolderPicker(val path: String, val folders: List<String>?, val loadin
 data class DeviceLine(val name: String, val address: String)
 
 data class UiState(
+    /** The templates the tag of the note being typed offers right now (M9-05) – the strip above the editor. */
+    val templateOffer: List<String> = emptyList(),
     val screen: Screen = Screen.LOADING,
     val configured: Boolean = true,
     val account: String? = null,
@@ -376,6 +390,8 @@ interface Actions {
     fun openTagPicker() {}
     fun closeTagPicker() {}
     fun changeTag(tag: String?) {}
+    fun applyTemplate(name: String) {}
+    fun dismissTemplates() {}
     fun openConflict() {}
     fun resolveConflict(choice: ConflictChoice) {}
     fun closeConflict() {}
@@ -931,6 +947,64 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         val session = EditSession(path, EditStore.newId(), null, false, "", "", TextFieldState(""), isNew = true)
         _state.update { it.opened(note).copy(open = OpenNote(note, "", editable = true, pending = EditState.DRAFT), edit = session, editPreview = null, error = null) }
         watchDraft(session)
+        offerTemplates(session)
+    }
+
+    // Templates (M9-05, ADR 0024): written on the desktop, only read here.
+
+    private fun templateLanguage(): TemplateLanguage =
+        if (app.resources.configuration.locales[0].language == "sk") TemplateLanguage.SLOVAK else TemplateLanguage.ENGLISH
+
+    /**
+     * After a new note or a change of the tag while typing: a blank note takes the tag's only template at once,
+     * otherwise the templates are offered above the editor. A note with text is never changed without a choice.
+     */
+    private fun offerTemplates(session: EditSession) {
+        val tag = session.note.tag
+        viewModelScope.launch {
+            val names = if (tag == null) emptyList() else withContext(Dispatchers.IO) { runCatching { app.mirror.templates(tag) }.getOrDefault(emptyList()) }
+            if (_state.value.edit !== session || session.note.tag != tag) return@launch
+            when {
+                names.size == 1 && session.isBlank -> putTemplate(session, tag!!, names[0])
+                names.isNotEmpty() -> _state.update { it.copy(templateOffer = names) }
+                else -> {
+                    // The template of the tag the note had before, untouched: the new tag has none, the note is empty again.
+                    if (session.templateText != null && session.isBlank) session.field.edit { replace(0, length, "") }
+                    session.templateText = null
+                    _state.update { it.copy(templateOffer = emptyList()) }
+                }
+            }
+        }
+    }
+
+    override fun applyTemplate(name: String) {
+        val session = _state.value.edit ?: return
+        val tag = session.note.tag ?: return
+        viewModelScope.launch { putTemplate(session, tag, name) }
+    }
+
+    override fun dismissTemplates() = _state.update { it.copy(templateOffer = emptyList()) }
+
+    /** Fills the template in and puts it into the editor: as the note's text when it is blank, at the caret otherwise. */
+    private suspend fun putTemplate(session: EditSession, tag: String, name: String) {
+        _state.update { it.copy(templateOffer = emptyList()) }
+        val language = templateLanguage()
+        val now = java.time.LocalDateTime.now()
+        val filled = withContext(Dispatchers.IO) { runCatching { TemplateFill.fill(app.mirror, tag, name, now, language) }.getOrNull() } ?: return
+        if (_state.value.edit !== session || session.note.tag != tag) return
+        if (session.isBlank) {
+            session.templateText = filled.text
+            session.field.edit {
+                replace(0, length, filled.text)
+                selection = TextRange(filled.caret.coerceIn(0, length))
+            }
+        } else {
+            session.field.edit {
+                val start = selection.min
+                replace(start, selection.max, filled.text)
+                selection = TextRange((start + filled.caret).coerceIn(0, length))
+            }
+        }
     }
 
     private fun watchDraft(session: EditSession) {
@@ -938,6 +1012,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         draftJob = viewModelScope.launch {
             // What is typed is put away a moment after the last key – not on every key.
             snapshotFlow { session.field.text.toString() }.drop(1).collectLatest { text ->
+                if (text == session.templateText) return@collectLatest // only its template: nothing of the user's to keep yet
                 delay(DRAFT_DELAY_MS)
                 withContext(Dispatchers.IO) { runCatching { keep(session, text, EditState.DRAFT) } }
             }
@@ -1291,7 +1366,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
             val result = withContext(Dispatchers.IO) { runCatching { app.retag.retag(before, tag) }.getOrElse { NoteRetag.Result.Failed(it.message ?: it.javaClass.simpleName) } }
             val problem = when (result) {
                 is NoteRetag.Result.Renamed -> {
-                    _state.value.edit?.takeIf { it.note == before }?.note = result.path
+                    _state.value.edit?.takeIf { it.note == before }?.let {
+                        it.note = result.path
+                        if (!before.tag.equals(result.path.tag, ignoreCase = true)) offerTemplates(it) // typing: the new tag's templates
+                    }
                     _state.update { s ->
                         s.copy(open = s.open?.takeIf { it.note.path == before }?.let { it.copy(note = it.note.copy(path = result.path)) } ?: s.open)
                     }
@@ -1322,7 +1400,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { runCatching { unsentAt(before)?.let { app.edits.moved(it, path.relativePath) } } }
-            if (session == null) loadNotes()
+            if (session == null) loadNotes() else if (!before.tag.equals(path.tag, ignoreCase = true)) offerTemplates(session)
         }
     }
 
@@ -1432,14 +1510,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application), A
         val session = _state.value.edit ?: return
         draftJob?.cancel()
         val text = session.field.text.toString()
-        _state.update { it.copy(edit = null, editPreview = null) }
+        _state.update { it.copy(edit = null, editPreview = null, templateOffer = emptyList()) }
         viewModelScope.launch {
             var unfinished = false
             val send = withContext(Dispatchers.IO) {
                 runCatching {
                     if (session.isNew) {
-                        // A note nothing was typed into never becomes a file.
-                        if (text.isBlank()) {
+                        // A note nothing was typed into never becomes a file – its template alone is nothing typed.
+                        if (text.isBlank() || text == session.templateText) {
                             app.edits.find(session.itemId)?.let(app.edits::remove)
                             return@runCatching false
                         }

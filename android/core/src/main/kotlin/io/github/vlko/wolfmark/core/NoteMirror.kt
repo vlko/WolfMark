@@ -50,6 +50,10 @@ class NoteMirror(private val root: File) {
     private val tagsFile = File(root, "tags.json")
     private var tagsTag: String? = null
     private var tagsChecked = false
+    private val templatesDir = File(root, "templates")
+    private val templateTags = HashMap<String, String>() // "tag/name.md" -> the content tag of the copy here
+    private val templateIds = HashSet<String>() // the templates, their tags' folders and the folder of them all
+    private var templatesChecked = false
     private var vault: String? = null
     private var deltaLink: String? = null
     private val folders = HashMap<String, String>()
@@ -77,6 +81,71 @@ class NoteMirror(private val root: File) {
 
     /** The text of the notes' `.wolfmark/tags.json` (tag colours chosen on the desktop); null when there is none. */
     fun tagsJson(): String? = runCatching { tagsFile.takeIf { it.isFile }?.readText() }.getOrNull()
+
+    /**
+     * The names of the templates the desktop keeps for [tag] (`.wolfmark/templates/<tag>/<name>.md`, M9-05), in
+     * alphabetical order. The phone only reads them.
+     */
+    @Synchronized
+    fun templates(tag: String): List<String> =
+        templateFolder(tag)?.listFiles()?.filter { it.isFile && it.name.endsWith(".md", ignoreCase = true) }
+            ?.map { it.name.dropLast(3) }?.sortedBy { it.lowercase() } ?: emptyList()
+
+    /** The text of a template of [tag]; null when the copy has none of that name. */
+    @Synchronized
+    fun template(tag: String, name: String): String? =
+        templateFolder(tag)?.listFiles()?.firstOrNull { it.isFile && it.name.equals("$name.md", ignoreCase = true) }
+            ?.let { runCatching { decode(it.readBytes()).replace("\r\n", "\n") }.getOrNull() }
+
+    private fun templateFolder(tag: String): File? =
+        if (TagName.isValid(tag)) templatesDir.listFiles()?.firstOrNull { it.isDirectory && it.name.equals(tag, ignoreCase = true) } else null
+
+    /**
+     * Templates are few and small, so they are not followed change by change: when the change feed mentions
+     * anything under their folder (or the copy has never looked), the folder is listed again and what is new or
+     * changed is fetched; what is gone from OneDrive goes from the copy.
+     */
+    private fun refreshTemplates(graph: GraphClient, folder: String) {
+        val listed = HashMap<String, DriveItem>()
+        val ids = HashSet<String>()
+        val tags = graph.children("$folder/$TEMPLATES") ?: emptyList()
+        graph.itemAt("$folder/$TEMPLATES")?.let { ids += it.id }
+        for (tag in tags) {
+            if (!tag.isFolder || !TagName.isValid(tag.name)) continue
+            ids += tag.id
+            for (file in graph.children("$folder/$TEMPLATES/${tag.name}") ?: emptyList()) {
+                if (file.isFolder || !file.name.endsWith(".md", ignoreCase = true) || file.name.startsWith(".")) continue
+                if (ExternalName.clean(file.name)?.equals(file.name, ignoreCase = true) != true) continue // not a name the desktop gives
+                listed["${tag.name}/${file.name}"] = file
+                ids += file.id
+            }
+        }
+
+        val fetched = HashMap<String, ByteArray>()
+        for ((path, item) in listed) {
+            val known = synchronized(this) { templateTags[path] }
+            if (known != null && known == item.contentTag && File(templatesDir, path).isFile) continue
+            graph.downloadItem(item.id)?.let { fetched[path] = it }
+        }
+
+        synchronized(this) {
+            for ((path, bytes) in fetched) {
+                writeAtomically(File(templatesDir, path), bytes)
+                listed[path]?.contentTag?.let { templateTags[path] = it }
+            }
+            templatesDir.listFiles()?.forEach { tagDir ->
+                tagDir.listFiles()?.forEach { file ->
+                    if ("${tagDir.name}/${file.name}" !in listed) file.delete()
+                }
+                if (tagDir.isDirectory && tagDir.listFiles().isNullOrEmpty()) tagDir.delete()
+            }
+            templateTags.keys.retainAll(listed.keys)
+            templateIds.clear()
+            templateIds += ids
+            templatesChecked = true
+            save()
+        }
+    }
 
     /** The note's text from the copy, without a byte order mark; null when it is not there. */
     fun read(note: NotePath): String? =
@@ -126,12 +195,15 @@ class NoteMirror(private val root: File) {
                 save()
             }
         }
-        try {
+        val changed = try {
             run(graph, folder, progress)
         } catch (_: DeltaExpiredException) {
             synchronized(this) { reset(folder) }
             run(graph, folder, progress)
         }
+        // After the notes: a new note must not wait for templates, and the feed has just said whether they changed.
+        if (!synchronized(this) { templatesChecked }) runCatching { refreshTemplates(graph, folder) }
+        changed
     }
 
     /**
@@ -255,6 +327,7 @@ class NoteMirror(private val root: File) {
     }
 
     private fun apply(folder: String, item: DriveItem, fetched: () -> ByteArray?): Boolean {
+        if (item.id in templateIds) templatesChecked = false // a template or its folder changed, moved or went
         if (item.deleted) {
             folders.remove(item.id)?.let { gone ->
                 var any = false
@@ -265,6 +338,10 @@ class NoteMirror(private val root: File) {
         }
 
         val relative = relativePath(folder, item) ?: return false
+        if (relative.equals(TEMPLATES, ignoreCase = true) || relative.startsWith("$TEMPLATES/", ignoreCase = true)) {
+            templatesChecked = false // listed again after this run (refreshTemplates)
+            if (!item.isFolder) return false
+        }
         if (item.isFolder) {
             folders[item.id] = relative
             return false
@@ -407,6 +484,7 @@ class NoteMirror(private val root: File) {
         /** Notes fetched at the same time: enough to be several times faster, few enough not to be throttled. */
         const val DOWNLOADS = 4
         const val TAGS = ".wolfmark/tags.json"
+        const val TEMPLATES = ".wolfmark/templates"
     }
 
     private fun writeAtomically(file: File, bytes: ByteArray) {
@@ -432,6 +510,10 @@ class NoteMirror(private val root: File) {
         tagsFile.delete()
         tagsTag = null
         tagsChecked = false
+        templatesDir.deleteRecursively()
+        templateTags.clear()
+        templateIds.clear()
+        templatesChecked = false
         vault = folder
         save()
     }
@@ -443,6 +525,9 @@ class NoteMirror(private val root: File) {
             deltaLink = o.optString("deltaLink").ifEmpty { null }
             tagsTag = o.optString("tagsTag").ifEmpty { null }
             tagsChecked = o.optBoolean("tagsChecked")
+            templatesChecked = o.optBoolean("templatesChecked")
+            o.optJSONObject("templates")?.let { t -> t.keys().forEach { templateTags[it] = t.getString(it) } }
+            o.optJSONArray("templateIds")?.let { a -> for (i in 0 until a.length()) templateIds += a.getString(i) }
             o.optJSONObject("folders")?.let { f -> f.keys().forEach { folders[it] = f.getString(it) } }
             val notes = o.optJSONArray("notes") ?: JSONArray()
             for (i in 0 until notes.length()) {
@@ -464,6 +549,7 @@ class NoteMirror(private val root: File) {
     private fun save() {
         val o = JSONObject().put("vault", vault ?: "").put("deltaLink", deltaLink ?: "").put("folders", JSONObject(folders as Map<*, *>))
             .put("tagsTag", tagsTag ?: "").put("tagsChecked", tagsChecked)
+            .put("templatesChecked", templatesChecked).put("templates", JSONObject(templateTags as Map<*, *>)).put("templateIds", JSONArray(templateIds))
         val notes = JSONArray()
         entries.values.forEach { e ->
             notes.put(

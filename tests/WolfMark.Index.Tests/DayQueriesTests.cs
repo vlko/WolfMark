@@ -70,4 +70,24 @@ public sealed class DayQueriesTests
         var one = await f.History.GetChangedOnDayAsync(Day(10, 15), from.Ticks, from.AddDays(1).Ticks, null, 1, Ct);
         Assert.Equal(["2026/10/10/praca_0900.md"], one.Select(n => n.RelativePath));
     }
+
+    [Fact]
+    public async Task Older_notes_of_a_tag_come_newest_first_and_stop_before_the_given_time()
+    {
+        await using var f = await IndexFixture.CreateAsync();
+        f.Write("2026/10/14/praca_0800.md", "A");
+        f.Write("2026/10/15/Praca_1130.md", "B");
+        f.Write("2026/10/15/praca_1403.md", "C");
+        f.Write("2026/10/15/doma_1200.md", "other tag");
+        f.Write("2026/10/15/1300.md", "no tag");
+        f.Write("2026/10/16/praca_0900.md", "later");
+        await f.Indexer.FullScanAsync(null, Ct);
+
+        var older = await f.History.GetOlderByTagAsync("PRACA", new DateTime(2026, 10, 15, 14, 3, 0), 10, Ct);
+        Assert.Equal(["2026/10/15/Praca_1130.md", "2026/10/14/praca_0800.md"], older.Select(n => n.RelativePath));
+
+        var one = await f.History.GetOlderByTagAsync("praca", new DateTime(2026, 10, 17, 0, 0, 0), 1, Ct);
+        Assert.Equal(["2026/10/16/praca_0900.md"], one.Select(n => n.RelativePath));
+        Assert.Empty(await f.History.GetOlderByTagAsync("nikde", new DateTime(2026, 10, 17, 0, 0, 0), 10, Ct));
+    }
 }

@@ -114,9 +114,19 @@ internal sealed partial class NoteHeaderView
 
         // Three groups that wrap as a whole on narrow windows (ToolbarPanel): first the mode group drops to
         // a second row, then the formatting group – never a hidden button.
-        var state = Ui.Ui.HStack(6, stateIcon, stateText);
+        // A fixed width (nothing shifts when the state changes): a text that does not fit ends with "…" and the
+        // tooltip has all of it.
+        stateIcon.VerticalAlignment = VerticalAlignment.Center;
+        stateText.VerticalAlignment = VerticalAlignment.Center;
+        stateText.TextTrimming = TextTrimming.CharacterEllipsis;
+        stateText.TextWrapping = TextWrapping.NoWrap;
+        var state = Ui.Ui.Columns((Ui.Ui.Auto, stateIcon), (Ui.Ui.Star, stateText));
+        state.ColumnSpacing = 6;
         state.Width = 170;
         state.VerticalAlignment = VerticalAlignment.Center;
+        state.Background = Palette.Transparent; // the tooltip also over the gap between the icon and the text
+        stateText.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => ToolTipService.SetToolTip(state, stateText.Text));
+        ToolTipService.SetToolTip(state, stateText.Text);
         var left = Ui.Ui.HStack(12, tagButton, state);
         var mode = Ui.Ui.HStack(12, proofing, segments, fullView, add);
         mode.VerticalAlignment = VerticalAlignment.Center;
@@ -320,6 +330,31 @@ internal sealed partial class NoteHeaderView
         external.Content = Ui.Ui.HStack(8, diff, keep);
         external.Bind(editor, nameof(NoteEditorViewModel.ExternalChangePending), () => external.IsOpen = editor.ExternalChangePending);
 
+        // The tag has templates to choose from (M9-05): one button each; typing or closing the strip is "none".
+        var templates = Info(Strings.Get(R.Template_Offer), string.Empty, InfoBarSeverity.Informational, null, null);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(templates, AutomationIds.TemplateOffer);
+        templates.Bind(editor, nameof(NoteEditorViewModel.TemplateChoices), () =>
+        {
+            var choices = editor.TemplateChoices;
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            foreach (var name in choices)
+            {
+                var chosen = name;
+                buttons.Children.Add(Ui.Ui.TextButton(chosen, () => _ = editor.ApplyTemplateAsync(chosen)));
+            }
+
+            buttons.Children.Add(Ui.Ui.TextButton(Strings.Get(R.Template_None), editor.DismissTemplates));
+            templates.Content = new ScrollViewer
+            {
+                Content = buttons,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Padding = new Thickness(0, 0, 0, 10),
+            };
+            templates.IsOpen = choices.Count > 0;
+        });
+        templates.Closed += (_, _) => editor.DismissTemplates();
+
         // Both versions are in the text: why nothing is being saved.
         var merging = Info(Strings.Get(R.Merging_Title), Strings.Get(R.Merging_Message), InfoBarSeverity.Warning, null, null);
         merging.IsClosable = false;
@@ -390,7 +425,7 @@ internal sealed partial class NoteHeaderView
 
         // The area exists only while a notice is open: closed InfoBars take no space, but spacing and
         // margins would leave an empty strip. Each open bar gets its own gap instead.
-        var bars = new[] { error, share, external, merging, deleted, conflict, nonStandard, cleanup, format, test };
+        var bars = new[] { error, share, external, merging, deleted, conflict, nonStandard, templates, cleanup, format, test };
         var panel = Ui.Ui.VStack(0, bars);
         void Update()
         {
