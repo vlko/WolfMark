@@ -416,7 +416,7 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   *AK:* zmazaná poznámka je v zozname s titulkom a časom; Obnoviť ju vráti na pôvodné miesto a otvorí; obsadené meno
   nič neprepíše; odstránenie ide na Windows do Koša Windows; kôš prežije zmazanie `index.db`.
   *Stav:* testy `NoteTrashTests`, `TrashModelTests`; Desktop overený na snímke; Windows smoke 30/30 (2026-11-17).
-- 🟨 **M9-05 – 🟡 Šablóny** pre tagy. ADR 0024.
+- ✅ **M9-05 – 🟡 Šablóny** pre tagy. ADR 0024.
   *Stav (2026-12-17, vetva `m9-05-templates`):* tag má ľubovoľne veľa šablón (`.wolfmark/templates/<tag>/<názov>.md`).
   Nová poznámka a zmena tagu: jediná šablóna ide do prázdnej poznámky hneď, z viacerých (a v rozpísanej poznámke)
   sa vyberá v pruhu; vybraná ide na kurzor. Poznámka, v ktorej je len šablóna, nevznikne na disku. Premenné:
@@ -428,7 +428,8 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   Windows 2026-12-18: AOT publish, smoke 39/39 vrátane oboch snímok.
   Autor vyskúšal na Windows (2026-12-18): funguje podľa dohody; stav „Šablóna – uloží sa prvým znakom“ s tromi
   bodkami a nápovedou.
-  *Otvorené:* telefón na zariadení; Esc pruh nezatvára.
+  Autor vyskúšal aj v telefóne (2026-12-18, APK 0.13.1 z vetvy): funguje.
+  *Známe:* Esc pruh s ponukou nezatvára (zavrie ho výber, krížik, „Bez šablóny“, písanie); v telefóne ho písanie nezavrie.
   *AK:* tag s jednou šablónou – Ctrl+N dá vyplnenú poznámku s kurzorom na `{{cursor}}`; s dvoma – výber; bez písania
   po poznámke neostane súbor.
 - ⬜ **M9-06 – 🟡 Export** dňa/týždňa/tagu do `.md`/PDF.

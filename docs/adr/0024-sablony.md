@@ -1,6 +1,6 @@
 # ADR 0024 – Šablóny poznámok podľa tagu
 
-- Stav: prijaté (2026-12-17, rozhodnutia autora), vo vetve `m9-05-templates`; Windows smoke prešiel, ručne a na telefóne neoverené
+- Stav: prijaté (2026-12-17, rozhodnutia autora), vo vetve `m9-05-templates`; overené na Linuxe, na Windows (smoke aj ručne) a v telefóne
 - Backlog: M9-05
 - Súvisí: ADR 0010 (tag je v mene súboru), ADR 0016 (jeden kôš), ADR 0017/0018 (Android), ADR 0023 (id pre UIA)
 
@@ -83,4 +83,4 @@ Nič sa necachuje a neindexuje: `TemplateStore` číta z disku, keď poznámka v
   Štart: medián 462 ms z 3 štartov (rozpočet 600); proti stavu pred šablónami nemerané striedavo (ADR 0023: tri
   štarty na rozdiel 20 ms nestačia).
 - Autor vyskúšal na Windows ručne (2026-12-18): funguje podľa dohody.
-- **Neoverené:** telefón na zariadení.
+- Autor vyskúšal v telefóne (2026-12-18, APK 0.13.1 z vetvy): funguje.
