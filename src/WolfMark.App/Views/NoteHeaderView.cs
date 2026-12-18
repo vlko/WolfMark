@@ -114,9 +114,19 @@ internal sealed partial class NoteHeaderView
 
         // Three groups that wrap as a whole on narrow windows (ToolbarPanel): first the mode group drops to
         // a second row, then the formatting group – never a hidden button.
-        var state = Ui.Ui.HStack(6, stateIcon, stateText);
+        // A fixed width (nothing shifts when the state changes): a text that does not fit ends with "…" and the
+        // tooltip has all of it.
+        stateIcon.VerticalAlignment = VerticalAlignment.Center;
+        stateText.VerticalAlignment = VerticalAlignment.Center;
+        stateText.TextTrimming = TextTrimming.CharacterEllipsis;
+        stateText.TextWrapping = TextWrapping.NoWrap;
+        var state = Ui.Ui.Columns((Ui.Ui.Auto, stateIcon), (Ui.Ui.Star, stateText));
+        state.ColumnSpacing = 6;
         state.Width = 170;
         state.VerticalAlignment = VerticalAlignment.Center;
+        state.Background = Palette.Transparent; // the tooltip also over the gap between the icon and the text
+        stateText.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) => ToolTipService.SetToolTip(state, stateText.Text));
+        ToolTipService.SetToolTip(state, stateText.Text);
         var left = Ui.Ui.HStack(12, tagButton, state);
         var mode = Ui.Ui.HStack(12, proofing, segments, fullView, add);
         mode.VerticalAlignment = VerticalAlignment.Center;

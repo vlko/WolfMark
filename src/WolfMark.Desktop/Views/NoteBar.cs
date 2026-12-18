@@ -30,8 +30,14 @@ internal sealed class NoteBar : UserControl
         var stateIcon = new ContentControl { VerticalAlignment = VerticalAlignment.Center };
         var stateText = Typo.Caps(string.Empty, 12.5, Palette.InkTertiary);
         stateText.VerticalAlignment = VerticalAlignment.Center;
-        var state = Ui.HStack(6, stateIcon, stateText);
+        // A fixed width (nothing shifts when the state changes): a text that does not fit ends with "…" and the
+        // tooltip has all of it.
+        stateText.TextTrimming = TextTrimming.CharacterEllipsis;
+        stateText.TextWrapping = TextWrapping.NoWrap;
+        var state = Ui.Columns((Ui.Auto, stateIcon), (Ui.Star, stateText));
+        state.ColumnSpacing = 6;
         state.VerticalAlignment = VerticalAlignment.Center;
+        state.Background = Brushes.Transparent; // the tooltip also over the gap between the icon and the text
         Ui.Bind(note, [nameof(NoteEditorViewModel.SaveState), nameof(NoteEditorViewModel.CloudState)], () =>
         {
             var icon = note.SaveState switch
@@ -44,6 +50,7 @@ internal sealed class NoteBar : UserControl
             };
             stateIcon.Content = icon is null ? null : Icons.Create(icon, 12, Palette.InkTertiary);
             stateText.Text = NoteTexts.SaveState(note.SaveState, note.CloudState);
+            ToolTip.SetTip(state, stateText.Text);
             stateText.Foreground = note.SaveState == SaveState.Error ? Brushes.IndianRed : Palette.InkTertiary;
         });
 
