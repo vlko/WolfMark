@@ -26,8 +26,10 @@ Nič sa necachuje a neindexuje: `TemplateStore` číta z disku, keď poznámka v
 
 - **Prázdna** je poznámka bez textu, alebo nová poznámka, v ktorej je len nedotknutá šablóna. Zmena tagu takej
   poznámky šablónu vymení (alebo odoberie, ak nový tag žiadnu nemá).
-- **Samotná šablóna nie je úprava:** poznámka ostáva „nová – vznikne prvým znakom“; na disku (v telefóne medzi
-  rozpísanými) sa objaví až s prvým vlastným znakom.
+- **Samotná šablóna nie je úprava:** na disku (v telefóne medzi rozpísanými) sa poznámka objaví až s prvým vlastným
+  znakom – Ctrl+N omylom nič nezanechá a neposunie `{{number}}`. Stav pri tagu to hovorí: „Šablóna – uloží sa
+  prvým znakom“ (`SaveState.Template`), nie „Nová – vznikne prvým znakom“ nad textom, ktorý tam už je. Zvažované
+  a zamietnuté autorom (2026-12-18): ukladať po výbere z pruhu, ukladať vždy.
 - **Rozpísaná poznámka sa bez výberu nikdy nezmení.** Vybraná šablóna ide na miesto kurzora ako jedna úprava.
 - Ponuka je pruh medzi oznámeniami okna (Windows: s ostatnými lištami pri poznámke; Desktop: nad stavovým riadkom;
   telefón: nad editorom): tlačidlo za každú šablónu a „Bez šablóny“. Zavrie ju výber, krížik, písanie alebo iná

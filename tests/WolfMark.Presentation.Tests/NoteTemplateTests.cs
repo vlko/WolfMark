@@ -71,12 +71,15 @@ public sealed class NoteTemplateTests : IAsyncLifetime
         await _editor.FlushAsync(leaving: true);
 
         Assert.False(OnDisk);
-        Assert.Equal(SaveState.New, _editor.SaveState);
+        Assert.Equal(SaveState.Template, _editor.SaveState); // the header says why: only a template, saved with the first keystroke
+        Assert.NotEqual(NoteTexts.SaveState(SaveState.New), NoteTexts.SaveState(_editor.SaveState));
 
         _editor.OnTextEdited(_editor.Text + "x");
+        Assert.Equal(SaveState.Pending, _editor.SaveState);
         await _editor.FlushAsync();
 
         Assert.True(OnDisk);
+        Assert.Equal(SaveState.Saved, _editor.SaveState);
         Assert.Equal("# Plan\nx", await File.ReadAllTextAsync(_host.Engine.GetFullPath(_editor.Path!), Ct));
     }
 
@@ -126,8 +129,11 @@ public sealed class NoteTemplateTests : IAsyncLifetime
         await _editor.ChangeTagAsync("tmpl-other"); // the first template was not touched: it is replaced
         Assert.Equal("# Retro\n", _editor.Text);
 
+        Assert.Equal(SaveState.Template, _editor.SaveState);
+
         await _editor.ChangeTagAsync("tmpl-none"); // and taken away again by a tag that has none
         Assert.Equal(string.Empty, _editor.Text);
+        Assert.Equal(SaveState.New, _editor.SaveState);
 
         await _editor.ChangeTagAsync(null);
         Assert.Equal(string.Empty, _editor.Text);

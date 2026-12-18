@@ -87,6 +87,9 @@
   <data name="Save_ReadOnly" xml:space="preserve">
     <value>Read only</value>
   </data>
+  <data name="Save_Template" xml:space="preserve">
+    <value>Template – saved with the first keystroke</value>
+  </data>
   <data name="Save_CloudPending" xml:space="preserve">
     <value>Saved · waiting for OneDrive</value>
   </data>

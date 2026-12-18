@@ -29,6 +29,7 @@ internal static partial class Strings
         [R.Save_Error] = "Save failed",
         [R.Save_New] = "New – created on first keystroke",
         [R.Save_ReadOnly] = "Read only",
+        [R.Save_Template] = "Template – saved with the first keystroke",
         [R.Save_CloudPending] = "Saved · waiting for OneDrive",
         [R.Save_CloudSynced] = "Saved · in OneDrive",
         [R.Editor_Placeholder] = "Start writing…",

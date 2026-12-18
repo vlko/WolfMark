@@ -87,6 +87,9 @@
   <data name="Save_ReadOnly" xml:space="preserve">
     <value>Len na čítanie</value>
   </data>
+  <data name="Save_Template" xml:space="preserve">
+    <value>Šablóna – uloží sa prvým znakom</value>
+  </data>
   <data name="Save_CloudPending" xml:space="preserve">
     <value>Uložené · čaká na OneDrive</value>
   </data>

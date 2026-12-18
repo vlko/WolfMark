@@ -57,6 +57,7 @@ internal static class NoteTexts
         ViewModels.SaveState.Pending => R.Save_Pending,
         ViewModels.SaveState.Error => R.Save_Error,
         ViewModels.SaveState.ReadOnly => R.Save_ReadOnly,
+        ViewModels.SaveState.Template => R.Save_Template,
         _ => R.Save_New,
     }).ToUpper(CultureInfo.CurrentCulture);
 

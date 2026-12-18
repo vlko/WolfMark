@@ -28,6 +28,7 @@ S = {
  "Save_Error": ("Save failed", "Chyba ukladania"),
  "Save_New": ("New – created on first keystroke", "Nová – vznikne prvým znakom"),
  "Save_ReadOnly": ("Read only", "Len na čítanie"),
+ "Save_Template": ("Template – saved with the first keystroke", "Šablóna – uloží sa prvým znakom"),
  "Save_CloudPending": ("Saved · waiting for OneDrive", "Uložené · čaká na OneDrive"),
  "Save_CloudSynced": ("Saved · in OneDrive", "Uložené · v OneDrive"),
  "Editor_Placeholder": ("Start writing…", "Začni písať…"),

@@ -18,6 +18,9 @@ public enum SaveState
     Saving,
     Error,
     ReadOnly,
+
+    /// <summary>A new note that holds only its template (M9-05): like <see cref="New"/>, not written until something is typed.</summary>
+    Template,
 }
 
 /// <summary>
@@ -334,6 +337,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
             // The template of the tag the note had before, untouched: the new tag has none, the note is empty again.
             _templateText = null;
             Text = string.Empty;
+            SaveState = SaveState.New;
             LoadRequested?.Invoke(this, new LoadRequest(string.Empty, true));
         }
     }
@@ -368,6 +372,7 @@ internal sealed partial class NoteEditorViewModel : ObservableObject
             // Not an edit: a note that is only its template is not written – the file comes with the first typed character.
             Text = template.Text;
             _templateText = template.Text;
+            SaveState = SaveState.Template; // there is text, but none of the user's: say why nothing is saved
             LoadRequested?.Invoke(this, new LoadRequest(template.Text, CaretToEnd: false, template.Caret));
         }
         else if (InsertRequested is { } insert)
