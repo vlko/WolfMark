@@ -235,7 +235,14 @@ function Test-Screenshots {
 
     $expected = 'main-light.png', 'raw-mode.png', 'calendar-month.png', 'open-tasks.png', 'day-page.png', 'search.png', 'full-view.png', 'templates.png', 'template-editor.png'
     $files = @(Get-ChildItem $shots -Filter '*.png' -ErrorAction SilentlyContinue)
-    $absent = $expected | Where-Object { $files.Name -notcontains $_ }
+    $absent = @($expected | Where-Object { $files.Name -notcontains $_ })
+    # The export of the day page and of a note (M9-06): written with the app's own fonts.
+    foreach ($pdf in 'day-page.pdf', 'note.pdf') {
+        $path = Join-Path $shots $pdf
+        $isPdf = (Test-Path $path) -and ((Get-Item $path).Length -gt 20KB) -and
+            ([System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($path), 0, 5) -eq '%PDF-')
+        if (-not $isPdf) { $absent += $pdf }
+    }
     # A blank (single-colour) 1440×960 PNG compresses to a few kB; a real window is far bigger.
     $blank = $files | Where-Object { $_.Length -lt 20KB } | ForEach-Object { "$($_.Name) ($([int]($_.Length / 1KB)) kB)" }
     $problems = Get-Problems (Get-Log $demo)

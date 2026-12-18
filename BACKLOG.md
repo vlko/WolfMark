@@ -432,7 +432,25 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   *Známe:* Esc pruh s ponukou nezatvára (zavrie ho výber, krížik, „Bez šablóny“, písanie); v telefóne ho písanie nezavrie.
   *AK:* tag s jednou šablónou – Ctrl+N dá vyplnenú poznámku s kurzorom na `{{cursor}}`; s dvoma – výber; bez písania
   po poznámke neostane súbor.
-- ⬜ **M9-06 – 🟡 Export** dňa/týždňa/tagu do `.md`/PDF.
+- 🟨 **M9-06 – 🟡 Export do PDF: stránka dňa a jedna poznámka.** ADR 0025.
+  Rozsah určil autor (2026-12-18): PDF sa robí zo **stránky dňa** (M9-02, aj s ťahmi Claude Code) a z **jednej
+  poznámky**; *týždeň a tag do `.md` sa nerobia* (súbory `.md` sú na disku tak či tak).
+  Stránka dňa: tlačidlo v hlavičke vedľa zatvorenia alebo `Ctrl+Shift+E` → systémový dialóg uloženia
+  (`2026-12-16.pdf`). PDF vyzerá ako stránka: dátum a súhrn, pás 0–24 h, časová os s dráhami súbežných sedení;
+  **čo je na obrazovke zložené, je zložené aj v PDF** („… +N“), čo je rozbalené, je celé. Poznámka: „Exportovať do
+  PDF…“ v ponuke histórie (`2026-12-16_praca_1403.pdf`) – deň, tag a čas, celý text. Vlastný zapisovač PDF bez
+  závislostí (`WolfMark.Core/Pdf`: `TrueTypeFont`, `PdfDocument`, `PdfImage`, `PdfMarkdown`), pribalené písma Barlow
+  a JetBrains Mono vložené do PDF, text sa dá hľadať a kopírovať, odkazy na web sú klikateľné, obrázky JPEG/PNG.
+  Logika: `DayPagePdf`, `NotePdf`, `PdfExport`, `MainViewModel.ExportDayPageAsync` / `ExportNoteAsync`.
+  *AK:* deň s dvoma súbežnými sedeniami a poznámkou medzi nimi má v PDF to isté poradie a dráhy ako na obrazovke;
+  zložená poznámka je zložená, rozbalená celá; export v priečinku poznámok nič nezmení; zlyhaný zápis sa ohlási.
+  *Stav (2026-12-18, vetva `m9-06-export-pdf`):* testy `TrueTypeFontTests`, `PdfDocumentTests`, `PdfImageTests`,
+  `PdfMarkdownTests`, `PdfExportTests` – 1038 testov prešlo; build celého riešenia bez varovaní; `smoke-linux.sh`
+  28/28 (krok snímok ukladá a kontroluje aj `day-page.pdf` a `note.pdf`); vykreslené PDF skontrolované na Linuxe.
+  **Na Windows treba vyskúšať:** AOT publish, `smoke-windows.ps1`, dialóg uloženia, tlačidlo a `Ctrl+Shift+E`,
+  PDF v prehliadači a v Acrobate.
+  *Známe:* emoji a znaky mimo písem sú prázdne štvorčeky; GIF/WebP sa nekreslia (ostane text odkazu); písma sa
+  vkladajú celé (PDF má aspoň 0,3 MB); telefón PDF nerobí.
 - ⬜ **M9-07 – ⚪ Lokálny MCP server** na čítanie/vyhľadávanie v zápisníku pre Claude.
 - ⬜ **M9-08 – ⚪ Read-only vrstva Outlook/Google kalendára.**
 - ⬜ **M9-09 – ⚪ LLM zhrnutie dňa/týždňa.**

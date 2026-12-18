@@ -25,6 +25,9 @@ internal static class Icons
     /// <summary>The day page (M9-02): a timeline – the same picture as in the Windows app.</summary>
     public const string DayPage = WolfMark.App.Infrastructure.IconPaths.DayPage;
 
+    /// <summary>Export to PDF (M9-06) – the same picture as in the Windows app.</summary>
+    public const string Export = WolfMark.App.Infrastructure.IconPaths.Export;
+
     public const string ChevronDown = "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z";
 
     /// <summary>Opens the month (the full calendar) – not <see cref="Expand"/>, which is the full view of the note.</summary>

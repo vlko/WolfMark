@@ -726,6 +726,21 @@
   <data name="Day_Empty" xml:space="preserve">
     <value>Na tento deň nie sú poznámky</value>
   </data>
+  <data name="Export_DayPage" xml:space="preserve">
+    <value>Exportovať stránku dňa do PDF (Ctrl+Shift+E)</value>
+  </data>
+  <data name="Export_FileType" xml:space="preserve">
+    <value>Dokument PDF</value>
+  </data>
+  <data name="Export_Done" xml:space="preserve">
+    <value>Exportované: {0}</value>
+  </data>
+  <data name="Export_Failed" xml:space="preserve">
+    <value>Export sa nepodaril: {0}</value>
+  </data>
+  <data name="Menu_ExportPdf" xml:space="preserve">
+    <value>Exportovať do PDF…</value>
+  </data>
   <data name="Day_Previous" xml:space="preserve">
     <value>Predchádzajúci deň s poznámkami</value>
   </data>

@@ -366,7 +366,7 @@ Rozdelené podľa priority; zaradené do backlogu ako samostatné míľniky aleb
 - **Wiki odkazy** `[[2026-10-15]]` a `[[praca_1403]]`, spätné odkazy pod poznámkou.
 - **Šablóny** pre nový deň/tag (napr. tag `meeting` → predvyplnená štruktúra). *Hotové pre tagy: viac šablón na tag, premenné, editor v Nastaveniach, aj v telefóne – ADR 0024.*
 - **Denný prehľad:** pohľad na celý deň – všetky poznámky dňa za sebou ako jedna stránka (Journal štýl). *Hotové ako „stránka dňa“ – §4.5, ADR 0022.*
-- **Export** dňa/týždňa/tagu do jedného `.md` alebo PDF (napr. pre týždenný report).
+- **Export** dňa/týždňa/tagu do jedného `.md` alebo PDF (napr. pre týždenný report). *Hotové ako PDF stránky dňa a jednej poznámky; týždeň a tag do `.md` sa nerobia – ADR 0025.*
 - **Podobné poznámky** pod editorom – využitie vektorového indexu („k tejto téme si písal 3. 9.“).
 - Jump list v taskbare (Nová poznámka, Dnes, Vyhľadať) a protokol `wolfmark://` (otvorenie konkrétneho dňa/poznámky z iných aplikácií).
 

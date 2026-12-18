@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
+using WolfMark.App.Export;
 using WolfMark.App.Infrastructure;
 using WolfMark.Core.Calendar;
 using WolfMark.Core.Events;
@@ -331,6 +332,47 @@ internal sealed partial class MainViewModel : ObservableObject
 
         SelectedDay = day;
         await Day.LoadAsync(day, ActiveTag);
+    }
+
+    /// <summary>The name a save dialog offers for the PDF of the shown day page.</summary>
+    public string DayPagePdfName => PdfExport.SuggestName(Day.Day);
+
+    /// <summary>
+    /// The day page as a PDF (M9-06): as it is shown – <paramref name="openFolds"/> are the first lines of the folds
+    /// the reader opened in the page's editor, every other long event stays folded. Says in the status bar how it went.
+    /// </summary>
+    public async Task ExportDayPageAsync(string target, IReadOnlyCollection<int> openFolds)
+    {
+        if (!IsDayPage || Day.IsEmpty)
+        {
+            return;
+        }
+
+        var tags = _host.Tags;
+        var input = new DayPdfInput(Day.Day, Day.Summary, Day.Page, Day.Strip, Day.OffHours, [.. openFolds], tags.GetColor, _host.Time.GetLocalNow(), System.Globalization.CultureInfo.CurrentCulture);
+        await ExportAsync(target, ct => new PdfExport(_host).ExportDayAsync(input, target, ct));
+    }
+
+    /// <summary>One note as a PDF (M9-06): the whole text, nothing folded.</summary>
+    public Task ExportNoteAsync(string relativePath, string target) =>
+        ExportAsync(target, ct => new PdfExport(_host).ExportNoteAsync(relativePath, Strings.Get(R.Tag_None), target, ct));
+
+    private async Task ExportAsync(string target, Func<CancellationToken, Task> export)
+    {
+        try
+        {
+            await export(_host.ShutdownToken);
+            ShowStatusNotice(Strings.Format(R.Export_Done, Path.GetFileName(target)));
+        }
+        catch (OperationCanceledException)
+        {
+            // shutting down
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException or ArgumentException)
+        {
+            _logger.LogWarning(ex, "Export to {Target} failed", target);
+            ErrorNotice = Strings.Format(R.Export_Failed, ex.Message);
+        }
     }
 
     /// <summary>A line of the day page was picked: the note it came from opens on that line, the page closes.</summary>

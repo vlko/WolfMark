@@ -115,11 +115,15 @@ if wait_exit "$shot_pid" 240; then
     for f in main-light.png raw-mode.png calendar-month.png open-tasks.png day-page.png search.png full-view.png templates.png template-editor.png main-dark.png; do
         [[ -f "$shots/$f" ]] || missing="$missing $f"
     done
+    # The export of the day page and of a note (M9-06): written with the app's own fonts.
+    for f in day-page.pdf note.pdf; do
+        [[ "$(head -c 5 "$shots/$f" 2>/dev/null)" == "%PDF-" && $(stat -c %s "$shots/$f") -gt 20000 ]] || missing="$missing $f"
+    done
     # A blank (single-colour) window compresses to a few kB; a real one is far bigger.
     small=$(find "$shots" -name '*.png' -size -20k -printf '%f ' 2>/dev/null)
     p=$(problems "$demo")
     ok=0; [[ -z "$missing" && -z "$small" && -z "$p" ]] && ok=1
-    report "screenshots" $ok "$(ls "$shots" 2>/dev/null | wc -l) images${missing:+, missing:$missing}${small:+, suspiciously small: $small}${p:+$'\n'$p}"
+    report "screenshots" $ok "$(ls "$shots" 2>/dev/null | wc -l) files${missing:+, missing:$missing}${small:+, suspiciously small: $small}${p:+$'\n'$p}"
 else
     report "screenshots" 0 "did not finish within 4 minutes$(printf '\n%s' "$(problems "$demo")")"
 fi

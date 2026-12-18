@@ -67,6 +67,7 @@ notebook unless I ask.
 | **Changed elsewhere** | A note open here and changed on the phone or by another program is loaded again where you were reading; with unsaved edits you see the difference line by line and keep yours, take the newer, save yours as a new note, or put both together by hand |
 | **History** | All notes ordered by last edit, filter by tag or day; right-click to change the tag, open the folder, copy a link or move to trash; Markdown files opened from elsewhere appear there too |
 | **Day page** | `Ctrl+Shift+D`: a day as one timeline to read – your notes, where you came back to them, every Claude Code prompt and the end of its turn, sessions that ran side by side in lanes – under a strip of the 24 hours that shows what was done when, and what outside your working hours |
+| **Export to PDF** | The day page as you see it – timeline, lanes and the strip of the 24 hours – or a single note, as a PDF with the text searchable and the links clickable; nothing but the app is needed |
 | **Open tasks** | One click turns the history into the list of what is left to do: every unfinished `- [ ]` across all days, under its note; tick it off right there or click it to open the note at that line; the calendar shows how many each day still has |
 | **Search** | `Ctrl+K` command palette, SQLite FTS5 full-text with `#tag` and `@2026-10` filters; `Ctrl+F` / `Ctrl+H` find and replace within the note |
 | **Links between notes** | `[[2026/11/16/work_1403]]`, `[[work_1403]]` or `[[2026-11-16]]` – `Ctrl`+click follows them, and a note shows which notes link to it |
@@ -251,6 +252,12 @@ it had before, without the changes made while portable. Details are in
   its text, opens that note on that line – a Claude Code session at that prompt.
 
   ![A day as one page: notes and Claude Code turns on one timeline](docs/screenshots/day-page.png)
+- **Export to PDF**: the button beside the day page's close button (or `Ctrl+Shift+E`) saves the page as a PDF
+  that looks like it – the date, the strip of the 24 hours, the timeline with its lanes. What is folded on screen
+  stays folded, what you opened is there in full, so you decide how long the document is. A single note goes to
+  PDF from the history's right-click menu (*Export to PDF…*) with its day, tag and time on top. The text can be
+  searched and copied, web links are clickable, JPEG and PNG pictures are included; the fonts are the app's own, so
+  the file looks the same on every system. Emoji and other characters the fonts do not have come out as empty boxes.
 - **Editor**: formatted mode hides Markdown markers outside the current line, checkboxes are clickable; raw mode
   keeps the markers visible but muted. Highlighting runs incrementally in the background and never blocks typing.
   Quote, lists, task and code apply to every selected line (code over several lines becomes a fenced block).
@@ -325,6 +332,7 @@ it had before, without the changes made while portable. Details are in
 | `Win+Shift+N` | Quick note from anywhere – Windows, off until switched on in Settings (the shortcut can be changed) |
 | `Ctrl+Shift+C` | Month view with the history (arrows, `Enter`); again for the week and the note |
 | `Ctrl+Shift+D` | Day page: the selected day as one page; again (or `Esc`) to close it |
+| `Ctrl+Shift+E` | On the day page: export it to PDF |
 | `Ctrl+Alt+←` / `Ctrl+Alt+→` | Previous / next week |
 | `Ctrl+E` | Raw ↔ formatted mode |
 | `F11` (macOS `Ctrl+Cmd+F`) | Full view: only the formatting buttons and the note (again or `Esc` to leave) |

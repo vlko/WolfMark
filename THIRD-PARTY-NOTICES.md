@@ -16,6 +16,7 @@ texts are in the packages and at the projects' pages.
 | sqlite-vec | MIT or Apache-2.0 | https://github.com/asg017/sqlite-vec |
 | CommunityToolkit.Mvvm | MIT | https://github.com/CommunityToolkit/dotnet |
 | Barlow and Barlow Condensed fonts | SIL Open Font License 1.1 (`OFL-Barlow.txt` next to the app) | https://github.com/jpt/barlow |
+| JetBrains Mono font (code in exported PDFs) | SIL Open Font License 1.1 (`OFL-JetBrainsMono.txt` next to the app) | https://github.com/JetBrains/JetBrainsMono |
 
 ## Windows app
 

@@ -32,8 +32,8 @@
     <Content Include="Assets\IconProposals\*.ico;Assets\IconProposals\*.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Remove="Assets\IconProposals\sheet.png;Assets\IconProposals\README.md" />
     <None Remove="Assets\IconProposals\sheet.png;Assets\IconProposals\README.md" />
-    <!-- Barlow (SIL OFL 1.1, see Assets/Fonts/OFL-Barlow.txt) -->
-    <Content Include="Assets\Fonts\*.ttf;Assets\Fonts\OFL-Barlow.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Barlow and JetBrains Mono (SIL OFL 1.1, see Assets/Fonts/OFL-*.txt); the PDF export reads them as files (ADR 0025) -->
+    <Content Include="Assets\Fonts\*.ttf;Assets\Fonts\OFL-*.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- Licences of what the download contains -->
     <Content Include="..\..\THIRD-PARTY-NOTICES.md;..\..\LICENSE" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

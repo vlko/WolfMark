@@ -9,6 +9,9 @@ internal interface IScreenshotStage
     /// <summary>Saves the main window's content as <paramref name="name"/> once the UI has settled.</summary>
     Task ShotAsync(string name, int settleMilliseconds = 900);
 
+    /// <summary>Where the files go.</summary>
+    string OutputDirectory { get; }
+
     /// <summary>Opens <paramref name="fullPath"/> in its own window, saves that window as <paramref name="name"/> and closes it.</summary>
     Task ShotExternalAsync(string fullPath, string name);
 
@@ -70,6 +73,13 @@ internal sealed partial class ScreenshotScript(MainViewModel vm, IScreenshotStag
             // The day as one page: its notes and the prompts of its Claude Code sessions on one timeline (M9-02).
             await vm.ToggleDayPageAsync();
             await stage.ShotAsync("day-page.png", 1500);
+            // The same page as a PDF, and a note (M9-06): proves the published app finds its fonts and writes the file.
+            await vm.ExportDayPageAsync(Path.Combine(stage.OutputDirectory, "day-page.pdf"), []);
+            if (main is not null)
+            {
+                await vm.ExportNoteAsync(main, Path.Combine(stage.OutputDirectory, "note.pdf"));
+            }
+
             await vm.ToggleDayPageAsync();
 
             if (claude is not null)

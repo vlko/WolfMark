@@ -207,6 +207,15 @@ internal sealed class HistoryView : UserControl
                     await clipboard.SetTextAsync(WolfMark.Core.Links.AppLink.ForNote(path).ToString());
                 }
             };
+            // The note as a PDF (M9-06); a file that is only in the cloud would have to be downloaded first.
+            var export = new MenuItem { Header = Strings.Get(R.Menu_ExportPdf), IsEnabled = !note.IsPlaceholder };
+            export.Click += async (_, _) =>
+            {
+                if (await ExportDialog.PickPdfAsync(this, WolfMark.App.Export.PdfExport.SuggestName(note.RelativePath)) is { } target)
+                {
+                    await vm.ExportNoteAsync(note.RelativePath, target);
+                }
+            };
             var delete = new MenuItem { Header = Strings.Get(R.Menu_Delete) };
             delete.Click += async (_, _) =>
             {
@@ -216,7 +225,7 @@ internal sealed class HistoryView : UserControl
                 }
             };
 
-            var menu = new ContextMenu { Items = { tagMenu, folder, copy, copyAppLink, new Separator(), delete } };
+            var menu = new ContextMenu { Items = { tagMenu, folder, copy, copyAppLink, export, new Separator(), delete } };
             menu.Opening += async (_, _) =>
             {
                 // The tags of the moment: "no tag" first, then the most used ones.

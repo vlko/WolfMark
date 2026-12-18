@@ -241,6 +241,11 @@ internal static class R
     public const string Day_Finished = nameof(Day_Finished);
     public const string Day_Edited = nameof(Day_Edited);
     public const string Day_Empty = nameof(Day_Empty);
+    public const string Export_DayPage = nameof(Export_DayPage);
+    public const string Export_FileType = nameof(Export_FileType);
+    public const string Export_Done = nameof(Export_Done);
+    public const string Export_Failed = nameof(Export_Failed);
+    public const string Menu_ExportPdf = nameof(Menu_ExportPdf);
     public const string Day_Previous = nameof(Day_Previous);
     public const string Day_Next = nameof(Day_Next);
     public const string FullView_Enter = nameof(FullView_Enter);
