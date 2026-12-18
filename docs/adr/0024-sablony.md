@@ -1,6 +1,6 @@
 # ADR 0024 – Šablóny poznámok podľa tagu
 
-- Stav: prijaté (2026-12-17, rozhodnutia autora), vo vetve `m9-05-templates`; Windows a telefón naživo neoverené
+- Stav: prijaté (2026-12-17, rozhodnutia autora), vo vetve `m9-05-templates`; Windows smoke prešiel, ručne a na telefóne neoverené
 - Backlog: M9-05
 - Súvisí: ADR 0010 (tag je v mene súboru), ADR 0016 (jeden kôš), ADR 0017/0018 (Android), ADR 0023 (id pre UIA)
 
@@ -76,4 +76,9 @@ Nič sa necachuje a neindexuje: `TemplateStore` číta z disku, keď poznámka v
   `NoteTemplateTests`, `TagTemplatesModelTests`, `NoteMirrorTest` (šablóny v kópii, vyplnenie).
 - Desktop (Linux, Xvfb): `--screenshots` kreslí `templates.png` (ponuka pri novej poznámke) a `template-editor.png`;
   smoke testy ich očakávajú.
-- **Neoverené:** Windows (len typová kontrola a AOT analyzátory – AOT publish a obe okná naživo), telefón na zariadení.
+- Windows, 2026-12-18 (AOT publish, stroj autora): `tools/smoke-windows.ps1` 39/39 – aplikácia beží, `--screenshots`
+  nakreslil aj `templates.png` a `template-editor.png` (pruh aj okno editora šablón sa pod AOT vytvoria), čisté logy.
+  Štart: medián 462 ms z 3 štartov (rozpočet 600); proti stavu pred šablónami nemerané striedavo (ADR 0023: tri
+  štarty na rozdiel 20 ms nestačia).
+- **Neoverené:** ručné prejdenie na Windows (výber v pruhu, vloženie na kurzor, Nastavenia → Tagy → Šablóny, uloženie
+  a premenovanie v okne editora), telefón na zariadení.

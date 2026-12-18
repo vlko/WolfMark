@@ -425,7 +425,8 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   Nastavenia → Tagy → Šablóny: zoznam, nová, zmazanie do koša; editor šablóny vo vlastnom okne s čipmi premenných.
   Windows, Desktop aj Android (telefón len číta). Logika dvakrát (C#, Kotlin) nad `testdata/note-templates.json`.
   Linux: testy, build, smoke so snímkami `templates.png` a `template-editor.png`.
-  *Otvorené:* overiť na Windows (AOT publish, pruh, Nastavenia, okno editora) a na telefóne; Esc pruh nezatvára.
+  Windows 2026-12-18: AOT publish, smoke 39/39 vrátane oboch snímok.
+  *Otvorené:* prejsť ručne na Windows (pruh, Nastavenia, okno editora) a na telefóne; Esc pruh nezatvára.
   *AK:* tag s jednou šablónou – Ctrl+N dá vyplnenú poznámku s kurzorom na `{{cursor}}`; s dvoma – výber; bez písania
   po poznámke neostane súbor.
 - ⬜ **M9-06 – 🟡 Export** dňa/týždňa/tagu do `.md`/PDF.
