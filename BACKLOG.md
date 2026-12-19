@@ -432,7 +432,7 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   *Známe:* Esc pruh s ponukou nezatvára (zavrie ho výber, krížik, „Bez šablóny“, písanie); v telefóne ho písanie nezavrie.
   *AK:* tag s jednou šablónou – Ctrl+N dá vyplnenú poznámku s kurzorom na `{{cursor}}`; s dvoma – výber; bez písania
   po poznámke neostane súbor.
-- 🟨 **M9-06 – 🟡 Export do PDF: stránka dňa a jedna poznámka.** ADR 0025.
+- ✅ **M9-06 – 🟡 Export do PDF: stránka dňa a jedna poznámka.** ADR 0025.
   Rozsah určil autor (2026-12-18): PDF sa robí zo **stránky dňa** (M9-02, aj s ťahmi Claude Code) a z **jednej
   poznámky**; *týždeň a tag do `.md` sa nerobia* (súbory `.md` sú na disku tak či tak).
   Stránka dňa: tlačidlo v hlavičke vedľa zatvorenia alebo `Ctrl+Shift+E` → systémový dialóg uloženia
@@ -447,8 +447,8 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   *Stav (2026-12-18, vetva `m9-06-export-pdf`):* testy `TrueTypeFontTests`, `PdfDocumentTests`, `PdfImageTests`,
   `PdfMarkdownTests`, `PdfExportTests` – 1038 testov prešlo; build celého riešenia bez varovaní; `smoke-linux.sh`
   28/28 (krok snímok ukladá a kontroluje aj `day-page.pdf` a `note.pdf`); vykreslené PDF skontrolované na Linuxe.
-  **Na Windows treba vyskúšať:** AOT publish, `smoke-windows.ps1`, dialóg uloženia, tlačidlo a `Ctrl+Shift+E`,
-  PDF v prehliadači a v Acrobate.
+  Windows 2026-12-19: AOT publish cez `tools/run-test-build.ps1 -Demo` prešiel a autor export vyskúšal – funguje.
+  `smoke-windows.ps1` s novou kontrolou PDF na Windows ešte nebežal (pobeží v CI).
   *Známe:* emoji a znaky mimo písem sú prázdne štvorčeky; GIF/WebP sa nekreslia (ostane text odkazu); písma sa
   vkladajú celé (PDF má aspoň 0,3 MB); telefón PDF nerobí.
 - ⬜ **M9-07 – ⚪ Lokálny MCP server** na čítanie/vyhľadávanie v zápisníku pre Claude.

@@ -1,6 +1,6 @@
 # ADR 0025 – Export do PDF: stránka dňa a jedna poznámka
 
-- Stav: prijaté (2026-12-18, rozhodnutia autora), vo vetve `m9-06-export-pdf`; overené na Linuxe (testy, build, smoke Desktopu), Windows treba vyskúšať
+- Stav: prijaté (2026-12-18, rozhodnutia autora), vo vetve `m9-06-export-pdf`; overené na Linuxe (testy, build, smoke Desktopu) a autorom na Windows (2026-12-19)
 - Backlog: M9-06
 - Súvisí: ADR 0022 (stránka dňa), ADR 0019 (skladané citáty), ADR 0006 (veľkosť buildu), ADR 0005 (Avalonia)
 
