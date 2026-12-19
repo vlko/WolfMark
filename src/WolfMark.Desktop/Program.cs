@@ -24,6 +24,8 @@ internal static class Program
         }
 
         Strings.Source = DesktopStrings.Get;
+        // The fonts of the PDF export are resources of this app (the Windows app has them as files beside it).
+        WolfMark.App.Export.PdfFonts.Source = file => Avalonia.Platform.AssetLoader.Open(new Uri("avares://WolfMark.Desktop/Assets/Fonts/" + file));
         try
         {
             var builder = AppBuilder.Configure<App>().UsePlatformDetect();

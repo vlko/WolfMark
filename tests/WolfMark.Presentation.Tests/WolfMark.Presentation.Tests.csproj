@@ -5,4 +5,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WolfMark.Presentation\WolfMark.Presentation.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The fonts the PDF export embeds (M9-06) and the reader of its output, shared with the Core tests. -->
+    <None Include="..\..\src\WolfMark.App\Assets\Fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\Shared\PdfText.cs" Link="Shared\PdfText.cs" />
+  </ItemGroup>
 </Project>

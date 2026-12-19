@@ -88,6 +88,7 @@ internal sealed partial class MainWindow : Window
         _titleBar = BuildTitleBar();
         StartupTimeline.Mark("window: title bar");
         _calendar = new CalendarPanel(vm, brushes);
+        _calendar.ExportRequested += (_, _) => _ = ExportDayPageAsync();
         StartupTimeline.Mark("window: calendar");
 
         _historyRow = new RowDefinition { Height = new GridLength(_host.Settings.Current.HistoryPaneHeight) };
@@ -923,6 +924,7 @@ internal sealed partial class MainWindow : Window
             _vm.Editor.Mode = _vm.Editor.Mode == EditorMode.Raw ? EditorMode.Formatted : EditorMode.Raw);
         Accelerator((VirtualKey)188, VirtualKeyModifiers.Control, () => _ = OpenSettingsAsync()); // Ctrl+,
         Accelerator(VirtualKey.D, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => _ = _vm.ToggleDayPageAsync());
+        Accelerator(VirtualKey.E, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => _ = ExportDayPageAsync());
         // Find and replace in the open note – the day page is read, not edited.
         Accelerator(VirtualKey.F, VirtualKeyModifiers.Control, () =>
         {
@@ -1064,6 +1066,20 @@ internal sealed partial class MainWindow : Window
                 Close();
             }
         };
+    }
+
+    /// <summary>The day page as a PDF (M9-06): asks where to save it; folded as the page shows it now.</summary>
+    private async Task ExportDayPageAsync()
+    {
+        if (!_vm.IsDayPage || _vm.Day.IsEmpty || _dayPage is null)
+        {
+            return;
+        }
+
+        if (await ExportDialog.PickPdfAsync(Content.XamlRoot, _vm.DayPagePdfName) is { } target)
+        {
+            await _vm.ExportDayPageAsync(target, _dayPage.Editor.OpenFolds);
+        }
     }
 
     private async Task OpenSettingsAsync()

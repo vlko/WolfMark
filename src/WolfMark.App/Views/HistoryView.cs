@@ -172,6 +172,16 @@ internal sealed partial class HistoryView : UserControl
             }
         };
 
+        // The note as a PDF (M9-06); a file that is only in the cloud would have to be downloaded first.
+        var export = new MenuFlyoutItem { Text = Strings.Get(R.Menu_ExportPdf), Icon = PathIcons.Create(IconPaths.Export), IsEnabled = !note.IsPlaceholder };
+        export.Click += async (_, _) =>
+        {
+            if (await ExportDialog.PickPdfAsync(XamlRoot, WolfMark.App.Export.PdfExport.SuggestName(note.RelativePath)) is { } target)
+            {
+                await _vm.ExportNoteAsync(note.RelativePath, target);
+            }
+        };
+
         var delete = new MenuFlyoutItem { Text = Strings.Get(R.Menu_Delete), Icon = new FontIcon { Glyph = Glyphs.Delete } };
         delete.Click += async (_, _) =>
         {
@@ -195,6 +205,7 @@ internal sealed partial class HistoryView : UserControl
         menu.Items.Add(open);
         menu.Items.Add(copy);
         menu.Items.Add(copyAppLink);
+        menu.Items.Add(export);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(delete);
         return menu;

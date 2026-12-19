@@ -91,6 +91,7 @@ internal sealed partial class MainWindow : Window
         Grid.SetRowSpan(_dayPage, 6);
         Add(main, _dayPage, 1);
         Palette.Changed += (_, _) => _dayPage.ApplyTheme();
+        calendar.ExportRequested += (_, _) => _ = ExportDayPageAsync();
 
         var rail = new TagRail(vm) { Margin = new Thickness(0, 8, 0, 0) };
         var content = Ui.Columns((Ui.Star, main), (Ui.Auto, rail));
@@ -731,6 +732,7 @@ internal sealed partial class MainWindow : Window
                     Dispatcher.UIThread.Post(_calendar.FocusSelectedDay, DispatcherPriority.Background);
                 },
                 (Key.D, true, true, false) => _vm.ToggleDayPageAsync,
+                (Key.E, true, true, false) when _vm.IsDayPage => ExportDayPageAsync,
                 (Key.OemComma, true, false, false) => OpenSettingsAsync,
                 // The day page is read, not edited: find and replace and the full view belong to the note.
                 (Key.F or Key.H, true, false, false) or (Key.F11, false, false, false) when _vm.IsDayPage => () => Task.CompletedTask,
@@ -774,6 +776,20 @@ internal sealed partial class MainWindow : Window
         OperatingSystem.IsMacOS() && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Meta);
 
     private bool _settingsOpen;
+
+    /// <summary>The day page as a PDF (M9-06): asks where to save it; folded as the page shows it now.</summary>
+    private async Task ExportDayPageAsync()
+    {
+        if (!_vm.IsDayPage || _vm.Day.IsEmpty)
+        {
+            return;
+        }
+
+        if (await ExportDialog.PickPdfAsync(this, _vm.DayPagePdfName) is { } target)
+        {
+            await _vm.ExportDayPageAsync(target, _dayPage.Editor.OpenFolds);
+        }
+    }
 
     private async Task OpenSettingsAsync()
     {

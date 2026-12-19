@@ -38,6 +38,7 @@ internal sealed partial class CalendarPanel : UserControl
     private readonly Button _previous;
     private readonly Button _next;
     private readonly Button _day;
+    private readonly Button _export;
 
     /// <summary>Navigation buttons with the week/month title under them, placed by the window next to the date.</summary>
     public StackPanel Header { get; }
@@ -61,12 +62,17 @@ internal sealed partial class CalendarPanel : UserControl
         // The day page (M9-02): the selected day as one page; the same button closes it.
         _day = Ui.Ui.IconButton(Glyphs.Close, Strings.Get(R.Day_Open), () => _ = vm.ToggleDayPageAsync(), 13);
         _day.Content = PathIcons.Create(IconPaths.DayPage); // a timeline: the app's own picture, as in the Avalonia app
+        // The day page as a PDF (M9-06): only while the page is open; the window asks where to save it.
+        _export = Ui.Ui.IconButton(Glyphs.Close, Strings.Get(R.Export_DayPage), () => ExportRequested?.Invoke(this, EventArgs.Empty), 13);
+        _export.Content = PathIcons.Create(IconPaths.Export);
+        _export.Visibility = Visibility.Collapsed;
         var buttons = Ui.Ui.Columns(
             (Ui.Ui.Px(36), _previous),
             (Ui.Ui.Px(36), _next),
             // as wide as its text: the title is under the buttons now, nothing here has to keep its place
             (Ui.Ui.Auto, Ui.Ui.TagButton(Strings.Get(R.Common_Today), () => _ = vm.GoToTodayAsync())),
             (Ui.Ui.Auto, _expand),
+            (Ui.Ui.Auto, _export),
             (Ui.Ui.Px(36), _day));
         buttons.ColumnSpacing = 4;
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
@@ -168,6 +174,9 @@ internal sealed partial class CalendarPanel : UserControl
         _title.Text = _vm.IsDayPage ? _vm.Day.Summary.ToUpper(CultureInfo.CurrentCulture)
             : _vm.IsCalendarExpanded ? _vm.Calendar.Title : _vm.Week.WeekLabel.ToUpper(CultureInfo.CurrentCulture);
 
+    /// <summary>The export button of the day page was pressed.</summary>
+    public event EventHandler? ExportRequested;
+
     /// <summary>
     /// The day page open: its button closes it, the month's button makes room, the arrows lead to the nearest day
     /// with notes – and fade where there is none that way.
@@ -176,6 +185,9 @@ internal sealed partial class CalendarPanel : UserControl
     {
         var day = _vm.IsDayPage;
         _expand.Visibility = day ? Visibility.Collapsed : Visibility.Visible;
+        _export.Visibility = day ? Visibility.Visible : Visibility.Collapsed;
+        _export.IsEnabled = !_vm.Day.IsEmpty;
+        _export.Opacity = _export.IsEnabled ? 1 : 0.3;
         _day.Content = day ? Typo.Icon(Glyphs.Close, 13) : PathIcons.Create(IconPaths.DayPage);
         Tip(_day, Strings.Get(day ? R.Day_Close : R.Day_Open));
         Tip(_previous, Strings.Get(day ? R.Day_Previous : R.Calendar_Previous));

@@ -19,6 +19,9 @@ public sealed partial class MarkdownEditor
     private List<QuoteFold>? _folds; // null: to be found again (the text changed)
     private readonly HashSet<int> _openFolds = []; // first lines of the folds that were opened
 
+    /// <summary>First lines of the folds the reader opened: the export of the day page folds what is folded here (M9-06).</summary>
+    public IReadOnlyCollection<int> OpenFolds => _openFolds;
+
     /// <summary>The text of the row that opens a fold; {0} = the number of hidden lines.</summary>
     public string FoldMoreText { get; set; } = "Show all (+{0})";
 

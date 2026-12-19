@@ -75,6 +75,9 @@ internal sealed class MarkdownTextEditor : UserControl
     private readonly Dictionary<int, CollapsedLineSection> _tableFolds = []; // by table's first line: lines under shown grids
     private List<QuoteFold> _quotes = []; // long block quotes, from the newest tokens
     private readonly HashSet<int> _openQuotes = []; // first lines (0-based) of the quotes that were opened
+
+    /// <summary>First lines (0-based) of the folds the reader opened: the export of the day page folds what is folded here (M9-06).</summary>
+    public IReadOnlyCollection<int> OpenFolds => _openQuotes;
     private readonly Dictionary<int, CollapsedLineSection> _quoteFolds = []; // by quote's first line: lines under its row
     private IReadOnlySet<FormatCommand> _activeFormats = new HashSet<FormatCommand>();
 

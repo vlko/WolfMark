@@ -30,6 +30,8 @@ internal sealed class ScreenshotRunner : IScreenshotStage
         _script = new ScreenshotScript(window.ViewModel, this);
     }
 
+    public string OutputDirectory => _outputDirectory;
+
     public async Task RunAsync()
     {
         await Task.Run(() => Directory.CreateDirectory(_outputDirectory));

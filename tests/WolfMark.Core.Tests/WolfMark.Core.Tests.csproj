@@ -15,4 +15,9 @@
     <None Include="..\..\testdata\day-timeline.json" Link="testdata\day-timeline.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\testdata\note-templates.json" Link="testdata\note-templates.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The fonts the PDF export embeds (M9-06) and the reader of its output, shared with the Presentation tests. -->
+    <None Include="..\..\src\WolfMark.App\Assets\Fonts\*.ttf" Link="fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\Shared\PdfText.cs" Link="Shared\PdfText.cs" />
+  </ItemGroup>
 </Project>

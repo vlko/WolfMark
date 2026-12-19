@@ -726,6 +726,21 @@
   <data name="Day_Empty" xml:space="preserve">
     <value>No notes on this day</value>
   </data>
+  <data name="Export_DayPage" xml:space="preserve">
+    <value>Export the day page to PDF (Ctrl+Shift+E)</value>
+  </data>
+  <data name="Export_FileType" xml:space="preserve">
+    <value>PDF document</value>
+  </data>
+  <data name="Export_Done" xml:space="preserve">
+    <value>Exported: {0}</value>
+  </data>
+  <data name="Export_Failed" xml:space="preserve">
+    <value>The export failed: {0}</value>
+  </data>
+  <data name="Menu_ExportPdf" xml:space="preserve">
+    <value>Export to PDF…</value>
+  </data>
   <data name="Day_Previous" xml:space="preserve">
     <value>Previous day with notes</value>
   </data>
