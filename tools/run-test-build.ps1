@@ -32,6 +32,9 @@ param(
     [switch] $CloseRunning,
     # Run tools/smoke-windows.ps1 over the build instead of starting the app.
     [switch] $Smoke,
+    # Where the smoke tests work (they empty it first). The folder is in the pictures they take – the status bar
+    # shows the notes' path – so pictures for the README are taken in a temp folder (tools/release-screenshots.ps1).
+    [string] $SmokeWorkDir,
     # Passed on to WolfMark.exe (a .md file, a wolfmark:// link, --trace-editor …).
     [Parameter(ValueFromRemainingArguments)] [string[]] $AppArgs
 )
@@ -82,7 +85,8 @@ if (-not $NoBuild) {
 if (-not (Test-Path $exe)) { throw "No build at $exe – run without -NoBuild first." }
 
 if ($Smoke) {
-    & (Join-Path $PSScriptRoot 'smoke-windows.ps1') -PublishDir $OutDir -WorkDir (Join-Path $repo 'publish/smoke')
+    if (-not $SmokeWorkDir) { $SmokeWorkDir = Join-Path $repo 'publish/smoke' }
+    & (Join-Path $PSScriptRoot 'smoke-windows.ps1') -PublishDir $OutDir -WorkDir $SmokeWorkDir
     exit $LASTEXITCODE
 }
 

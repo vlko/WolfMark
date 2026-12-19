@@ -456,6 +456,11 @@ WolfMark.App.exe --demo %TEMP%\WolfMarkDemo --screenshots docs\screenshots   # c
 The macOS/Linux app takes the same switches (`WolfMark.Desktop --demo … --screenshots …`); it draws its windows into
 the images itself, so it also works without a screen (under Xvfb, as the smoke test does).
 
+For a release, `pwsh tools/release-screenshots.ps1` does it in one go on Windows: it rebuilds the app, runs the
+smoke tests in a temp folder (the status bar in the pictures shows the notes' path) and puts the pictures and the
+tests' report into `publish/release-screenshots` to be looked through before they replace those in
+`docs/screenshots`.
+
 ## Android: share, read and edit your notes
 
 <table>

@@ -347,7 +347,9 @@ public static class DemoDataSeeder
         for (var back = 7 * Weeks; back >= 0; back--)
         {
             var day = today.AddDays(-back);
-            if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || (back > 0 && random.Next(3) == 0))
+            // Today always has its sessions, on a weekend too: the day the demo is opened on is the one that is
+            // looked at (and photographed – the day page and the session note of the README).
+            if (back > 0 && (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || random.Next(3) == 0))
             {
                 continue;
             }
