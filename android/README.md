@@ -194,7 +194,7 @@ cd android
 ./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:lintDebug        # warnings are errors
 ./gradlew :app:testDebugUnitTest -Pscreenshots   # draws the screens to app/build/outputs/roborazzi (no device)
-./gradlew :app:assembleRelease -Pwolfmark.version=0.13.0  # signed only with a key of your own (below)
+./gradlew :app:assembleRelease -Pwolfmark.version=0.14.0  # signed only with a key of your own (below)
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

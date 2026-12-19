@@ -40,7 +40,8 @@ notebook unless I ask.
 
 - **Morning.** Open it and type. Yesterday's note is there; `Ctrl+N` starts a new one – the file is created with the
   first character, so empty notes never clutter the folder.
-- **A meeting.** Pick the `meeting` tag; the day in the week strip takes its colour. Lists continue with `Enter`,
+- **A meeting.** Pick the `meeting` tag; the day in the week strip takes its colour, and the note starts with the
+  tag's template – today's date, the agenda, the tasks left open last time. Lists continue with `Enter`,
   `Ctrl+Shift+L` makes a task, a pasted screenshot lands in that day's `assets` folder and shows inline, a table
   shows as a grid until you step into it.
 - **Deep work with Claude Code.** You talk to Claude in the terminal; WolfMark quietly imports what you asked into a
@@ -53,8 +54,8 @@ notebook unless I ask.
 - **"What did we decide last month?"** `Ctrl+K`, a few words, `#tag` or `@2026-10`.
 - **Evening.** The week strip says what the week was about – `■ WORK 6  ■ MEETING 5  ■ WOLFMARK 4`, Claude Code
   sessions counted per project. `Ctrl+Shift+D` lays the day out as one timeline: what you wrote, what you asked
-  Claude and how long each turn took, and the hours it all happened in. `F11` hides everything but the note for a
-  last calm read.
+  Claude and how long each turn took, and the hours it all happened in – and `Ctrl+Shift+E` saves that page as a
+  PDF for the report. `F11` hides everything but the note for a last calm read.
 
 ## Features at a glance
 
@@ -68,6 +69,7 @@ notebook unless I ask.
 | **History** | All notes ordered by last edit, filter by tag or day; right-click to change the tag, open the folder, copy a link or move to trash; Markdown files opened from elsewhere appear there too |
 | **Day page** | `Ctrl+Shift+D`: a day as one timeline to read – your notes, where you came back to them, every Claude Code prompt and the end of its turn, sessions that ran side by side in lanes – under a strip of the 24 hours that shows what was done when, and what outside your working hours |
 | **Export to PDF** | The day page as you see it – timeline, lanes and the strip of the 24 hours – or a single note, as a PDF with the text searchable and the links clickable; nothing but the app is needed |
+| **Templates** | A tag can have templates: a new note of the tag starts with one, filled in – dates, the week, a link to the previous note of the tag, its open tasks, a running number; written in the app's own editor, used on the phone too |
 | **Open tasks** | One click turns the history into the list of what is left to do: every unfinished `- [ ]` across all days, under its note; tick it off right there or click it to open the note at that line; the calendar shows how many each day still has |
 | **Search** | `Ctrl+K` command palette, SQLite FTS5 full-text with `#tag` and `@2026-10` filters; `Ctrl+F` / `Ctrl+H` find and replace within the note |
 | **Links between notes** | `[[2026/11/16/work_1403]]`, `[[work_1403]]` or `[[2026-11-16]]` – `Ctrl`+click follows them, and a note shows which notes link to it |
@@ -80,6 +82,7 @@ notebook unless I ask.
 | **Full view** | `F11` (macOS `Ctrl+Cmd+F`): only the formatting buttons and the note |
 | **Portable mode** | Notes, settings and index in a `WolfMarkData` folder next to the app – carry it on a USB drive, nothing written to the computer |
 | **Desktop integration** | Light/dark theme, notification-area icon, single instance; start at sign-in (hidden in the notification area if you like); a choice of app icons |
+| **Screen readers** | On Windows the editor speaks UI Automation: Narrator and other readers get the note's text, the caret and the selection, by character, word and line |
 | **Robust storage** | Atomic writes, recycle bin instead of delete, OneDrive placeholders and conflict copies handled; a note changed elsewhere while you type is never overwritten unseen |
 
 ---
@@ -258,6 +261,8 @@ it had before, without the changes made while portable. Details are in
   PDF from the history's right-click menu (*Export to PDF…*) with its day, tag and time on top. The text can be
   searched and copied, web links are clickable, JPEG and PNG pictures are included; the fonts are the app's own, so
   the file looks the same on every system. Emoji and other characters the fonts do not have come out as empty boxes.
+
+  <img src="docs/screenshots/export-pdf.png" alt="The day page exported to PDF: the strip of the 24 hours and the timeline with its lanes" width="520">
 - **Editor**: formatted mode hides Markdown markers outside the current line, checkboxes are clickable; raw mode
   keeps the markers visible but muted. Highlighting runs incrementally in the background and never blocks typing.
   Quote, lists, task and code apply to every selected line (code over several lines becomes a fenced block).
@@ -265,6 +270,8 @@ it had before, without the changes made while portable. Details are in
   `Ctrl` `+` / `Ctrl` `−` (or `Ctrl`+wheel); colour emoji; Settings → *Editor* → *Text width* keeps lines to about
   60–120 characters in a wide window. `Ctrl+K` with text selected makes it a Markdown link. Links are not clickable – a click places the caret – but
   right-click on a web link offers *Open link in browser* (only `http`, `https` and `mailto`).
+  On Windows the editor – drawn by the app itself – answers screen readers through UI Automation: the text of the
+  note, moving by characters, words and lines, the selection ([ADR 0023](docs/adr/0023-editor-ui-automation.md)).
 - **Templates**: a tag can have templates – Settings → *Tags* → the tag's arrow → *Templates*. A new note of the
   tag (and a blank note given the tag) starts with its only template; with several you pick one from a strip, and a
   note that already has text is only offered them – the chosen one goes in at the caret. A note that is just its
@@ -530,8 +537,7 @@ signing key and a Microsoft app registration of your own – the steps are in [`
 
 ## Roadmap
 
-Next on the list: export,
-semantic search with a local embedding model, a local MCP server so Claude can search your notebook, signed packages
+Next on the list: semantic search and similar notes with a local embedding model, a local MCP server so Claude can search your notebook, signed packages
 (MSIX/winget, notarised macOS app) and automatic updates.
 See [`BACKLOG.md`](BACKLOG.md).
 
