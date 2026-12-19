@@ -448,7 +448,7 @@ Stav: ✅ hotové a overené testami · 🟨 implementované, čaká na overenie
   `PdfMarkdownTests`, `PdfExportTests` – 1038 testov prešlo; build celého riešenia bez varovaní; `smoke-linux.sh`
   28/28 (krok snímok ukladá a kontroluje aj `day-page.pdf` a `note.pdf`); vykreslené PDF skontrolované na Linuxe.
   Windows 2026-12-19: AOT publish cez `tools/run-test-build.ps1 -Demo` prešiel a autor export vyskúšal – funguje.
-  `smoke-windows.ps1` s novou kontrolou PDF na Windows ešte nebežal (pobeží v CI).
+  `smoke-windows.ps1` 39/39 vrátane kontroly `day-page.pdf` a `note.pdf` (štart 438 ms).
   *Známe:* emoji a znaky mimo písem sú prázdne štvorčeky; GIF/WebP sa nekreslia (ostane text odkazu); písma sa
   vkladajú celé (PDF má aspoň 0,3 MB); telefón PDF nerobí.
 - ⬜ **M9-07 – ⚪ Lokálny MCP server** na čítanie/vyhľadávanie v zápisníku pre Claude.
