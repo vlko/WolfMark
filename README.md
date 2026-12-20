@@ -281,6 +281,8 @@ it had before, without the changes made while portable. Details are in
   `{{tomorrow.link}}`); `{{previous}}` links the tag's previous note, `{{open.tasks}}` carries its unfinished tasks
   over, and `{{number}}` continues the number written at that place in an earlier note (`# Standup #{{number}}`).
   The phone uses the same templates ([ADR 0024](docs/adr/0024-sablony.md)).
+
+  ![A new note of a tag with two templates: the strip that offers them](docs/screenshots/templates.png)
 - **Tables**: GFM pipe tables show as a grid – bold header, columns sized to their text and aligned as the
   delimiter row says, cells wrapped when the table is wider than the note. Step into it with the arrows and it is
   its Markdown source again; the line numbers show how many lines it spans.
