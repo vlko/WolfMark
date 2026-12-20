@@ -283,6 +283,8 @@ it had before, without the changes made while portable. Details are in
   The phone uses the same templates ([ADR 0024](docs/adr/0024-sablony.md)).
 
   ![A new note of a tag with two templates: the strip that offers them](docs/screenshots/templates.png)
+
+  <img src="docs/screenshots/template-editor.png" alt="The template editor: a template with its variables, and the variables to pick from" width="640">
 - **Tables**: GFM pipe tables show as a grid – bold header, columns sized to their text and aligned as the
   delimiter row says, cells wrapped when the table is wider than the note. Step into it with the arrows and it is
   its Markdown source again; the line numbers show how many lines it spans.
