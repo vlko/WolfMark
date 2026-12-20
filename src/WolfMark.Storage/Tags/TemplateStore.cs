@@ -138,9 +138,29 @@ public sealed class TemplateStore(string root, IRecycleBin trash)
                 if (ExistingTagDirectory(newTag) is not { } target || string.Equals(target, source, StringComparison.Ordinal))
                 {
                     var renamed = Path.Combine(TemplatesDirectory, newTag);
-                    if (!string.Equals(renamed, source, StringComparison.Ordinal))
+                    if (string.Equals(renamed, source, StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+
+                    if (!string.Equals(renamed, source, StringComparison.OrdinalIgnoreCase))
                     {
                         Directory.Move(source, renamed);
+                        return;
+                    }
+
+                    // Only the letter case of the tag differs: on a file system that does not tell the two apart
+                    // they are one folder, and its new name takes two steps (as a note's, DirectoryEngine).
+                    var temp = source + ".rename" + AtomicFile.TempSuffix;
+                    Directory.Move(source, temp);
+                    try
+                    {
+                        Directory.Move(temp, renamed);
+                    }
+                    catch
+                    {
+                        Directory.Move(temp, source); // never leave the templates where the app does not look
+                        throw;
                     }
 
                     return;
@@ -182,7 +202,11 @@ public sealed class TemplateStore(string root, IRecycleBin trash)
             ? Files(folder).FirstOrDefault(f => string.Equals(Path.GetFileNameWithoutExtension(f), name, StringComparison.OrdinalIgnoreCase))
             : null;
 
-    /// <summary>Tags do not tell upper from lower case; a file system may.</summary>
+    /// <summary>
+    /// The tag's folder under the name it has on disk. Tags do not tell upper from lower case; a file system may –
+    /// and one that does not says "exists" to <c>Sync</c> when the folder is <c>sync</c>: asked that way, a tag
+    /// renamed in letter case only looked like two folders to merge, and every template got the old tag in its name.
+    /// </summary>
     private string? ExistingTagDirectory(string tag)
     {
         if (!TagName.IsValid(tag) || !Directory.Exists(TemplatesDirectory))
@@ -190,10 +214,22 @@ public sealed class TemplateStore(string root, IRecycleBin trash)
             return null;
         }
 
-        var exact = Path.Combine(TemplatesDirectory, tag);
-        return Directory.Exists(exact)
-            ? exact
-            : Directory.EnumerateDirectories(TemplatesDirectory).FirstOrDefault(d => TagName.Comparer.Equals(Path.GetFileName(d), tag));
+        string? other = null;
+        foreach (var directory in Directory.EnumerateDirectories(TemplatesDirectory))
+        {
+            var name = Path.GetFileName(directory);
+            if (string.Equals(name, tag, StringComparison.Ordinal))
+            {
+                return directory;
+            }
+
+            if (other is null && TagName.Comparer.Equals(name, tag))
+            {
+                other = directory;
+            }
+        }
+
+        return other;
     }
 
     private string TagDirectory(string tag, bool create)

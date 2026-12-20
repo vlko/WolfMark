@@ -39,6 +39,10 @@ def source_location(stack: str, workspace: str) -> tuple[str, str] | None:
 
 
 def main() -> int:
+    # A Windows runner's console is cp1252: xunit's messages (the arrow under a difference, any non-Latin text)
+    # cannot be written in it and the annotations were lost to a UnicodeEncodeError.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
     results = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "TestResults")
     workspace = os.environ.get("GITHUB_WORKSPACE", "")
     failures = []

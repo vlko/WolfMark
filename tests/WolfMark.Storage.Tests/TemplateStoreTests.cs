@@ -123,6 +123,10 @@ public sealed class TemplateStoreTests : IDisposable
         await _store.MoveTagAsync("sync", "Sync", _ct); // only the case of the tag
         Assert.Equal(["A"], await _store.ListAsync("sync", _ct));
         Assert.Equal("Sync", Path.GetFileName(Assert.Single(Directory.EnumerateDirectories(_store.TemplatesDirectory))));
+        Assert.Equal("a", await _store.ReadAsync("Sync", "A", _ct));
+
+        await _store.MoveTagAsync("Sync", "Sync", _ct); // the same name: nothing to do
+        Assert.Equal(["A"], await _store.ListAsync("Sync", _ct));
     }
 
     [Fact]
