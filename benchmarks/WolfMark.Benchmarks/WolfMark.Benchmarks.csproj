@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="Microsoft.Extensions.Logging" VersionOverride="11.0.1" />
     <ProjectReference Include="..\..\src\WolfMark.Core\WolfMark.Core.csproj" />
   </ItemGroup>
 </Project>
